@@ -752,6 +752,12 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 
     glViewport(0, 0, dst_w, dst_h);
 
+    // Clear the entire screen to black at the start of each frame so UI elements
+    // don't leave traces when they don't cover the full screen.
+    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
     // Pass 1: draw terrain_texture (RGBA8) as background.
     GLuint terrain_tex = GetTerrainGL3().terrain_texture();
     bool terrain_ready = (terrain_tex != 0 && GetTerrainGL3().initialized() && this->terrain_program_ != 0);
@@ -772,6 +778,7 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     // Pass 1b: draw the GUI layer (separate RGBA8 FBO) over terrain with real
     // alpha (premultiplied). Empty GUI regions have alpha=0, so terrain shows
     // through — no key-color. GUI is rendered by SpriteGL3 into gui_fbo.
+    GetTerrainGL3().EnsureGuiFramebuffer(src_w, src_h);
     GLuint gui_tex = GetTerrainGL3().gui_texture();
     bool gui_ready = (gui_tex != 0 && this->gui_program_ != 0);
     if (gui_ready) {

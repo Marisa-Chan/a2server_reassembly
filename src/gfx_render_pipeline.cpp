@@ -179,6 +179,14 @@ void CpuRenderPipeline::PlotGlowDot(int32_t x, int32_t y, int32_t alpha) {
     ::PlotGlowDot(x, y, 0xFF, 0, 0xFF, alpha);
 }
 
+void CpuRenderPipeline::SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
+    Rect clip;
+    GetClipRect(&clip);
+    if (x >= clip.left && x < clip.right && y >= clip.top && y < clip.bottom) {
+        ((uint16_t*)g_selDrawBitmap.lpSurface)[x + y * (g_selDrawBitmap.lPitch / 2)] = clr;
+    }
+}
+
 // ============================================================================
 // GpuRenderPipeline — вызовы SpriteGL3 1:1 с существующими GPU-ветками
 // ============================================================================
@@ -187,7 +195,15 @@ void GpuRenderPipeline::BeginLayer(RenderLayer layer) {
     if (depth_++ != 0) return;
     SpriteGL3& spr = GetSpriteGL3();
     if (layer == RenderLayer::Gui) {
+        GetTerrainGL3().EnsureGuiFramebuffer(g_ScreenSize.right, g_ScreenSize.bottom);
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
+        // GUI-слой клипается к g_clipRect, как и CPU-пути (Blit*/Fill*). Это
+        // нужно, потому что каждый дочерний элемент окна вызывает
+        // DrawBackground(&child_rect): без клипа он перерисовывал бы весь фон
+        // окна и стирал ранее нарисованные элементы (остались бы рамка +
+        // последний элемент). Сам rect читается в SpriteGL3::PushInstance с
+        // g_clipRect (он меняется в течение кадра).
+        spr.EnableClip();
     } else {
         spr.SetRenderTarget(0);
     }
@@ -201,6 +217,7 @@ void GpuRenderPipeline::EndLayer(RenderLayer /*layer*/) {
     spr.EndFrame();
     spr.SetRenderTarget(0);
     if (layer_ == RenderLayer::Gui) {
+        spr.DisableClip();
         GetTerrainGL3().EndGuiFrame();
     }
 }
@@ -339,9 +356,8 @@ void GpuRenderPipeline::FillRectColorSimple(int32_t l, int32_t t, int32_t r, int
     const int32_t w = r - l;
     const int32_t h = b - t;
     if (w <= 0 || h <= 0) return;
-    // Чёрная заливка в CPU-пути — key-color/очистка (не рисуем непрозрачный
-    // чёрный прямоугольник в GUI-FBO).
-    if (static_cast<uint16_t>(clr) == 0) return;
+    // Паритет с CPU (FillRectColorSimpleCpu): заливка выполняется всегда,
+    // включая clr == 0 (key-color/очистка в CPU-пути).
     GetSpriteGL3().DrawRect(l, t, w, h, static_cast<uint16_t>(clr), 1.0f);
 }
 
@@ -405,4 +421,12 @@ void GpuRenderPipeline::PlotGlowDot(int32_t x, int32_t y, int32_t alpha) {
     spr.DrawRect(x - 1, y + 1, 1, 1, clr, (a / 4) / 255.0f);
     spr.DrawRect(x + 1, y - 1, 1, 1, clr, (a / 4) / 255.0f);
     spr.DrawRect(x - 1, y - 1, 1, 1, clr, (a / 4) / 255.0f);
+}
+
+void GpuRenderPipeline::SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
+    Rect clip;
+    GetClipRect(&clip);
+    if (x < clip.left || x >= clip.right || y < clip.top || y >= clip.bottom) return;
+    // Один пиксель в текущем sprite-кадре (target: GUI FBO в Gui-слое).
+    GetSpriteGL3().DrawRect(x, y, 1, 1, static_cast<uint16_t>(clr), 1.0f);
 }

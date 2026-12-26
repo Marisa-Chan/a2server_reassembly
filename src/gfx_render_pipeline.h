@@ -80,6 +80,10 @@ public:
     virtual void ShadowRect(Rect rect, int32_t shadow) = 0;
     virtual void DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) = 0;
     virtual void PlotGlowDot(int32_t x, int32_t y, int32_t alpha) = 0;
+
+    // Пиксель в текущем target (CPU: back surface; GPU: текущий sprite-кадр).
+    // Аналог глобального SetPixelColor, маршрутизируется через активный пайплайн.
+    virtual void SetPixelColor(int32_t x, int32_t y, uint32_t clr) = 0;
 };
 
 class CpuRenderPipeline : public RenderPipeline {
@@ -132,6 +136,7 @@ public:
     void ShadowRect(Rect rect, int32_t shadow) override;
     void DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) override;
     void PlotGlowDot(int32_t x, int32_t y, int32_t alpha) override;
+    void SetPixelColor(int32_t x, int32_t y, uint32_t clr) override;
 };
 
 class GpuRenderPipeline : public RenderPipeline {
@@ -184,6 +189,7 @@ public:
     void ShadowRect(Rect rect, int32_t shadow) override;
     void DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) override;
     void PlotGlowDot(int32_t x, int32_t y, int32_t alpha) override;
+    void SetPixelColor(int32_t x, int32_t y, uint32_t clr) override;
 
 private:
     int32_t depth_ = 0;

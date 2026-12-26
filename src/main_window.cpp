@@ -4175,6 +4175,9 @@ void MainWindow::PopUpScreen(VisScreen* screen) {
     }
 
     this->vis_root->AddChild(screen);
+    // Popup-экран: перерисовывать поддерево на каждый кадр-фрейк,
+    // чтобы все элементы popup попадали в GUI FBO (GPU) / back surface (CPU).
+    screen->redraw_on_frame_tick = true;
 
     screen->OnCreate();
     screen->DoOpen();

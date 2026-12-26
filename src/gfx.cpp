@@ -2071,6 +2071,14 @@ void __cdecl BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, 
 
 // 4586a4 (client: 45c2d2)
 void __cdecl SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
+    // Маршрутизация через активный пайплайн: в GPU-режиме (внутри
+    // RenderScope) пиксель уходит в текущий sprite-кадр (GUI FBO),
+    // а не только в CPU back surface.
+    RenderPipeline* pipeline = GetRenderPipeline();
+    if (pipeline != nullptr) {
+        pipeline->SetPixelColor(x, y, clr);
+        return;
+    }
     if (x >= g_clipRect.left && x < g_clipRect.right &&
         y >= g_clipRect.top && y < g_clipRect.bottom) {
         ((uint16_t*)g_selDrawBitmap.lpSurface)[x + y * (g_selDrawBitmap.lPitch / 2)] = clr;

@@ -153,6 +153,10 @@ public:
     // SetRenderTarget(gui_fbo)), затем презентер композитит его поверх terrain
     // FBO с настоящим alpha (без key-color). Вызывать каждый кадр перед
     // отрисовкой GUI.
+    // Создаёт/пересоздаёт GUI-слой (FBO+текстура) под размер экрана.
+    // Нужен уже в меню/попапах, до первого RenderGameAreaGPU, т.к. GUI
+    // рисуется в этот FBO вне игрового кадра.
+    void EnsureGuiFramebuffer(int32_t w, int32_t h);
     void BeginGuiFrame();
     void EndGuiFrame();
     void BindGuiFramebuffer();
@@ -258,6 +262,8 @@ private:
     GLuint fbo_tex_ = 0;
     GLuint gui_fbo_ = 0;            // GUI-слой: отдельный FBO
     GLuint gui_fbo_tex_ = 0;        // RGBA8 текстура GUI-слоя
+    int32_t gui_fbo_w_ = 0;
+    int32_t gui_fbo_h_ = 0;
     GLuint atlas_tex_ = 0;
     GLuint dirt_atlas_tex_ = 0;    // отдельная текстура для оверлея скорченной грязи
     GLint  atlas_w_ = 0, atlas_h_ = 0;

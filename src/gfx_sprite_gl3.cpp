@@ -840,6 +840,73 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
 }
 
 // ---------------------------------------------------------------------------
+// Clip-aware instance push
+// ---------------------------------------------------------------------------
+// В terrain-слое clip_active_ = false: инстанс добавляется как раньше (без
+// клипа). В GUI-слое (RenderScope(Gui)) clip_ = g_clipRect, и каждый инстанс
+// клипается точно так же, как на CPU (Blit*): отбрасывается целиком вне clip_,
+// иначе сдвигается + пересчитываются UV, чтобы видимая часть fell-в-атлас
+// совпала с видимой частью экрана. Это критично для паритета: фон окна
+// (DrawBackground) рисуется с clip = rect-ребёнка, иначе он перекрывал бы
+// ранее нарисованные элементы.
+void SpriteGL3::PushInstance(const SpriteInstance& inst) {
+    if (!clip_active_) {
+        instances_.push_back(inst);
+        return;
+    }
+
+    // Clip читается СВЕЖЕ на каждый инстанс: g_clipRect меняется в течение
+    // кадра (DrawBackground ставит/восстанавливает его вокруг каждого ребёнка),
+    // поэтому кэш из BeginLayer не подходит. Это даёт точный паритет с CPU,
+    // где каждый Blit* читает g_clipRect заново.
+    Rect clip;
+    GetClipRect(&clip);
+
+    // Инстанс в экранных координатах: [x, x+w) x [y, y+h).
+    const float x0 = inst.x;
+    const float y0 = inst.y;
+    const float x1 = inst.x + inst.w;
+    const float y1 = inst.y + inst.h;
+
+    // Пересечение с clip_.
+    const float cx0 = (float)clip.left;
+    const float cy0 = (float)clip.top;
+    const float cx1 = (float)clip.right;
+    const float cy1 = (float)clip.bottom;
+
+    const float ix0 = (x0 > cx0) ? x0 : cx0;
+    const float iy0 = (y0 > cy0) ? y0 : cy0;
+    const float ix1 = (x1 < cx1) ? x1 : cx1;
+    const float iy1 = (y1 < cy1) ? y1 : cy1;
+
+    if (ix1 <= ix0 || iy1 <= iy0) {
+        return; // целиком вне clip_
+    }
+
+    SpriteInstance out = inst;
+
+    // Смещение позиции: левый-верхний угол видимой части.
+    out.x = ix0;
+    out.y = iy0;
+    out.w = ix1 - ix0;
+    out.h = iy1 - iy0;
+
+    // UV: линейно по (wh.x, wh.y) в вершинном шейдере. Доля видимой части в
+    // исходном инстансе:
+    const float fx0 = (x1 > x0) ? (ix0 - x0) / (x1 - x0) : 0.0f;
+    const float fx1 = (x1 > x0) ? (ix1 - x0) / (x1 - x0) : 1.0f;
+    const float fy0 = (y1 > y0) ? (iy0 - y0) / (y1 - y0) : 0.0f;
+    const float fy1 = (y1 > y0) ? (iy1 - y0) / (y1 - y0) : 1.0f;
+
+    out.u0 = inst.u0 + (inst.u1 - inst.u0) * fx0;
+    out.u1 = inst.u0 + (inst.u1 - inst.u0) * fx1;
+    out.v0 = inst.v0 + (inst.v1 - inst.v0) * fy0;
+    out.v1 = inst.v0 + (inst.v1 - inst.v0) * fy1;
+
+    instances_.push_back(out);
+}
+
+// ---------------------------------------------------------------------------
 // Draw entry points
 // ---------------------------------------------------------------------------
 void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
@@ -900,7 +967,7 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
         inst.sprite_type = (float)SPRITE_16BIT_RGBA;
         inst.palette_id = 0.0f;
         inst.tilt = 0.0f;
-        instances_.push_back(inst);
+        PushInstance(inst);
     } else {
         // spr8 is guaranteed non-null here
         int32_t pal_row = palette ? RegisterPalette(palette, light) : -1;
@@ -943,7 +1010,7 @@ void SpriteGL3::DrawSprite(int32_t x, int32_t y, int32_t frame,
         inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
         inst.palette_id = (pal_row >= 0) ? (float)pal_row : 0.0f;
         inst.tilt = 0.0f;
-        instances_.push_back(inst);
+        PushInstance(inst);
     }
 }
 
@@ -990,7 +1057,7 @@ void SpriteGL3::DrawGlyph8(int32_t x, int32_t y, int32_t frame, CSprite16* spr,
     inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
     inst.palette_id = (float)pal_row;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 // CSpriteFont16a (RLE16, CA16): декод кадра в atlas16 с clut = clr16 (16
@@ -1036,7 +1103,7 @@ void SpriteGL3::DrawGlyph16(int32_t x, int32_t y, int32_t frame, CA16* spr,
     inst.sprite_type = (float)SPRITE_16BIT_RGBA;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 void SpriteGL3::DrawRect(int32_t x, int32_t y, int32_t w, int32_t h,
@@ -1064,7 +1131,7 @@ void SpriteGL3::DrawRect(int32_t x, int32_t y, int32_t w, int32_t h,
     inst.sprite_type = (float)SPRITE_SOLID_COLOR;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 void SpriteGL3::DrawRectAdd(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t rgb565) {
@@ -1091,7 +1158,7 @@ void SpriteGL3::DrawRectAdd(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t
     inst.sprite_type = (float)SPRITE_SOLID_COLOR;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 void SpriteGL3::DrawBrightnessRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level) {
@@ -1121,7 +1188,7 @@ void SpriteGL3::DrawDarkenRect(int32_t x, int32_t y, int32_t w, int32_t h, int32
     inst.sprite_type = (float)SPRITE_SOLID_COLOR;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 void SpriteGL3::DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
@@ -1251,7 +1318,7 @@ void SpriteGL3::DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
     inst.sprite_type = (float)SPRITE_16BIT_RGBA;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;
-    instances_.push_back(inst);
+    PushInstance(inst);
 }
 
 void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
@@ -1319,7 +1386,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         inst.sprite_type = (float)SPRITE_16BIT_RGBA;
         inst.palette_id = 0.0f;
         inst.tilt = (float)tilt / 65536.0f;
-        instances_.push_back(inst);
+        PushInstance(inst);
     } else {
         // spr8 is guaranteed non-null here; тень/силуэт использует только
         // маску непрозрачности из атласа, палитра не нужна (как в CPU
@@ -1357,7 +1424,7 @@ void SpriteGL3::DrawShadow(int32_t x, int32_t y, int32_t frame,
         inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
         inst.palette_id = 0.0f;
         inst.tilt = (float)tilt / 65536.0f;
-        instances_.push_back(inst);
+        PushInstance(inst);
     }
 }
 

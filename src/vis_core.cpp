@@ -3339,6 +3339,14 @@ int32_t VisScreen::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
         }
         return 1;
     } else {
+        if (msg == VIS_MSG_FRAME_TICK && this->redraw_on_frame_tick) {
+            // Popup-экран: перерисовываем поддерево каждый кадр, чтобы его
+            // элементы попадали в GUI FBO (GPU-путь) / back surface (CPU)
+            // и совпадали с CPU-поведением. Возврат 0 — не блокируем
+            // дальнейшую диспетчеризацию кадр-тick.
+            this->Redraw();
+            return 0;
+        }
         return CVisualObject::MsgProc(msg, wparam, lparam);
     }
 }

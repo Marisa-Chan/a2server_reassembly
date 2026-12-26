@@ -153,6 +153,16 @@ public:
     // (например GUI-слой): вызывающий сам биндит его и задаёт вьюпорт.
     void SetRenderTarget(GLuint fbo) { render_fbo_ = fbo; }
 
+    // GUI-clip: включает/выключает клип инстансов по g_clipRect. Используется
+    // только GUI-слоем (RenderScope(Gui) -> GpuRenderPipeline::BeginLayer):
+    // каждый дочерний элемент окна вызывает DrawBackground(&child_rect), и на
+    // CPU он клипается к g_clipRect, поэтому на GPU тоже нужно клипаться —
+    // иначе фон окна перерисовывается целиком и стирает ранее нарисованные
+    // элементы (остаются только рамка + последний элемент). Сам rect читается
+    // в PushInstance СВЕЖЕ с g_clipRect (он меняется в течение кадра).
+    void EnableClip()  { clip_active_ = true; }
+    void DisableClip() { clip_active_ = false; }
+
     // Добавить цветной спрайт (юнит / объект / деталь).
     //   sprite   — CGameBitmap* (CSprite256 или CSprite16, тип определяется
     //              автоматически через GetPixelSize/dynamic_cast).
@@ -452,6 +462,18 @@ private:
     int32_t atlas8_cursor_x_  = 0, atlas8_cursor_y_  = 0, atlas8_row_h_  = 0;
 
     static constexpr int32_t MAX_ATLAS_DIM = 2048;
+
+    // Clip для инстансов текущего кадра (только GUI-слой). clip_active_ = false
+    // в terrain-слое (инстансы рисуются без клипа, как раньше). Сам rect
+    // читается в PushInstance с g_clipRect (меняется в течение кадра).
+    bool clip_active_ = false;
+
+    // Добавить инстанс с учётом clip_: при clip_active_ инстанс отбрасывается,
+    // если целиком вне clip_, иначе его UV/позиция пересчитываются так, чтобы
+    // видимая часть fell-в-атлас совпала с видимой частью экрана (точное
+    // совпадение с CPU-клипом Blit*). В terrain-слое (clip_active_ = false)
+    // — просто push_back (историческое поведение).
+    void PushInstance(const SpriteInstance& inst);
 
     std::vector<SpriteInstance> instances_;
 };
