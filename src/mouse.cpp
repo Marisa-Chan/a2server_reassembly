@@ -4,6 +4,7 @@
 #include "mouse.h"
 #include "gfx.h"
 #include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "game_app.h"
 #include "main_window.h"
 #include "core/time_util.h"
@@ -394,9 +395,59 @@ void CMousePointer::DrawHintGPU(const MouseRenderSnapshot& snap) {
 }
 
 void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_cursor) {
-    // Рамка выделения переехала в gameplay-слой (terrain FBO, RenderGameAreaGPU),
-    // чтобы обрамлять юнитов на ландшафте.
-    // Tip/hint переехал в GUI-слой (gui_fbo, CMousePointer::DrawHintGPU).
+    // Рамка выделения и tip/hint в GPU-режиме рисуются в RenderGameAreaGPU
+    // (рамка — в terrain FBO поверх мира, hint — в gui_fbo через DrawHintGPU).
+    // В CPU-режиме они рисуются здесь (паритет с прежним CPU-путём), иначе при
+    // переключении на CPU пропадают рамка выделения и подсказка.
+    if (!GetTerrainGL3().initialized()) {
+        if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
+            Rect r = snap.select_frame_rect;
+            r.NormalizeRect();
+            DrawRectangleFrame(r.left, r.top, r.right - 1, r.bottom - 1, GetColorRGB(0xff, 0xff, 0xff));
+        }
+
+        if (snap.hint_state) {
+            Rect r = snap.hint_rect;
+            r.DeflateRect(1, 1, 1, 2);
+
+            FillRectColorSimple(r.left, r.top, r.right, r.bottom, GetColorRGB(0x24, 0x2c, 0x27));
+
+            uint32_t c1 = GetColorRGB(0xa0, 0x78, 0x32);
+            uint32_t c2 = GetColorRGB(0x50, 0x3c, 0x18);
+
+            if (gfx_ball != nullptr) {
+                gfx_ball->DrawSubRectMasked(r.left - 1, r.top - 1, 0, 0, 4, 4);
+                gfx_ball->DrawSubRectMasked(r.right - 2, r.top - 1, 0, 0, 4, 4);
+                gfx_ball->DrawSubRectMasked(r.left - 1, r.bottom - 2, 0, 0, 4, 4);
+                gfx_ball->DrawSubRectMasked(r.right - 2, r.bottom - 2, 0, 0, 4, 4);
+            }
+
+            FillRectColor(r.left + 2, r.top, r.right - 2, r.top, c1);
+            FillRectColor(r.left + 2, r.top + 1, r.right - 2, r.top + 1, c2);
+            FillRectColor(r.left + 2, r.bottom - 1, r.right - 2, r.bottom - 1, c1);
+            FillRectColor(r.left + 2, r.bottom, r.right - 2, r.bottom, c2);
+            FillRectColor(r.left, r.top + 2, r.left, r.bottom - 2, c1);
+            FillRectColor(r.left + 1, r.top + 2, r.left + 1, r.bottom - 2, c2);
+            FillRectColor(r.right - 1, r.top + 2, r.right - 1, r.bottom - 2, c1);
+            FillRectColor(r.right, r.top + 2, r.right, r.bottom - 2, c2);
+
+            if (g_font2 != nullptr) {
+                size_t start = 0;
+                int line = 0;
+                while (true) {
+                    size_t fpos = snap.hint_text.find('#', start);
+                    if (fpos == std::string::npos) {
+                        break;
+                    }
+                    std::string part = snap.hint_text.substr(start, fpos - start);
+                    g_font2->DrawTextWithShadow(snap.hint_rect.left + 5, snap.hint_rect.top + 4 + line * 14, part.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
+                    start = fpos + 1;
+                    line++;
+                }
+                g_font2->DrawTextWithShadow(snap.hint_rect.left + 5, snap.hint_rect.top + 4 + line * 14, snap.hint_text.c_str() + start, CGameFont::ALIGN_LEFT_TOP, clrsh_LuxorGold, 1);
+            }
+        }
+    }
 
     if (snap.cursor_visible && snap.cursor_sprite != nullptr && (draw_cursor || !snap.gpu_cursor.visible)) {
         Point draw_pos = snap.pos - snap.offset;

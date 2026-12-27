@@ -6235,6 +6235,12 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetTerrainGL3().EndFrame(nullptr, g_ScreenSize.right, g_ScreenSize.bottom);
     // GPU-сущности (тени + спрайты) рисуются в тот же terrain FBO поверх тайлов,
     // в правильном порядке: тень объекта → спрайт объекта → тень следующего …
+    // render_fbo_ принудительно сбрасывается в terrain FBO (0): предыдущие
+    // GUI-проходы (VisSideStatus/VisMiniMap/VisCharInfo и т.п.) могли оставить
+    // его равным gui_fbo — тогда сущности рисовались бы в GUI-FBO и стирались
+    // BeginGuiFrame ниже (мерцание персонажей/деревьев/построек при неподвижном
+    // ландшафте).
+    GetSpriteGL3().SetRenderTarget(0);
     GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     this->DrawWorldEntitiesGPU(clip_rect);
     GetSpriteGL3().EndFrame();
