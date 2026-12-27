@@ -1,5 +1,6 @@
 #include "server_runner.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -529,37 +530,40 @@ bool ServerRunner::StepTick() {
             server->map_elapsed_time += server->game_tic_time * 16;
             server->map_elapsed_time2 += server->game_tic_time * 16;
 
-            int32_t map_duration = 0x7FFFFFFF;
+            uint32_t map_duration_sec = 0x7FFFFFFFu;
             if (!this->director_.server_config.map_durations.empty() &&
                 this->director_.server_config.current_map_index < static_cast<uint32_t>(IntSize(this->director_.server_config.map_durations))) {
-                map_duration = this->director_.server_config.map_durations[this->director_.server_config.current_map_index];
+                map_duration_sec = this->director_.server_config.map_durations[this->director_.server_config.current_map_index];
             }
 
-            if (map_duration != 0x7FFFFFFF) {
-                int32_t target_time = map_duration * 60000;
-                int32_t time_diff = target_time - server->map_elapsed_time;
+            if (map_duration_sec != 0x7FFFFFFFu) {
+                int64_t target_time = static_cast<int64_t>(map_duration_sec) * 1000;
+                int64_t time_diff = target_time - static_cast<int64_t>(server->map_elapsed_time);
 
 #if defined(A2TANGAR_HAT) && !defined(A2CLIENT)
-                NotifyAboutMapRotation(time_diff, server->game_tic_time);
+                if (time_diff <= INT32_MAX && time_diff >= INT32_MIN) {
+                    NotifyAboutMapRotation(static_cast<int32_t>(time_diff), server->game_tic_time);
+                }
 #else
                 if (time_diff < 660000 && time_diff > 1000) {
                     int32_t tick_interval = server->game_tic_time * 16;
-                    if ((time_diff % 60000) < tick_interval) {
+                    int32_t rem_ms = static_cast<int32_t>(time_diff);
+                    if ((rem_ms % 60000) < tick_interval) {
                         if (this->director_.server_config.gameType == GAME_TYPE_COOPERATIVE ||
                             this->director_.server_config.gameType == GAME_TYPE_ARENA) {
-                            this->director_.net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
+                            this->director_.net_main.SendTeamNotify(0x0C, rem_ms / 1000, nullptr);
                         }
                     }
-                    if (time_diff < 60000 && (time_diff % 15000) < tick_interval) {
+                    if (rem_ms < 60000 && (rem_ms % 15000) < tick_interval) {
                         if (this->director_.server_config.gameType == GAME_TYPE_COOPERATIVE ||
                             this->director_.server_config.gameType == GAME_TYPE_ARENA) {
-                            this->director_.net_main.SendTeamNotify(0x0C, time_diff / 1000, nullptr);
+                            this->director_.net_main.SendTeamNotify(0x0C, rem_ms / 1000, nullptr);
                         }
                     }
                 }
 #endif
 
-                if (time_diff <= (server->game_tic_time * 16) && server->game_started == 0) {
+                if (time_diff <= static_cast<int64_t>(server->game_tic_time) * 16 && server->game_started == 0) {
                     this->director_.server_config.current_map_index++;
                     int32_t size = IntSize(this->director_.server_config.map_durations);
                     if (size <= 0 || this->director_.server_config.current_map_index >= static_cast<uint32_t>(size)) {

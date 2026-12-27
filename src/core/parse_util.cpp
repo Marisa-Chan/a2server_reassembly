@@ -1,6 +1,7 @@
 #include "core/parse_util.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <sstream>
@@ -150,6 +151,113 @@ bool CheckFloat(const std::string& what) {
             return false;
         }
     }
+    return true;
+}
+
+bool ParseDurationSeconds(const std::string& raw, uint32_t default_unit_seconds, uint32_t* out_seconds) {
+    if (out_seconds == nullptr) {
+        return false;
+    }
+
+    std::string s = Trim(raw);
+    if (s.empty()) {
+        return false;
+    }
+
+    size_t i = 0;
+    const size_t n = s.size();
+    double total = 0.0;
+    int32_t part_count = 0;
+    bool had_bare_number = false;
+
+    while (i < n) {
+        while (i < n && IsWhitespace(s[i])) {
+            ++i;
+        }
+        if (i >= n) {
+            break;
+        }
+
+        if (had_bare_number) {
+            return false;
+        }
+
+        double value = 0.0;
+        double frac_scale = 0.1;
+        bool seen_digit = false;
+        bool seen_dot = false;
+        while (i < n) {
+            char c = s[i];
+            if (c >= '0' && c <= '9') {
+                seen_digit = true;
+                int32_t digit = c - '0';
+                if (!seen_dot) {
+                    value = value * 10.0 + static_cast<double>(digit);
+                } else {
+                    value += static_cast<double>(digit) * frac_scale;
+                    frac_scale *= 0.1;
+                }
+                if (value > 1e12) {
+                    return false;
+                }
+                ++i;
+            } else if (c == '.' && !seen_dot) {
+                seen_dot = true;
+                ++i;
+            } else {
+                break;
+            }
+        }
+
+        if (!seen_digit) {
+            return false;
+        }
+
+        while (i < n && IsWhitespace(s[i])) {
+            ++i;
+        }
+
+        double multiplier = 0.0;
+        if (i < n && std::isalpha(static_cast<unsigned char>(s[i]))) {
+            char unit = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+            ++i;
+            if (i < n && std::isalpha(static_cast<unsigned char>(s[i]))) {
+                return false;
+            }
+            if (unit == 'h') {
+                multiplier = 3600.0;
+            } else if (unit == 'm') {
+                multiplier = 60.0;
+            } else if (unit == 's') {
+                multiplier = 1.0;
+            } else {
+                return false;
+            }
+        } else {
+            if (part_count > 0 || i < n) {
+                return false;
+            }
+            multiplier = static_cast<double>(default_unit_seconds);
+            had_bare_number = true;
+        }
+
+        total += value * multiplier;
+        if (total > static_cast<double>(0x7FFFFFFEu)) {
+            return false;
+        }
+        ++part_count;
+    }
+
+    if (part_count == 0) {
+        return false;
+    }
+
+    int64_t rounded = std::llround(total);
+    if (rounded < 0 || rounded > 0x7FFFFFFE) {
+        return false;
+    }
+
+    *out_seconds = static_cast<uint32_t>(rounded);
     return true;
 }
 

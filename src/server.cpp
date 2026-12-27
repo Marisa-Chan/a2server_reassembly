@@ -3376,14 +3376,13 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
             uint32_t tm_h = tme / 3600;
             uint32_t tm_m = tme / 60 - tm_h * 60;
             uint32_t tm_s = tme - (tm_h * 3600 + tm_m * 60);
-            uint32_t total_min = g_Director->server_config.map_durations[(int)g_Director->server_config.current_map_index];
-            tme = total_min * 60;
-            uint32_t tt_h = tme / 3600;
-            uint32_t tt_m = tme / 60 - tt_h * 60;
-            uint32_t tt_s = tme - (tt_h * 3600 + tt_m * 60);
+            uint32_t total_sec = g_Director->server_config.map_durations[(int)g_Director->server_config.current_map_index];
+            uint32_t tt_h = total_sec / 3600;
+            uint32_t tt_m = total_sec / 60 - tt_h * 60;
+            uint32_t tt_s = total_sec - (tt_h * 3600 + tt_m * 60);
 
             std::string time_left = "infinite";
-            if (!g_Director->config.Suspended && total_min != 0x7FFFFFFF) {
+            if (!g_Director->config.Suspended && total_sec != 0x7FFFFFFF) {
                 time_left = StrFormat("%u:%02u:%02u", tt_h, tt_m, tt_s);
             }
 
@@ -4309,7 +4308,7 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
                     }
                 } else {
                     bool change_map = false;
-                    uint32_t cur_time = this->map_elapsed_time2 / 60000;
+                    uint32_t cur_time = this->map_elapsed_time2 / 1000;
                     if (cur_time >= g_Director->config.OriginalTime) {
                         change_map = true;
                     }

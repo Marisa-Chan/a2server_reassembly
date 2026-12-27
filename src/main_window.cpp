@@ -1905,15 +1905,20 @@ void MainWindow::IdleLoop() {
             this->vis_serverscreen->Redraw();
         }
 
-        if (server->tick > g_Director->server_config.map_durations[g_Director->server_config.current_map_index] * 57600) {
-            g_Director->server_config.current_map_index++;
-            if (g_Director->server_config.current_map_index >= IntSize(g_Director->server_config.map_durations)) {
-                g_Director->server_config.current_map_index = 0;
+        if (!g_Director->server_config.map_durations.empty() &&
+            g_Director->server_config.current_map_index < static_cast<uint32_t>(IntSize(g_Director->server_config.map_durations))) {
+            uint32_t map_duration_sec = g_Director->server_config.map_durations[g_Director->server_config.current_map_index];
+            if (map_duration_sec != 0x7FFFFFFFu &&
+                static_cast<uint64_t>(server->tick) > static_cast<uint64_t>(map_duration_sec) * 16) {
+                g_Director->server_config.current_map_index++;
+                if (g_Director->server_config.current_map_index >= static_cast<uint32_t>(IntSize(g_Director->server_config.map_durations))) {
+                    g_Director->server_config.current_map_index = 0;
+                }
+                if (this->vis_serverscreen != nullptr) {
+                    this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                }
+                break;
             }
-            if (this->vis_serverscreen != nullptr) {
-                this->vis_serverscreen->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-            }
-            break;
         }
     }
     g_mousept.Update();

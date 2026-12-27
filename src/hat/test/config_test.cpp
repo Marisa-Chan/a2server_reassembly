@@ -12,6 +12,7 @@
 #include "core/binary_file.h"
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
+#include "core/parse_util.h"
 #include "core/platform_compat.h"
 #include "core/text_file.h"
 
@@ -260,6 +261,77 @@ TEST_FIXTURE(ConfigTestFixture, ReadConfigHandlesEmptyAndLoneQuoteValues) {
         "[Settings.Base]\n"
         "ControlDirectory = \"\n");
     CHECK(!ReadConfig(lone_quote_cfg.string()));
+}
+
+TEST(ParseDurationSecondsSupportsSuffixesAndBareNumbers) {
+    uint32_t sec = 0;
+
+    CHECK(ParseDurationSeconds("3m", 3600, &sec));
+    CHECK_EQUAL(180u, sec);
+
+    CHECK(ParseDurationSeconds("1h", 3600, &sec));
+    CHECK_EQUAL(3600u, sec);
+
+    CHECK(ParseDurationSeconds("45s", 3600, &sec));
+    CHECK_EQUAL(45u, sec);
+
+    CHECK(ParseDurationSeconds("2H", 3600, &sec));
+    CHECK_EQUAL(7200u, sec);
+
+    CHECK(ParseDurationSeconds("10M", 3600, &sec));
+    CHECK_EQUAL(600u, sec);
+
+    CHECK(ParseDurationSeconds("90S", 3600, &sec));
+    CHECK_EQUAL(90u, sec);
+
+    CHECK(ParseDurationSeconds("1.5h", 3600, &sec));
+    CHECK_EQUAL(5400u, sec);
+
+    CHECK(ParseDurationSeconds("2.5m", 3600, &sec));
+    CHECK_EQUAL(150u, sec);
+
+    CHECK(ParseDurationSeconds(".5h", 3600, &sec));
+    CHECK_EQUAL(1800u, sec);
+
+    CHECK(ParseDurationSeconds("1.43", 3600, &sec));
+    CHECK_EQUAL(5148u, sec);
+
+    CHECK(ParseDurationSeconds("2", 3600, &sec));
+    CHECK_EQUAL(7200u, sec);
+
+    CHECK(ParseDurationSeconds("5", 60, &sec));
+    CHECK_EQUAL(300u, sec);
+
+    CHECK(ParseDurationSeconds("1h30m", 3600, &sec));
+    CHECK_EQUAL(5400u, sec);
+
+    CHECK(ParseDurationSeconds("1h 30m 15s", 3600, &sec));
+    CHECK_EQUAL(5415u, sec);
+
+    CHECK(ParseDurationSeconds(" 3 m ", 3600, &sec));
+    CHECK_EQUAL(180u, sec);
+
+    CHECK(ParseDurationSeconds("0", 3600, &sec));
+    CHECK_EQUAL(0u, sec);
+
+    CHECK(ParseDurationSeconds("0s", 3600, &sec));
+    CHECK_EQUAL(0u, sec);
+
+    // Invalid inputs.
+    CHECK(!ParseDurationSeconds("", 3600, &sec));
+    CHECK(!ParseDurationSeconds("   ", 3600, &sec));
+    CHECK(!ParseDurationSeconds("abc", 3600, &sec));
+    CHECK(!ParseDurationSeconds("3x", 3600, &sec));
+    CHECK(!ParseDurationSeconds("3ms", 3600, &sec));
+    CHECK(!ParseDurationSeconds("-5m", 3600, &sec));
+    CHECK(!ParseDurationSeconds("h", 3600, &sec));
+    CHECK(!ParseDurationSeconds(".", 3600, &sec));
+    CHECK(!ParseDurationSeconds(".h", 3600, &sec));
+    CHECK(!ParseDurationSeconds("1.2.3", 3600, &sec));
+    CHECK(!ParseDurationSeconds("1h30", 3600, &sec));
+    CHECK(!ParseDurationSeconds("1 2", 3600, &sec));
+    CHECK(!ParseDurationSeconds("999999999h", 3600, &sec));
+    CHECK(!ParseDurationSeconds("3m", 3600, nullptr));
 }
 
 } // namespace

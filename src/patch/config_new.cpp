@@ -801,9 +801,11 @@ int ReadConfigInternal(const char* filename, bool is_root)
                 }
             } else if (section == "maps") {
                 std::string m_filename = parameter;
-                uint32_t m_time = 2147483647;
-                if (value.length()) {
-                    m_time = static_cast<uint32_t>(StrToFloat(value) * 60.0);
+                uint32_t m_time = 0x7FFFFFFFu;
+                if (!value.empty()) {
+                    if (!ParseDurationSeconds(value, 3600, &m_time)) {
+                        return lnid;
+                    }
                 }
                 maps.emplace_back(std::move(m_filename), m_time);
 #ifndef A2TANGAR_HAT

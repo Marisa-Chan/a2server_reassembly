@@ -368,7 +368,7 @@ struct ServerConfig {
     std::vector<std::string> banned_names;
     std::vector<std::string> map_names; // Array of map names. 6D15F0.
     std::vector<std::string> report_to_www;
-    std::vector<uint32_t> map_durations; // Array of map durations. 0x7FFFFFFF means no limit. 6D1618.
+    std::vector<uint32_t> map_durations; // Array of map durations in seconds. 0x7FFFFFFF means no limit. 6D1618.
     int32_t chat_range; // Chat range for proximity chat.
     uint32_t shout_delay;
     uint32_t current_map_index; // Current map index in map array. 6D1634.

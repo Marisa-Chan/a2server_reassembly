@@ -22,6 +22,7 @@
 #include "core/charset.h"
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
+#include "core/parse_util.h"
 #include "core/platform_compat.h"
 #include "core/text_file.h"
 
@@ -542,8 +543,12 @@ int32_t ParseConfig(const char* fname) {
                 StrTrimRight(lowered);
                 temp = StrMid(temp, eq_pos + 1);
                 StrTrimLeft(temp);
+                uint32_t map_dur_sec = 0x7FFFFFFFu;
+                if (!temp.empty() && !ParseDurationSeconds(temp, 3600, &map_dur_sec)) {
+                    return line_num;
+                }
                 g_Director->server_config.map_names.push_back(lowered);
-                g_Director->server_config.map_durations.push_back(atoi(temp.c_str()));
+                g_Director->server_config.map_durations.push_back(map_dur_sec);
             }
         } else if (eq_pos != -1 && section_name != "bannedplayers") {
             // Key=value line (not in bannedplayers section)
@@ -2095,13 +2100,13 @@ bool GenerateDefaultTangarConfigs() {
 
         std::vector<std::string> maps = ScanDefaultMaps();
         if (!maps.empty()) {
-            srv_out << "# Format: <map_path> = <duration_in_minutes>\n";
+            srv_out << "# Format: <map_path> = <duration> (e.g. 1h, 30m, 90s; bare number = hours)\n";
             for (const std::string& map_path : maps) {
-                srv_out << map_path << " = 60\n";
+                srv_out << map_path << " = 1h\n";
             }
         } else {
             srv_out << "# Put .alm map files into the maps\\ folder and list them here:\n"
-                    << "# maps\\your_map.alm = 60\n";
+                    << "# maps\\your_map.alm = 1h\n";
         }
         srv_out.close();
         if (!srv_out) {
