@@ -11,12 +11,15 @@
 #include "thresholds.h"
 #include "relic.h"
 #include "patch/build_version.h"
+#include "core/fs_util.h"
+#include "core/minidump.h"
 #include "core/time_util.h"
-#include <cstring>
-#ifdef _WIN32
-#include <windows.h>
-#else
 #include <csignal>
+#include <cstring>
+#include <exception>
+#ifdef _WIN32
+#include <cstdlib>
+#include <windows.h>
 #endif
 
 void H_Quit()
@@ -29,48 +32,128 @@ void H_Quit()
 void LGN_DBConvert(std::string directory);
 
 #ifdef _WIN32
-DWORD ExceptionHandler(struct _EXCEPTION_POINTERS *info) {
+namespace {
+
+volatile LONG g_hat_in_crash = 0;
+char g_hat_dump_stem[MAX_PATH] = "redhat_crash_";
+
+void InitHatDumpStem() {
+    std::string exe_dir = FsGetExeDirectory();
+    if (exe_dir.empty()) {
+        return;
+    }
+    std::string logs_dir = FsJoinPath(exe_dir, "logs");
+    std::string prefix = FsCreateDirectory(logs_dir.c_str())
+        ? (logs_dir + "\\redhat_crash_")
+        : (exe_dir + "\\redhat_crash_");
+    std::strncpy(g_hat_dump_stem, prefix.c_str(), sizeof(g_hat_dump_stem) - 1);
+    g_hat_dump_stem[sizeof(g_hat_dump_stem) - 1] = '\0';
+}
+
+void LogHatCrashLine(const char* line, void* /*user_data*/) {
+    Printf(LOG_Error, "%s\n", line);
+}
+
+void WriteHatMinidump(EXCEPTION_POINTERS* info) {
+    char dmp_path[MAX_PATH] = {};
+    uint32_t err = 0;
+    minidump::Result res = minidump::WriteCrashMinidump(
+        g_hat_dump_stem, info, dmp_path, sizeof(dmp_path), &err);
+    if (res == minidump::Result::kOk) {
+        Printf(LOG_Error, "[crash_filter] Wrote minidump: %s\n", dmp_path);
+    } else if (res == minidump::Result::kCreateFileFailed) {
+        Printf(LOG_Error, "[crash_filter] Failed to create minidump file %s (err=%u)\n", dmp_path, err);
+    } else {
+        Printf(LOG_Error, "[crash_filter] MiniDumpWriteDump failed for %s (err=%u)\n", dmp_path, err);
+    }
+}
+
+void HandleHatFatalRuntimeError(const char* reason) {
+    if (InterlockedCompareExchange(&g_hat_in_crash, 1, 0) != 0) {
+        TerminateProcess(GetCurrentProcess(), 1);
+        return;
+    }
+
+    __try {
+        Printf(LOG_Error, "[crash_filter] Fatal runtime error: %s\n", reason != nullptr ? reason : "FATAL");
+        CONTEXT ctx = {};
+        RtlCaptureContext(&ctx);
+        WriteHatMinidump(nullptr);
+        minidump::WalkStackTrace(&ctx, &LogHatCrashLine);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+
+    TerminateProcess(GetCurrentProcess(), 1);
+}
+
+void OnHatTerminate() {
+    std::string detail = "std::terminate";
     try {
-        // dump info
-        Printf(LOG_Error, "EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\nesp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\naddr=%08Xh,code=%08Xh,flags=%08Xh\n",
-                info->ContextRecord->Eax,
-                info->ContextRecord->Ebx,
-                info->ContextRecord->Ecx,
-                info->ContextRecord->Edx,
-                info->ContextRecord->Esp,
-                info->ContextRecord->Ebp,
-                info->ContextRecord->Esi,
-                info->ContextRecord->Edi,
-                info->ContextRecord->Eip,
-                info->ExceptionRecord->ExceptionAddress,
-                info->ExceptionRecord->ExceptionCode,
-                info->ExceptionRecord->ExceptionFlags);
-
-        Printf(LOG_Error, "BEGIN STACK TRACE: 0x%08Xh <= ", info->ExceptionRecord->ExceptionAddress);
-        uint32_t stebp = *reinterpret_cast<uint32_t*>(info->ContextRecord->Ebp);
-        while (true) {
-            bool bad_ebp = false;
-            if(stebp & 3) bad_ebp = true;
-            if(!bad_ebp && IsBadReadPtr((void*)stebp, 8)) bad_ebp = true;
-
-            if(bad_ebp) break;
-
-            Printf(LOG_Error, "%08Xh <= ", *reinterpret_cast<uint32_t*>(stebp+4));
-            stebp = *reinterpret_cast<uint32_t*>(stebp);
+        std::exception_ptr eptr = std::current_exception();
+        if (eptr) {
+            std::rethrow_exception(eptr);
         }
-        Printf(LOG_Error, "END STACK TRACE\n");
-        
-        ExitProcess(1);
+    } catch (const std::exception& ex) {
+        detail += ": ";
+        detail += ex.what();
     } catch (...) {
-        Printf(LOG_Error, "Failed to capture stack trace\n");
+        detail += ": unknown C++ exception";
+    }
+    HandleHatFatalRuntimeError(detail.c_str());
+}
+
+void OnHatPureCall() {
+    HandleHatFatalRuntimeError("CRT pure virtual function call (_purecall)");
+}
+
+void OnHatInvalidParameter(const wchar_t* /*expression*/,
+                           const wchar_t* /*function*/,
+                           const wchar_t* /*file*/,
+                           unsigned int /*line*/,
+                           uintptr_t /*reserved*/) {
+    HandleHatFatalRuntimeError("CRT invalid parameter handler");
+}
+
+void OnHatAbortSignal(int /*sig*/) {
+    HandleHatFatalRuntimeError("SIGABRT");
+}
+
+LONG WINAPI ExceptionHandler(EXCEPTION_POINTERS* info) {
+    if (InterlockedCompareExchange(&g_hat_in_crash, 1, 0) != 0) {
+        TerminateProcess(GetCurrentProcess(), 1);
+        return EXCEPTION_EXECUTE_HANDLER;
+    }
+
+    __try {
+        WriteHatMinidump(info);
+
+        if (info != nullptr && info->ContextRecord != nullptr && info->ExceptionRecord != nullptr) {
+            char reg_buf[1024] = {};
+            minidump::FormatExceptionRegisters(info, reg_buf, sizeof(reg_buf));
+            if (reg_buf[0] != '\0') {
+                Printf(LOG_Error, "%s\n", reg_buf);
+            }
+            minidump::WalkStackTrace(info->ContextRecord, &LogHatCrashLine);
+        }
+
+        ExitProcess(1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        TerminateProcess(GetCurrentProcess(), 1);
     }
 
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+} // namespace
+
 void SetExceptionFilter() {
+    InitHatDumpStem();
 #ifndef __SANITIZE_ADDRESS__
-    SetUnhandledExceptionFilter((LPTOP_LEVEL_EXCEPTION_FILTER)&ExceptionHandler);
+    SetUnhandledExceptionFilter(&ExceptionHandler);
+    std::set_terminate(&OnHatTerminate);
+    _set_purecall_handler(&OnHatPureCall);
+    _set_invalid_parameter_handler(&OnHatInvalidParameter);
+    std::signal(SIGABRT, &OnHatAbortSignal);
 #endif
 }
 #else

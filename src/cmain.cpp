@@ -12,6 +12,7 @@
 #endif
 
 #include "cli.h"
+#include "core/minidump.h"
 #include "director.h"
 
 int       a2_argc;
@@ -76,107 +77,22 @@ static void EnsureCrashConsole() {
     RedirectStdioToConsole();
 }
 
+static void PrintStackLine(const char* line, void* /*user_data*/) {
+    printf("%s\n", line);
+}
+
 void Traceback(EXCEPTION_POINTERS *info) {
-    CONTEXT* ctx = info->ContextRecord;
-
-    HANDLE hProcess = GetCurrentProcess();
-    HANDLE hThread = GetCurrentThread();
-
-    STACKFRAME64 frame = {};
-#ifdef _M_X64
-    frame.AddrPC.Offset = ctx->Rip;
-    frame.AddrPC.Mode = AddrModeFlat;
-    frame.AddrFrame.Offset = ctx->Rbp;
-    frame.AddrFrame.Mode = AddrModeFlat;
-    frame.AddrStack.Offset = ctx->Rsp;
-    frame.AddrStack.Mode = AddrModeFlat;
-
-    uint32_t machineType = IMAGE_FILE_MACHINE_AMD64;
-#else
-    frame.AddrPC.Offset = ctx->Eip;
-    frame.AddrPC.Mode = AddrModeFlat;
-    frame.AddrFrame.Offset = ctx->Ebp;
-    frame.AddrFrame.Mode = AddrModeFlat;
-    frame.AddrStack.Offset = ctx->Esp;
-    frame.AddrStack.Mode = AddrModeFlat;
-
-    uint32_t machineType = IMAGE_FILE_MACHINE_I386;
-#endif
-
-    if (!SymInitialize(hProcess, NULL, TRUE)) {
-        printf("[crash_filter] Failed to initialize symbol table\n");
+    if (info == nullptr) {
+        return;
     }
 
-#ifdef _M_X64
-    printf("EXCEPTION DUMP:\nrax=%016llXh,rbx=%016llXh,rcx=%016llXh,rdx=%016llXh,\n"
-           "rsp=%016llXh,rbp=%016llXh,rsi=%016llXh,rdi=%016llXh,\n"
-           "r8=%016llXh,r9=%016llXh,r10=%016llXh,r11=%016llXh,\n"
-           "r12=%016llXh,r13=%016llXh,r14=%016llXh,r15=%016llXh;\n"
-           "rip=%016llXh;\naddr=%p,code=%08lXh,flags=%08lXh\n",
-           static_cast<unsigned long long>(ctx->Rax),
-           static_cast<unsigned long long>(ctx->Rbx),
-           static_cast<unsigned long long>(ctx->Rcx),
-           static_cast<unsigned long long>(ctx->Rdx),
-           static_cast<unsigned long long>(ctx->Rsp),
-           static_cast<unsigned long long>(ctx->Rbp),
-           static_cast<unsigned long long>(ctx->Rsi),
-           static_cast<unsigned long long>(ctx->Rdi),
-           static_cast<unsigned long long>(ctx->R8),
-           static_cast<unsigned long long>(ctx->R9),
-           static_cast<unsigned long long>(ctx->R10),
-           static_cast<unsigned long long>(ctx->R11),
-           static_cast<unsigned long long>(ctx->R12),
-           static_cast<unsigned long long>(ctx->R13),
-           static_cast<unsigned long long>(ctx->R14),
-           static_cast<unsigned long long>(ctx->R15),
-           static_cast<unsigned long long>(ctx->Rip),
-           info->ExceptionRecord->ExceptionAddress,
-           static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode),
-           static_cast<unsigned long>(info->ExceptionRecord->ExceptionFlags));
-#else
-    printf("EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\nesp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\naddr=%p,code=%08lXh,flags=%08lXh\n",
-            static_cast<unsigned int>(ctx->Eax),
-            static_cast<unsigned int>(ctx->Ebx),
-            static_cast<unsigned int>(ctx->Ecx),
-            static_cast<unsigned int>(ctx->Edx),
-            static_cast<unsigned int>(ctx->Esp),
-            static_cast<unsigned int>(ctx->Ebp),
-            static_cast<unsigned int>(ctx->Esi),
-            static_cast<unsigned int>(ctx->Edi),
-            static_cast<unsigned int>(ctx->Eip),
-            info->ExceptionRecord->ExceptionAddress,
-            static_cast<unsigned long>(info->ExceptionRecord->ExceptionCode),
-            static_cast<unsigned long>(info->ExceptionRecord->ExceptionFlags));
-#endif
-
-    printf("=== Stack Trace Start ===\n");
-
-    for (int i = 0; i < 64; ++i) {
-        if (!StackWalk64(machineType, hProcess, hThread, &frame, ctx, NULL, SymFunctionTableAccess64, SymGetModuleBase64, NULL)) {
-            break;
-        }
-
-        uint64_t addr = frame.AddrPC.Offset;
-        if (i && addr == 0) {
-            break;
-        }
-
-        uint8_t symbolBuffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME] = {};
-        SYMBOL_INFO* symbol = (SYMBOL_INFO*)symbolBuffer;
-        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-        symbol->MaxNameLen = MAX_SYM_NAME;
-
-        DWORD64 displacement = 0;
-
-        if (SymFromAddr(hProcess, addr, &displacement, symbol)) {
-            printf("  [0x%08llx] %s + 0x%llx\n", addr, symbol->Name, displacement);
-        } else {
-            printf("  [0x%08llx] (no symbol)\n", addr);
-        }
+    char reg_buf[1024] = {};
+    minidump::FormatExceptionRegisters(info, reg_buf, sizeof(reg_buf));
+    if (reg_buf[0] != '\0') {
+        printf("%s\n", reg_buf);
     }
 
-    SymCleanup(hProcess);
-    printf("=== Stack Trace End ===\n");
+    minidump::WalkStackTrace(info->ContextRecord, &PrintStackLine);
 }
 
 uint32_t ExceptionHandler(EXCEPTION_POINTERS *info) {

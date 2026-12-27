@@ -144,7 +144,7 @@ add_library(a2core STATIC
 add_dependencies(a2core gen_build_version)
 target_include_directories(a2core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 if(WIN32)
-  target_link_libraries(a2core PUBLIC advapi32.lib)
+  target_link_libraries(a2core PUBLIC advapi32.lib dbghelp.lib)
 endif()
 if(MSVC)
   target_compile_definitions(a2core PRIVATE _CRT_SECURE_NO_WARNINGS)

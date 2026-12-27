@@ -240,9 +240,8 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
 
     char dmp_path[MAX_PATH] = {};
     uint32_t err = 0;
-    const uint32_t dump_type = static_cast<uint32_t>(MiniDumpNormal | MiniDumpWithThreadInfo);
-    minidump::Result res = minidump::WriteTimestampedMinidump(
-        stem, info, dump_type, dmp_path, sizeof(dmp_path), &err);
+    minidump::Result res = minidump::WriteCrashMinidump(
+        stem, info, dmp_path, sizeof(dmp_path), &err);
     if (res == minidump::Result::kOk) {
         CrashLog("[crash_filter] Wrote minidump: %s\n", dmp_path);
     } else if (res == minidump::Result::kCreateFileFailed) {
@@ -288,73 +287,15 @@ void PrintStackTrace(uintptr_t frame_ptr) {
 #endif
 }
 
+void LogCrashStackLine(const char* line, void* /*user_data*/) {
+    CrashLog("%s\n", line);
+    if (line[0] == ' ' && std::strstr(line, "(no symbol)") == nullptr) {
+        netlog::logf("CRASH", "%s", line);
+    }
+}
+
 void Traceback(const CONTEXT* orig_ctx) {
-    if (orig_ctx == nullptr) {
-        return;
-    }
-
-    CONTEXT ctx = *orig_ctx;
-    HANDLE hProcess = GetCurrentProcess();
-    HANDLE hThread = GetCurrentThread();
-
-    STACKFRAME64 frame = {};
-#ifdef _M_X64
-    frame.AddrPC.Offset = ctx.Rip;
-    frame.AddrPC.Mode = AddrModeFlat;
-    frame.AddrFrame.Offset = ctx.Rbp;
-    frame.AddrFrame.Mode = AddrModeFlat;
-    frame.AddrStack.Offset = ctx.Rsp;
-    frame.AddrStack.Mode = AddrModeFlat;
-    const DWORD machine_type = IMAGE_FILE_MACHINE_AMD64;
-#else
-    frame.AddrPC.Offset = ctx.Eip;
-    frame.AddrPC.Mode = AddrModeFlat;
-    frame.AddrFrame.Offset = ctx.Ebp;
-    frame.AddrFrame.Mode = AddrModeFlat;
-    frame.AddrStack.Offset = ctx.Esp;
-    frame.AddrStack.Mode = AddrModeFlat;
-    const DWORD machine_type = IMAGE_FILE_MACHINE_I386;
-#endif
-
-    if (!SymInitialize(hProcess, nullptr, TRUE)) {
-        CrashLog("[crash_filter] Failed to initialize symbol table\n");
-    }
-
-    CrashLog("=== Stack Trace Start ===\n");
-
-    for (int i = 0; i < 64; ++i) {
-        if (!StackWalk64(machine_type, hProcess, hThread, &frame, &ctx,
-                         nullptr, SymFunctionTableAccess64, SymGetModuleBase64, nullptr)) {
-            break;
-        }
-
-        DWORD64 addr = frame.AddrPC.Offset;
-        if (i > 0 && addr == 0) {
-            break;
-        }
-
-        uint8_t symbolBuffer[sizeof(SYMBOL_INFO) + MAX_SYM_NAME] = {};
-        SYMBOL_INFO* symbol = reinterpret_cast<SYMBOL_INFO*>(symbolBuffer);
-        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-        symbol->MaxNameLen = MAX_SYM_NAME;
-
-        DWORD64 displacement = 0;
-        if (SymFromAddr(hProcess, addr, &displacement, symbol)) {
-            CrashLog("  [0x%08llx] %s + 0x%llx\n",
-                     static_cast<unsigned long long>(addr),
-                     symbol->Name,
-                     static_cast<unsigned long long>(displacement));
-            netlog::logf("CRASH", "  [0x%08llx] %s + 0x%llx",
-                         static_cast<unsigned long long>(addr), symbol->Name,
-                         static_cast<unsigned long long>(displacement));
-        } else {
-            CrashLog("  [0x%08llx] (no symbol)\n",
-                     static_cast<unsigned long long>(addr));
-        }
-    }
-
-    SymCleanup(hProcess);
-    CrashLog("=== Stack Trace End ===\n");
+    minidump::WalkStackTrace(orig_ctx, &LogCrashStackLine);
 }
 
 __declspec(noinline) void EmergencySaveCurrentDirector() {
@@ -501,32 +442,12 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
         WriteMinidump(info);
 
         if (info != nullptr && info->ContextRecord != nullptr && info->ExceptionRecord != nullptr) {
+            char reg_buf[1024] = {};
+            minidump::FormatExceptionRegisters(info, reg_buf, sizeof(reg_buf));
+            if (reg_buf[0] != '\0') {
+                CrashLog("%s\n", reg_buf);
+            }
 #ifdef _M_X64
-            CrashLog("EXCEPTION DUMP:\nrax=%016llXh,rbx=%016llXh,rcx=%016llXh,rdx=%016llXh,\n"
-                     "rsp=%016llXh,rbp=%016llXh,rsi=%016llXh,rdi=%016llXh,\n"
-                     "r8=%016llXh,r9=%016llXh,r10=%016llXh,r11=%016llXh,\n"
-                     "r12=%016llXh,r13=%016llXh,r14=%016llXh,r15=%016llXh;\n"
-                     "rip=%016llXh;\naddr=%016llXh,code=%08Xh,flags=%08Xh\n",
-                     static_cast<unsigned long long>(info->ContextRecord->Rax),
-                     static_cast<unsigned long long>(info->ContextRecord->Rbx),
-                     static_cast<unsigned long long>(info->ContextRecord->Rcx),
-                     static_cast<unsigned long long>(info->ContextRecord->Rdx),
-                     static_cast<unsigned long long>(info->ContextRecord->Rsp),
-                     static_cast<unsigned long long>(info->ContextRecord->Rbp),
-                     static_cast<unsigned long long>(info->ContextRecord->Rsi),
-                     static_cast<unsigned long long>(info->ContextRecord->Rdi),
-                     static_cast<unsigned long long>(info->ContextRecord->R8),
-                     static_cast<unsigned long long>(info->ContextRecord->R9),
-                     static_cast<unsigned long long>(info->ContextRecord->R10),
-                     static_cast<unsigned long long>(info->ContextRecord->R11),
-                     static_cast<unsigned long long>(info->ContextRecord->R12),
-                     static_cast<unsigned long long>(info->ContextRecord->R13),
-                     static_cast<unsigned long long>(info->ContextRecord->R14),
-                     static_cast<unsigned long long>(info->ContextRecord->R15),
-                     static_cast<unsigned long long>(info->ContextRecord->Rip),
-                     static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress)),
-                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
-                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionFlags));
             netlog::logf("CRASH", "code=%08X rip=%016llX addr=%016llX (dump written, see .dmp)",
                          static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
                          static_cast<unsigned long long>(info->ContextRecord->Rip),
@@ -534,21 +455,6 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
 
             PrintStackTrace(static_cast<uintptr_t>(info->ContextRecord->Rbp));
 #else
-            CrashLog("EXCEPTION DUMP:\neax=%08Xh,ebx=%08Xh,ecx=%08Xh,edx=%08Xh,\n"
-                     "esp=%08Xh,ebp=%08Xh,esi=%08Xh,edi=%08Xh;\neip=%08Xh;\n"
-                     "addr=%08Xh,code=%08Xh,flags=%08Xh\n",
-                     static_cast<unsigned int>(info->ContextRecord->Eax),
-                     static_cast<unsigned int>(info->ContextRecord->Ebx),
-                     static_cast<unsigned int>(info->ContextRecord->Ecx),
-                     static_cast<unsigned int>(info->ContextRecord->Edx),
-                     static_cast<unsigned int>(info->ContextRecord->Esp),
-                     static_cast<unsigned int>(info->ContextRecord->Ebp),
-                     static_cast<unsigned int>(info->ContextRecord->Esi),
-                     static_cast<unsigned int>(info->ContextRecord->Edi),
-                     static_cast<unsigned int>(info->ContextRecord->Eip),
-                     static_cast<unsigned int>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress)),
-                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
-                     static_cast<unsigned int>(info->ExceptionRecord->ExceptionFlags));
             netlog::logf("CRASH", "code=%08X eip=%08X addr=%08X (dump written, see .dmp)",
                          static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode),
                          static_cast<unsigned int>(info->ContextRecord->Eip),

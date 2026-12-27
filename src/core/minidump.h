@@ -24,6 +24,22 @@ Result WriteTimestampedMinidump(const char* stem,
                                 size_t out_path_cap = 0,
                                 uint32_t* out_err = nullptr);
 
+// Convenience wrapper using MiniDumpNormal | MiniDumpWithThreadInfo.
+Result WriteCrashMinidump(const char* stem,
+                          EXCEPTION_POINTERS* info,
+                          char* out_path = nullptr,
+                          size_t out_path_cap = 0,
+                          uint32_t* out_err = nullptr);
+
+using LogLineFn = void (*)(const char* line, void* user_data);
+
+// Format x86/x64 CPU registers and exception metadata into `out` (null-terminated).
+void FormatExceptionRegisters(const EXCEPTION_POINTERS* info, char* out, size_t cap);
+
+// Walk up to 64 stack frames using StackWalk64 + dbghelp symbols, invoking `log_line`
+// once per line (without trailing newline). Safe on both x86 and x64.
+void WalkStackTrace(const CONTEXT* orig_ctx, LogLineFn log_line, void* user_data = nullptr);
+
 } // namespace minidump
 
 #endif // _WIN32
