@@ -2063,9 +2063,12 @@ void VisStartGame::Draw() {
     this->torchFrameTick = this->torchFrameTick + 1;
     this->leftTorchFrames[this->torchFrameTick % 0xF]->Draw(screen_x + 4, screen_y + 200, 0, 0, 0);
     this->rightTorchFrames[(this->torchFrameTick + 8) % 0xF]->Draw(screen_x + 0x24C, screen_y + 200, 0, 0, 0);
+
+    // Дочерние элементы (текстовые поля, подсказки) рисуем в том же
+    // RenderScope(Gui), чтобы весь экран попадал в GUI-FBO за один кадр.
+    VisScreen::Draw();
     }
     SetClipRect(old_clip);
-    VisScreen::Draw();
 }
 
 
@@ -2491,8 +2494,15 @@ void VisStartGame::DoOpen() {
 
     this->tipsProgress = 0;
     {
-    RenderScope scope(RenderLayer::Gui);
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
     }
     FlushScreen();
     VisScreen::DoOpen();

@@ -2247,43 +2247,28 @@ void VisCharInfo::Draw() {
     }
 
     VisPlayingArea* map = this->map_context;
-    const bool gpu = GetTerrainGL3().initialized();
-    // В GPU-ветке кадр SpriteGL3 открыт вручную, поэтому активный пайплайн
-    // нужно переключить на GPU: иначе текст рисуется в CPU back surface.
-    RenderGpuScope gpu_pipe(gpu);
+    // Рисуем через общий render-пайплайн в RenderScope(Gui): так VisCharInfo
+    // можно вызывать как отдельно (in-game HUD), так и вложенным в RenderScope
+    // экрана (VisCharGen/VisCharSelect/таверна/магазин) без ручного
+    // BeginFrame/EndFrame, который стирал бы уже накопленные инстансы кадра.
     Rect saved_clip;
-    LockBackSurface();
-    if (gpu) {
-        GetClipRect(&saved_clip);
-        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
-        SetClipRect(full_clip);
-        SpriteGL3& spr = GetSpriteGL3();
-        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-    }
+    GetClipRect(&saved_clip);
+    struct CharInfoClipRestore {
+        Rect r;
+        ~CharInfoClipRestore() { SetClipRect(r); }
+    } clip_restore{saved_clip};
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope(RenderLayer::Gui);
     auto finish_draw = [&]() {
-        if (gpu) {
-            GetSpriteGL3().EndFrame();
-            GetSpriteGL3().SetRenderTarget(0);
-            GetTerrainGL3().EndGuiFrame();
-            SetClipRect(saved_clip);
-        }
-        UnlockBackSurface();
         this->dirty = 0;
     };
     auto draw_bmp_opaque = [&](CBmp64* bmp, int32_t x, int32_t y) {
-        if (gpu) {
-            GetSpriteGL3().DrawBmpSubRect(bmp, x, y, 0, 0, bmp->GetWidth(0), bmp->GetHeight(0));
-        } else {
-            bmp->Draw(x, y, 0, 0, 0);
-        }
+        bmp->Draw(x, y, 0, 0, 0);
     };
     auto draw_bmp_masked = [&](CBmp64* bmp, int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
-        if (gpu) {
-            GetSpriteGL3().DrawBmpSubRectMasked(bmp, x, y, l, t, r, b);
-        } else {
-            bmp->DrawSubRectMasked(x, y, l, t, r, b);
-        }
+        bmp->DrawSubRectMasked(x, y, l, t, r, b);
     };
     if (moved_up != 0) {
         this->info_mode = 1;
@@ -2415,25 +2400,27 @@ void VisCharInfo::Draw() {
                 if (strcmp(this->picturename, fname) != 0) {
                     strcpy(this->picturename, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        UnlockBackSurface();
+                        // Портрет рисуется CPU-примитивами в буфер этого
+                        // bitmap (SelectBitmapForDraw), не в GUI FBO. RenderHeroPortrait
+                        // перенастраивает g_selDrawBitmap под битмап — сохраняем
+                        // текущий дескриптор поверхности и восстанавливаем его.
+                        DrawSurfaceDesc saved_surf = g_selDrawBitmap;
                         {
-                            // Портрет рисуется CPU-примитивами в буфер этого
-                            // bitmap (SelectBitmapForDraw), не в GUI FBO.
                             RenderCpuScope cpu_pipe;
                             unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
                         }
-                        LockBackSurface();
+                        g_selDrawBitmap = saved_surf;
                     } else {
                         this->bitmap->LoadFile(fname, this->hitmap);
                     }
                     GetSpriteGL3().InvalidateBmp(this->bitmap);
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                    UnlockBackSurface();
+                    DrawSurfaceDesc saved_surf = g_selDrawBitmap;
                     {
                         RenderCpuScope cpu_pipe;
                         unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
                     }
-                    LockBackSurface();
+                    g_selDrawBitmap = saved_surf;
                     GetSpriteGL3().InvalidateBmp(this->bitmap);
                 }
             } else {
@@ -2473,6 +2460,7 @@ void VisCharInfo::Draw() {
     }
 
     finish_draw();
+    }
 }
 
 // 4b19b0 (client: 4b62e2)
