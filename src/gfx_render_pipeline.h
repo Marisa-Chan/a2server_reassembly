@@ -232,6 +232,22 @@ private:
     RenderPipeline* prev_ = nullptr;
 };
 
+// RAII: явный GPU-рисунок (переключает только активный пайплайн, без слоёв).
+// Нужен там, где кадр SpriteGL3 открыт вручную (BeginFrame/EndFrame), но
+// текст/примитивы обязаны идти через GPU-пайплайн, а не в CPU back surface.
+class RenderGpuScope {
+public:
+    explicit RenderGpuScope(bool enabled = true);
+    ~RenderGpuScope();
+
+    RenderGpuScope(const RenderGpuScope&) = delete;
+    RenderGpuScope& operator=(const RenderGpuScope&) = delete;
+
+private:
+    RenderPipeline* prev_ = nullptr;
+    bool active_ = false;
+};
+
 // --- CPU-реализации старых примитивов (для CpuRenderPipeline и *Cpu-методов) ---
 void __cdecl FillRectColorCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr);
 void __cdecl FillRectColorSimpleCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr);

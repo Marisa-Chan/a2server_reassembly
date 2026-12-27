@@ -4098,7 +4098,7 @@ void CUnit::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     }
 
     uint16_t color = g_Human_palettes[this->map_player->color]->GetPalette(8)[0xa4];
-    FillRectColorSimple(x, y, x + size, y + size, color);
+    GetSpriteGL3().DrawRect(x, y, size, size, color);
 }
 
 void CUnit::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {

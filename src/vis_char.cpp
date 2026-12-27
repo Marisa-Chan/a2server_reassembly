@@ -2195,19 +2195,25 @@ void VisCharInfo::Draw() {
 
     VisPlayingArea* map = this->map_context;
     const bool gpu = GetTerrainGL3().initialized();
+    // В GPU-ветке кадр SpriteGL3 открыт вручную, поэтому активный пайплайн
+    // нужно переключить на GPU: иначе текст рисуется в CPU back surface.
+    RenderGpuScope gpu_pipe(gpu);
+    Rect saved_clip;
     LockBackSurface();
     if (gpu) {
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
         SpriteGL3& spr = GetSpriteGL3();
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
         spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-        
     }
     auto finish_draw = [&]() {
         if (gpu) {
-            
             GetSpriteGL3().EndFrame();
             GetSpriteGL3().SetRenderTarget(0);
             GetTerrainGL3().EndGuiFrame();
+            SetClipRect(saved_clip);
         }
         UnlockBackSurface();
         this->dirty = 0;
@@ -2323,6 +2329,7 @@ void VisCharInfo::Draw() {
                 char path[0x100];
                 sprintf(path, "graphics\\infowindow\\%s.bmp", this->picturename);
                 this->bitmap->LoadFile(path, nullptr);
+                GetSpriteGL3().InvalidateBmp(this->bitmap);
                 memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
             }
             draw_bmp_masked(this->bitmap, screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
@@ -2356,15 +2363,25 @@ void VisCharInfo::Draw() {
                     strcpy(this->picturename, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                         UnlockBackSurface();
-                        unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                        {
+                            // Портрет рисуется CPU-примитивами в буфер этого
+                            // bitmap (SelectBitmapForDraw), не в GUI FBO.
+                            RenderCpuScope cpu_pipe;
+                            unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                        }
                         LockBackSurface();
                     } else {
                         this->bitmap->LoadFile(fname, this->hitmap);
                     }
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                     UnlockBackSurface();
-                    unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                    {
+                        RenderCpuScope cpu_pipe;
+                        unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                    }
                     LockBackSurface();
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                 }
             } else {
                 char picture[0x100];
@@ -2379,6 +2396,7 @@ void VisCharInfo::Draw() {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picturename);
                     this->bitmap->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
             }
@@ -2952,7 +2970,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             break;
         case VIS_MSG_FRAME_TICK:
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP) || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_TAVERN)) {
-                if (this->dirty != 0) {
+                if (this->dirty != 0 || GetTerrainGL3().initialized()) {
                     this->Redraw();
                 }
             }

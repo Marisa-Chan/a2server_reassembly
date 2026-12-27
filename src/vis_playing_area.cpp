@@ -6313,7 +6313,12 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
         if (hint_snap.hint_state) {
             GetSpriteGL3().SetRenderTarget(GetTerrainGL3().gui_fbo_id());
             GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-            CMousePointer::DrawHintGPU(hint_snap);
+            {
+                // Кадр SpriteGL3 открыт вручную, но текст подсказки должен
+                // рисоваться через GPU-пайплайн, а не в CPU back surface.
+                RenderGpuScope gpu_pipe(true);
+                CMousePointer::DrawHintGPU(hint_snap);
+            }
             GetSpriteGL3().EndFrame();
             GetSpriteGL3().SetRenderTarget(0);
         }

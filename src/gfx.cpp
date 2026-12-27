@@ -7,6 +7,7 @@
 #include "gfx_simd.h"
 #include "gfx_sprite_gl3.h"
 #include "gfx_render_pipeline.h"
+#include "gfx_terrain_gl3.h"
 #include "2darray.h"
 #ifdef A2CLIENT
 #include <vector>
@@ -99,6 +100,29 @@ static Rect GetCachedBuildVersionRect() {
         g_cached_ver_screen_h = g_ScreenSize.bottom;
     }
     return g_cached_ver_rect;
+}
+
+// В GPU-режиме презентер выводит terrain FBO + GUI FBO и не использует
+// compose-буфер, поэтому версия сборки (в CPU-пути рисуемая в ComposePresentBuffer)
+// должна быть добавлена поверх GUI-слоя.
+static void DrawBuildVersionGpuOverlay() {
+    if (!GetTerrainGL3().initialized()) {
+        return;
+    }
+    if (g_font2 == nullptr || g_BuildVersion == nullptr || g_BuildVersion[0] == '\0') {
+        return;
+    }
+    const int32_t ver_x = (std::max)(4, static_cast<int32_t>(g_ScreenSize.right) - 296);
+    const int32_t ver_y = 2;
+    Rect saved_clip;
+    GetClipRect(&saved_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+        RenderScope scope(RenderLayer::Gui);
+        g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+    }
+    SetClipRect(saved_clip);
 }
 #endif
 
@@ -427,6 +451,15 @@ void PresentFrameIfDirty(bool force) {
         g_had_sel = sel_active;
         g_last_sel_rect = sel_active ? sel_rect : Rect(0, 0, 0, 0);
     }
+
+#ifdef A2CLIENT
+    // Перерисовываем версию только когда GUI-FBO был перерисован этим
+    // кадром: при cursor-only present она уже лежит в FBO, повторное
+    // смешивание alpha-тени накапливало бы затемнение.
+    if (frame_dirty) {
+        DrawBuildVersionGpuOverlay();
+    }
+#endif
 
     const GpuCursorOverlay* gpu_cur = mouse_snap.gpu_cursor.visible ? &mouse_snap.gpu_cursor : nullptr;
     PresentPrimarySurfaceRect(dirty, frame_dirty, gpu_cur);

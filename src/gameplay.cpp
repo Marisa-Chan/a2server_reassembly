@@ -324,7 +324,12 @@ void VisSideStatus::Draw() {
 
     VisPlayingArea* map = main_wnd->vis_map_context;
     const bool gpu = GetTerrainGL3().initialized();
+    RenderGpuScope gpu_pipe(gpu);
+    Rect saved_clip;
     if (gpu) {
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
         SpriteGL3& spr = GetSpriteGL3();
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
         spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
@@ -420,6 +425,7 @@ void VisSideStatus::Draw() {
         GetSpriteGL3().EndFrame();
         GetSpriteGL3().SetRenderTarget(0);
         GetTerrainGL3().EndGuiFrame();
+        SetClipRect(saved_clip);
     } else {
         }
     }
@@ -438,7 +444,11 @@ int32_t VisSideStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
     if (result == 0) {
         switch (msg) {
         case VIS_MSG_FRAME_TICK:
-            if (main_wnd->dialogsMask == DIALOG_MASK_INGAME && moved_up != 0 && this->dirty != 0) {
+            // GPU-слой (gui_fbo) очищается каждый кадр в BeginGuiFrame, поэтому
+            // панель перерисовывается каждый кадр (на CPU back surface сохранялся
+            // между кадрами и панель рисовалась только по dirty).
+            if (main_wnd->dialogsMask == DIALOG_MASK_INGAME &&
+                (GetTerrainGL3().initialized() || (moved_up != 0 && this->dirty != 0))) {
                 this->Redraw();
             }
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
@@ -911,7 +921,9 @@ void VisMiniMap::Draw() {
     if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 || (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
         return;
     }
-    if (abs((int)(this->viewer - mc->anim_tick)) <= 10) {
+    // GPU-слой (gui_fbo) очищается каждый кадр, поэтому миникарта в GPU-режиме
+    // должна перерисовываться каждый кадр, а не только при смене anim_tick.
+    if (!GetTerrainGL3().initialized() && abs((int)(this->viewer - mc->anim_tick)) <= 10) {
         return;
     }
     this->viewer = mc->anim_tick;
@@ -922,6 +934,13 @@ void VisMiniMap::Draw() {
         return;
     }
     if (GetTerrainGL3().initialized()) {
+        // В ручном GPU-проходе FillRectColorSimple (точки юнитов) должен идти
+        // через GPU-пайплайн и не резаться чужим clip из игрового слоя.
+        RenderGpuScope gpu_pipe(true);
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
         int32_t z = this->zoom;
         int32_t mode = 1;
         if (z < 0) {
@@ -1043,6 +1062,7 @@ void VisMiniMap::Draw() {
         spr.EndFrame();
         spr.SetRenderTarget(0);
         GetTerrainGL3().EndGuiFrame();
+        SetClipRect(saved_clip);
         return;
     }
     {
@@ -1647,17 +1667,11 @@ void VisChatBar::DoClose(uint32_t code) {
 // 43be80 (client: 43e28f)
 void VisChatBar::Draw() {
     if (this->active != 0) {
-        if (GetTerrainGL3().initialized()) {
-            SpriteGL3& spr = GetSpriteGL3();
-            spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-            spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-            VisScreen::Draw();
-            spr.EndFrame();
-            spr.SetRenderTarget(0);
-            GetTerrainGL3().EndGuiFrame();
-        } else {
-            VisScreen::Draw();
-        }
+        // VisScreen::DrawBackground сам открывает вложенный RenderScope, а
+        // дочерние элементы рисуются уже после него — внешний RenderScope
+        // держит GUI-слой и GPU-пайплайн активными на всё поддерево.
+        RenderScope scope(RenderLayer::Gui);
+        VisScreen::Draw();
     }
 }
 
@@ -1693,6 +1707,11 @@ void VisOrderToolbar::Draw() {
 
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
         if (GetTerrainGL3().initialized()) {
+            RenderGpuScope gpu_pipe(true);
+            Rect saved_clip;
+            GetClipRect(&saved_clip);
+            Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+            SetClipRect(full_clip);
             SpriteGL3& spr = GetSpriteGL3();
             spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
             spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
@@ -1721,6 +1740,7 @@ void VisOrderToolbar::Draw() {
             spr.EndFrame();
             spr.SetRenderTarget(0);
             GetTerrainGL3().EndGuiFrame();
+            SetClipRect(saved_clip);
         } else {
             {
             RenderScope scope(RenderLayer::Gui);
@@ -1795,7 +1815,7 @@ int32_t VisOrderToolbar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         switch (msg) {
         case VIS_MSG_FRAME_TICK:
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                if (this->dirty != 0) {
+                if (this->dirty != 0 || GetTerrainGL3().initialized()) {
                     this->Redraw();
                 }
                 this->UpdateCursor();

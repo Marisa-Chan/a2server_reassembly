@@ -52,6 +52,20 @@ RenderCpuScope::~RenderCpuScope() {
     g_RenderPipeline = prev_;
 }
 
+RenderGpuScope::RenderGpuScope(bool enabled)
+    : prev_(g_RenderPipeline)
+    , active_(enabled) {
+    if (active_) {
+        g_RenderPipeline = &g_gpu_render_pipeline;
+    }
+}
+
+RenderGpuScope::~RenderGpuScope() {
+    if (active_) {
+        g_RenderPipeline = prev_;
+    }
+}
+
 // ============================================================================
 // CpuRenderPipeline — делегирует старым CPU-телам
 // ============================================================================

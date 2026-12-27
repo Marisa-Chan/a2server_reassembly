@@ -9,6 +9,7 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -785,6 +786,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
             } else {
@@ -801,12 +803,21 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 if (strcmp(this->picture_name, fname) != 0) {
                     strcpy(this->picture_name, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        {
+                            RenderCpuScope cpu_pipe;
+                            unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        }
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     } else {
                         this->portrait_bmp->LoadFile(fname, this->hitmap);
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     }
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                    unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                    {
+                        RenderCpuScope cpu_pipe;
+                        unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                    }
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                 }
             }
             this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -855,12 +866,21 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     if (strcmp(this->picture_name, fname) != 0) {
                         strcpy(this->picture_name, fname);
                         if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                            target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                            {
+                                RenderCpuScope cpu_pipe;
+                                target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                            }
+                            GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         } else {
                             this->portrait_bmp->LoadFile(fname, this->hitmap);
+                            GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         }
                     } else if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        {
+                            RenderCpuScope cpu_pipe;
+                            target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        }
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     }
                     unit_name = txt_npcnames.GetLine(target->serverId - 1);
                 } else {
@@ -875,6 +895,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         char path[0x100];
                         sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                         this->portrait_bmp->LoadFile(path, nullptr);
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                     }
                     if (obj->typeId >= unit_type::zombie && obj->typeId <= unit_type::merc_troll) {
@@ -906,6 +927,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
                 this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -979,6 +1001,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
                 this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
