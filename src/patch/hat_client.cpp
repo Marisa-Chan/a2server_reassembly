@@ -33,6 +33,7 @@
 #include "../cli.h"
 #include "../game_app.h"
 #include "../gfx.h"
+#include "../gfx_render_pipeline.h"
 #include "../lib/happyhttp.h"
 #include "../lib/lodepng.h"
 #include "../main_window.h"
@@ -2761,16 +2762,26 @@ bool RunAutoUpdater(MainWindow* wnd) {
     g_updater_abort.store(false);
 
     if (g_font1 != nullptr) {
-        LockBackSurface();
-        FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-        g_font1->DrawTextWithShadow(
-            g_ScreenSize.right / 2,
-            g_ScreenSize.bottom / 2,
-            GetUpdaterPatchLine(227, "Checking for updates..."),
-            CGameFont::ALIGN_HCENTER,
-            clrsh_ShockingBlack,
-            0);
-        UnlockBackSurface();
+        // GPU/CPU-паритет: экран "checking for updates" через render-пайплайн
+        // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+        {
+            Rect saved_clip;
+            GetClipRect(&saved_clip);
+            Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+            SetClipRect(full_clip);
+            {
+                RenderScope scope(RenderLayer::Gui);
+                FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+                g_font1->DrawTextWithShadow(
+                    g_ScreenSize.right / 2,
+                    g_ScreenSize.bottom / 2,
+                    GetUpdaterPatchLine(227, "Checking for updates..."),
+                    CGameFont::ALIGN_HCENTER,
+                    clrsh_ShockingBlack,
+                    0);
+            }
+            SetClipRect(saved_clip);
+        }
         FlushScreen();
     }
 
@@ -2821,54 +2832,63 @@ bool RunAutoUpdater(MainWindow* wnd) {
             const char* file_label = GetUpdaterPatchLine(235, "file");
             std::string file_prefix = std::string(file_label) + ":";
 
-            LockBackSurface();
-            FillRectColorSimple(0, 0, wd, ht, 0);
-            g_font1->DrawTextWithShadow(wd / 2, y, header_str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 0);
-            y += 16;
+            // GPU/CPU-паритет: список обновления файлов через render-пайплайн
+            // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+            {
+                Rect saved_clip;
+                GetClipRect(&saved_clip);
+                Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                SetClipRect(full_clip);
+                {
+                    RenderScope scope(RenderLayer::Gui);
+                    FillRectColorSimple(0, 0, wd, ht, 0);
+                    g_font1->DrawTextWithShadow(wd / 2, y, header_str, CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 0);
+                    y += 16;
 
-            int32_t total_old = IntSize(completed_snapshot);
-            int32_t first_old = total_old - (lines - 2);
-            for (int32_t i = first_old; i < total_old; i++) {
-                if (i < 0) {
-                    continue;
+                    int32_t total_old = IntSize(completed_snapshot);
+                    int32_t first_old = total_old - (lines - 2);
+                    for (int32_t i = first_old; i < total_old; i++) {
+                        if (i < 0) {
+                            continue;
+                        }
+                        std::string full_line = file_prefix + " " + completed_snapshot[static_cast<size_t>(i)];
+                        if (g_font1->GetStrWidth(full_line.c_str()) >= wd / 2) {
+                            g_font1->DrawTextWithShadow(wd / 2, y, full_line.c_str(), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 0);
+                        } else {
+                            g_font1->DrawTextWithShadow(startx, y, file_prefix.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 0);
+                            g_font1->DrawTextWithShadow(wd - startx, y, completed_snapshot[static_cast<size_t>(i)].c_str(), CGameFont::ALIGN_RIGHT, clrsh_TechBlack, 0);
+                        }
+                        y += 16;
+                    }
+
+                    std::string cur_line = file_prefix + " " + snapshot.filename;
+                    if (g_font1->GetStrWidth(cur_line.c_str()) >= wd / 2) {
+                        g_font1->DrawTextWithShadow(wd / 2, y, cur_line.c_str(), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 0);
+                    } else {
+                        g_font1->DrawTextWithShadow(startx, y, file_prefix.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 0);
+                        g_font1->DrawTextWithShadow(wd - startx, y, snapshot.filename.c_str(), CGameFont::ALIGN_RIGHT, clrsh_ShockingBlack, 0);
+                    }
+                    y += 16;
+
+                    uint32_t complete = snapshot.dltotal > 0.0
+                        ? static_cast<uint32_t>(snapshot.dlnow * 100.0 / snapshot.dltotal)
+                        : 100u;
+                    if (complete > 100u) {
+                        complete = 100u;
+                    }
+                    char status_line[128];
+                    snprintf(
+                        status_line,
+                        sizeof(status_line),
+                        "%u%% (%s), %d/%d",
+                        complete,
+                        snapshot.speed_string.c_str(),
+                        snapshot.fnow,
+                        snapshot.ftotal);
+                    g_font1->DrawTextWithShadow(wd - startx, y, status_line, CGameFont::ALIGN_RIGHT, clrsh_ShockingBlack, 0);
                 }
-                std::string full_line = file_prefix + " " + completed_snapshot[static_cast<size_t>(i)];
-                if (g_font1->GetStrWidth(full_line.c_str()) >= wd / 2) {
-                    g_font1->DrawTextWithShadow(wd / 2, y, full_line.c_str(), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 0);
-                } else {
-                    g_font1->DrawTextWithShadow(startx, y, file_prefix.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 0);
-                    g_font1->DrawTextWithShadow(wd - startx, y, completed_snapshot[static_cast<size_t>(i)].c_str(), CGameFont::ALIGN_RIGHT, clrsh_TechBlack, 0);
-                }
-                y += 16;
+                SetClipRect(saved_clip);
             }
-
-            std::string cur_line = file_prefix + " " + snapshot.filename;
-            if (g_font1->GetStrWidth(cur_line.c_str()) >= wd / 2) {
-                g_font1->DrawTextWithShadow(wd / 2, y, cur_line.c_str(), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 0);
-            } else {
-                g_font1->DrawTextWithShadow(startx, y, file_prefix.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 0);
-                g_font1->DrawTextWithShadow(wd - startx, y, snapshot.filename.c_str(), CGameFont::ALIGN_RIGHT, clrsh_ShockingBlack, 0);
-            }
-            y += 16;
-
-            uint32_t complete = snapshot.dltotal > 0.0
-                ? static_cast<uint32_t>(snapshot.dlnow * 100.0 / snapshot.dltotal)
-                : 100u;
-            if (complete > 100u) {
-                complete = 100u;
-            }
-            char status_line[128];
-            snprintf(
-                status_line,
-                sizeof(status_line),
-                "%u%% (%s), %d/%d",
-                complete,
-                snapshot.speed_string.c_str(),
-                snapshot.fnow,
-                snapshot.ftotal);
-            g_font1->DrawTextWithShadow(wd - startx, y, status_line, CGameFont::ALIGN_RIGHT, clrsh_ShockingBlack, 0);
-
-            UnlockBackSurface();
             FlushScreen();
         }
 
