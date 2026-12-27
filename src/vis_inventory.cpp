@@ -1,8 +1,7 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "lodepng.h"
 #include "patch/client_config.h"
 #include "patch/hotkeys.h"
-#include <ws2tcpip.h>
 #include "core/time_util.h"
 
 #include "server.h"

@@ -302,26 +302,26 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 #ifdef A2CLIENT
         // Virtual path "music\a1\<track>" used by mix music mode -> data\a1\music\<track>
         if (_strnicmp(buf, "music\\a1\\", 9) == 0 || _strnicmp(buf, "music/a1/", 9) == 0) {
-            _snprintf(dbuf, sizeof(dbuf), "data\\a1\\music\\%s", buf + 9);
+            snprintf(dbuf, sizeof(dbuf), "data\\a1\\music\\%s", buf + 9);
             inf = this->GetFatInfo(dbuf);
             if (inf != nullptr) {
                 return inf;
             }
         }
         if (ShouldUseA1Override(buf)) {
-            _snprintf(dbuf, sizeof(dbuf), "data\\a1\\%s", buf);
+            snprintf(dbuf, sizeof(dbuf), "data\\a1\\%s", buf);
             inf = this->GetFatInfo(dbuf);
             if (inf != nullptr) {
                 return inf;
             }
         }
 #endif
-        _snprintf(dbuf, sizeof(dbuf), "data\\patch\\%s", buf);
+        snprintf(dbuf, sizeof(dbuf), "data\\patch\\%s", buf);
         inf = this->GetFatInfo(dbuf);
         if (inf != nullptr) {
             return inf;
         }
-        _snprintf(dbuf, sizeof(dbuf), "data\\%s", buf);
+        snprintf(dbuf, sizeof(dbuf), "data\\%s", buf);
         inf = this->GetFatInfo(dbuf);
         if (inf != nullptr) {
             return inf;
@@ -344,6 +344,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
         const std::string dbuf = FsJoinPath(this->search_paths[i], buf);
 
+#ifdef _WIN32
         // Open loose data/* files with FILE_SHARE_DELETE so in-use streaming
         // assets (such as music tracks) can be displaced/updated while playing.
         HANDLE hfile = ::CreateFileA(
@@ -380,6 +381,26 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             inf->owner = this;
             return inf;
         }
+#else
+        const std::string resolved = FsResolvePath(dbuf);
+        FILE* fp = std::fopen(resolved.c_str(), "rb");
+        if (fp == nullptr) {
+            int err = errno;
+            FileException::Cause cause = FileException::FromErrno(err);
+            if (cause != FileException::kFileNotFound && cause != FileException::kBadPath) {
+                throw FileException(cause, err, dbuf.c_str());
+            }
+        } else {
+            BinaryFile* cfile = DiskFile::AttachFp(fp, resolved.c_str());
+            this->files.push_back(cfile);
+            FatInfo* inf = new FatInfo();
+            inf->file = cfile;
+            inf->offset = 0;
+            inf->size = static_cast<uint32_t>(cfile->GetLength());
+            inf->owner = this;
+            return inf;
+        }
+#endif
     }
 
 #ifdef A2CLIENT
@@ -391,11 +412,11 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         const char* rest = buf + 10;
         char fallback[1024];
         if (strncmp(rest, "graphics\\", 9) == 0 || strncmp(rest, "graphics/", 9) == 0) {
-            _snprintf(fallback, sizeof(fallback), "main\\%s", rest);
+            snprintf(fallback, sizeof(fallback), "main\\%s", rest);
         } else if (strcmp(rest, "patch.txt") == 0) {
-            _snprintf(fallback, sizeof(fallback), "patch\\patch.txt");
+            snprintf(fallback, sizeof(fallback), "patch\\patch.txt");
         } else {
-            _snprintf(fallback, sizeof(fallback), "main\\text\\%s", rest);
+            snprintf(fallback, sizeof(fallback), "main\\text\\%s", rest);
         }
         FatInfo* inf = this->GetFatInfo(fallback);
         if (inf != nullptr) {

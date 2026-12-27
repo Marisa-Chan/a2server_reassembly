@@ -149,6 +149,12 @@ public:
         }
 
         const std::string resolved_path = FsResolvePath(path);
+        if (FsIsDirectory(resolved_path.c_str())) {
+            if (out_cause != nullptr) {
+                *out_cause = FileException::kAccessDenied;
+            }
+            return false;
+        }
         this->fp = std::fopen(resolved_path.c_str(), fmode);
         if (this->fp == nullptr && (want_write || want_rw) && want_create && no_trunc) {
             this->fp = std::fopen(resolved_path.c_str(), want_rw ? "w+b" : "wb");

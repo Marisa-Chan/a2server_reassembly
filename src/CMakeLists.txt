@@ -11,6 +11,8 @@ endif()
 
 option(A2_ASAN "Enable MSVC AddressSanitizer (/fsanitize=address)" OFF)
 option(A2_LEAK_TRACKER "Enable opt-in C++ allocation/leak tracker with callstack symbolization" OFF)
+# Set to OFF on headless Linux server builds to skip SDL3 and OpenGL (libGL) dependencies.
+option(A2_BUILD_CLIENT "Build game client executables (rea2cp, rea2ct)" ON)
 
 if(A2_ASAN AND A2_LEAK_TRACKER)
   message(FATAL_ERROR "A2_ASAN and A2_LEAK_TRACKER are mutually exclusive (both hook global operator new/delete). Configure separate build directories, e.g. build-asan and build-leak.")
@@ -26,27 +28,60 @@ if(A2_ASAN AND MSVC)
   set(A2_ASAN_RUNTIME_DLL "${A2_MSVC_BIN_DIR}/${A2_ASAN_RUNTIME_DLL_NAME}")
 endif()
 
-if(WIN32)
-  include(FetchContent)
-  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-  set(SDL_STATIC ON CACHE BOOL "" FORCE)
-  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-  set(SDL_TESTS OFF CACHE BOOL "" FORCE)
-  set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
-  set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
-  set(SDL_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
-  set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
-  set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
-  set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
-  set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
-  set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
-  FetchContent_Declare(
-    SDL3
-    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-    GIT_TAG release-3.4.22
-    GIT_SHALLOW TRUE
-  )
-  FetchContent_MakeAvailable(SDL3)
+if(A2_BUILD_CLIENT)
+  set(A2_SDL3_TARGET "")
+  if(NOT WIN32)
+    find_package(SDL3 QUIET)
+    if(TARGET SDL3::SDL3)
+      set(A2_SDL3_TARGET SDL3::SDL3)
+    endif()
+  endif()
+
+  if(NOT A2_SDL3_TARGET)
+    include(FetchContent)
+    set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+    set(SDL_STATIC ON CACHE BOOL "" FORCE)
+    set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+    set(SDL_TESTS OFF CACHE BOOL "" FORCE)
+    set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
+    set(SDL_JOYSTICK OFF CACHE BOOL "" FORCE)
+    set(SDL_HAPTIC OFF CACHE BOOL "" FORCE)
+    set(SDL_HIDAPI OFF CACHE BOOL "" FORCE)
+    set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+    set(SDL_SENSOR OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(
+      SDL3
+      GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+      GIT_TAG release-3.4.22
+      GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(SDL3)
+    set(A2_SDL3_TARGET SDL3::SDL3-static)
+  endif()
+
+  if(WIN32)
+    set(A2_OPENGL_LIB opengl32.lib)
+    set(A2_CURL_LIB "")
+  else()
+    find_package(OpenGL QUIET)
+    if(TARGET OpenGL::GL)
+      set(A2_OPENGL_LIB OpenGL::GL)
+    else()
+      find_library(A2_OPENGL_LIB NAMES GL libGL.so.1)
+    endif()
+    if(NOT A2_OPENGL_LIB)
+      message(FATAL_ERROR "OpenGL library (libGL) not found. Install libgl-dev or pass -DA2_BUILD_CLIENT=OFF.")
+    endif()
+
+    find_package(CURL QUIET)
+    if(TARGET CURL::libcurl)
+      set(A2_CURL_LIB CURL::libcurl)
+    else()
+      message(FATAL_ERROR "libcurl not found. Install libcurl4-openssl-dev or pass -DA2_BUILD_CLIENT=OFF.")
+    endif()
+  endif()
 endif()
 
 cmake_path(SET REPO_LIB_DIR NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../lib")
@@ -295,7 +330,7 @@ add_executable(rea2st ${A2_COMMON_SOURCES} server_ui_web.cpp ${A2SERVER_PATCHES}
 
 set(A2_EXE_TARGETS rea2sp rea2st)
 
-if(WIN32)
+if(A2_BUILD_CLIENT)
   set(A2CLIENT_PATCHES
     ${REPO_LIB_DIR}/happyhttp.cpp
     ${REPO_LIB_DIR}/lodepng.cpp
@@ -374,7 +409,7 @@ endforeach()
 # A2CLIENT: Builds the client executable instead of the dedicated server.
 # A2TANGAR_HAT: Enables the Tangar's hat balance changes.
 target_compile_definitions(rea2st PRIVATE A2TANGAR_HAT)
-if(WIN32)
+if(A2_BUILD_CLIENT)
   target_compile_definitions(rea2cp PRIVATE A2CLIENT)
   target_compile_definitions(rea2ct PRIVATE A2CLIENT A2TANGAR_HAT)
 endif()
@@ -438,10 +473,12 @@ foreach(TARGET ${A2_EXE_TARGETS})
   a2_apply_diag_flags(${TARGET} TRUE)
 endforeach()
 
-if(WIN32)
+if(A2_BUILD_CLIENT)
   foreach(TARGET rea2cp rea2ct)
-    target_link_libraries(${TARGET} PRIVATE opengl32.lib SDL3::SDL3-static)
+    target_link_libraries(${TARGET} PRIVATE ${A2_OPENGL_LIB} ${A2_SDL3_TARGET} ${A2_CURL_LIB})
   endforeach()
+endif()
+if(WIN32)
   add_subdirectory(editor)
 endif()
 

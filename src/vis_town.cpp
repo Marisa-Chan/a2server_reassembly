@@ -1,5 +1,4 @@
-#include <winsock2.h>
-#include <ws2tcpip.h>
+#include "core/win_ui_compat.h"
 #include "core/time_util.h"
 
 #include "server.h"

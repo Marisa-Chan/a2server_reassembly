@@ -6,14 +6,21 @@
 #include "../cli.h"
 #include "../core/fs_util.h"
 #include "../core/settings_store.h"
+#include "../core/time_util.h"
 
-#include <winsock2.h>
-#include <windows.h>
+#include "core/win_ui_compat.h"
+#ifdef _WIN32
 #include <tlhelp32.h>
+#else
+#include <unistd.h>
+extern int a2_argc;
+extern const char** a2_argv;
+#endif
 
 #include "../game_app.h"
 #include "../ingame.h"
 #include "../main_window.h"
+#include "../sdl_platform.h"
 #include "../vis_playing_area.h"
 #include "config_new.h"
 #include "hotkeys.h"
@@ -459,13 +466,13 @@ void GetResolution(int32_t* w, int32_t* h) {
     *h = 480;
 
     if (z_resolution == 0) {
-        DEVMODEA mode = {};
-        mode.dmSize = sizeof(mode);
-        EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &mode);
-        if (mode.dmPelsWidth >= 1024 && mode.dmPelsHeight >= 768) {
+        int32_t desk_w = 0;
+        int32_t desk_h = 0;
+        SdlPlatformGetDesktopSize(&desk_w, &desk_h);
+        if (desk_w >= 1024 && desk_h >= 768) {
             *w = 1024;
             *h = 768;
-        } else if (mode.dmPelsWidth >= 800 && mode.dmPelsHeight >= 600) {
+        } else if (desk_w >= 800 && desk_h >= 600) {
             *w = 800;
             *h = 600;
         }
@@ -666,6 +673,7 @@ bool MigrateLegacyConfigIfNeeded(SettingsStore& store) {
 }
 
 bool RestartClient() {
+#ifdef _WIN32
     char exe_path[MAX_PATH] = {};
     if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH) == 0) {
         return false;
@@ -698,6 +706,38 @@ bool RestartClient() {
 
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+#else
+    std::string exe_path = FsGetExePath();
+    if (exe_path.empty()) {
+        return false;
+    }
+    std::vector<std::string> args;
+    args.push_back(exe_path);
+    for (int i = 1; i < ::a2_argc && ::a2_argv != nullptr; ++i) {
+        if (::a2_argv[i] != nullptr) {
+            args.push_back(::a2_argv[i]);
+        }
+    }
+    if (!g_Cli.has_delay) {
+        args.push_back("-delay");
+        args.push_back("1500");
+    }
+    std::vector<char*> exec_argv;
+    exec_argv.reserve(args.size() + 1);
+    for (std::string& a : args) {
+        exec_argv.push_back(a.data());
+    }
+    exec_argv.push_back(nullptr);
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        return false;
+    }
+    if (pid == 0) {
+        execv(exe_path.c_str(), exec_argv.data());
+        _exit(127);
+    }
+#endif
 
     MainWindow* main_wnd = GetMainWindow();
     if (main_wnd != nullptr) {
@@ -715,25 +755,26 @@ void InitClientLogFile() {
     if (z_logsdir) {
         time_t t = time(nullptr);
         struct tm tmv = {};
-        if (localtime_s(&tmv, &t) == 0) {
+        if (A2LocalTime(t, &tmv)) {
             char buf[128] = {};
-            _snprintf(buf, sizeof(buf) - 1, "logs\\allods2_%02u-%02u-%04u",
-                      static_cast<unsigned>(tmv.tm_mday),
-                      static_cast<unsigned>(tmv.tm_mon + 1),
-                      static_cast<unsigned>(tmv.tm_year + 1900));
-            wherelog = buf;
+            snprintf(buf, sizeof(buf), "logs/allods2_%02u-%02u-%04u",
+                     static_cast<unsigned>(tmv.tm_mday),
+                     static_cast<unsigned>(tmv.tm_mon + 1),
+                     static_cast<unsigned>(tmv.tm_year + 1900));
+            wherelog = FsNormalizePath(buf);
         } else {
-            wherelog = "logs\\allods2";
+            wherelog = FsNormalizePath("logs/allods2");
         }
     }
 
-    uint32_t self_pid = GetCurrentProcessId();
+    uint32_t self_pid = A2GetCurrentPid();
+    uint32_t other_instances = 0;
+#ifdef _WIN32
     char self_path[MAX_PATH] = {};
     GetModuleFileNameA(nullptr, self_path, MAX_PATH);
     const char* self_base = strrchr(self_path, '\\');
     self_base = (self_base != nullptr) ? (self_base + 1) : self_path;
 
-    uint32_t other_instances = 0;
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap != INVALID_HANDLE_VALUE) {
         PROCESSENTRY32 pe = {};
@@ -747,10 +788,11 @@ void InitClientLogFile() {
         }
         CloseHandle(snap);
     }
+#endif
 
     if (other_instances != 0) {
         char pid_buf[32] = {};
-        _snprintf(pid_buf, sizeof(pid_buf) - 1, ".%lu", static_cast<unsigned long>(self_pid));
+        snprintf(pid_buf, sizeof(pid_buf), ".%lu", static_cast<unsigned long>(self_pid));
         wherelog += pid_buf;
     }
     wherelog += ".log";

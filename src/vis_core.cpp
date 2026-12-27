@@ -1,8 +1,6 @@
 #include "vis_core.h"
 #include "director.h"
 #include "core/time_util.h"
-#include <winsock2.h>
-#include <ws2tcpip.h>
 
 #include "server.h"
 #include "main_window.h"

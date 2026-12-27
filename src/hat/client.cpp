@@ -624,6 +624,14 @@ bool CL_Login(Client* conn, ByteStream& pack)
 
     s_login = Trim(s_login);
 
+    if (s_login.empty() || s_login == "." || s_login == ".." ||
+        s_login.find('/') != std::string::npos || s_login.find('\\') != std::string::npos)
+    {
+        Printf(LOG_Error, "[CL] %s - Rejected empty or invalid login '%s'.\n", conn->HisAddr.c_str(), s_login.c_str());
+        CLCMD_Kick(conn, P_WRONG_CREDENTIALS);
+        return false;
+    }
+
     if(access_level == -1)
     {
         Printf(LOG_Error, "[CL] %s (%s) - IP blocked by global rules.\n", conn->HisAddr.c_str(), s_login.c_str());

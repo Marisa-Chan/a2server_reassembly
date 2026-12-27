@@ -1,8 +1,7 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/stats_level.h"
-#include <ws2tcpip.h>
 #include "core/fs_util.h"
 #include "core/time_util.h"
 
@@ -2408,7 +2407,7 @@ void VisCharInfo::Draw() {
                 char fname[0x100];
                 char full_path[0x100];
                 FsGetTempDir(temp_path, sizeof(temp_path));
-                sprintf(fname, "allods-%u-%u.$$$", GetCurrentProcessId(), unit->unit_id);
+                sprintf(fname, "allods-%u-%u.$$$", A2GetCurrentPid(), unit->unit_id);
                 sprintf(full_path, "%s%s", temp_path, fname);
                 if (strcmp(this->picturename, fname) != 0) {
                     strcpy(this->picturename, fname);

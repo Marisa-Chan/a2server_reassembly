@@ -1,4 +1,4 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "smacker_player.h"
 
 #include <SDL3/SDL.h>

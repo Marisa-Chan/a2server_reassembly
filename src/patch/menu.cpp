@@ -167,7 +167,7 @@ void Load() {
             img_menu_new = new PatchImage(new_menu_path);
         } else {
             char path[MAX_PATH];
-            sprintf_s(path, "data\\locale\\%s\\graphics\\mainmenu\\menunew.png", tangar_cfg::z_russian ? "ru" : "en");
+            snprintf(path, sizeof(path), "data\\locale\\%s\\graphics\\mainmenu\\menunew.png", tangar_cfg::z_russian ? "ru" : "en");
             img_menu_new = new PatchImage(path);
         }
     }
@@ -196,17 +196,17 @@ void Load() {
     for (int32_t i = 0; i < kMenuButtonCount; i++) {
         if (img_buttons_up[i] == nullptr) {
             char path[MAX_PATH];
-            sprintf_s(path, "data\\graphics\\interface\\mainmenu\\button%doff.png", i + 1);
+            snprintf(path, sizeof(path), "data\\graphics\\interface\\mainmenu\\button%doff.png", i + 1);
             if (!FsIsRegularFile(path)) {
-                sprintf_s(path, "data\\graphics\\interface\\inn\\button%doff.bmp", i + 1);
+                snprintf(path, sizeof(path), "data\\graphics\\interface\\inn\\button%doff.bmp", i + 1);
             }
             img_buttons_up[i] = new PatchImage(path);
         }
         if (img_buttons_down[i] == nullptr) {
             char path[MAX_PATH];
-            sprintf_s(path, "data\\graphics\\interface\\mainmenu\\button%don.png", i + 1);
+            snprintf(path, sizeof(path), "data\\graphics\\interface\\mainmenu\\button%don.png", i + 1);
             if (!FsIsRegularFile(path)) {
-                sprintf_s(path, "data\\graphics\\interface\\inn\\button%don.bmp", i + 1);
+                snprintf(path, sizeof(path), "data\\graphics\\interface\\inn\\button%don.bmp", i + 1);
             }
             img_buttons_down[i] = new PatchImage(path);
         }

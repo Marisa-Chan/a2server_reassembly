@@ -9,6 +9,7 @@
 
 #include "../game_app.h"
 #include "../gfx.h"
+#include "core/fs_util.h"
 #include "core/gfx_blit.h"
 #include "lodepng.h"
 #include "../sdl_platform.h"
@@ -18,7 +19,7 @@
 // Manager: MessageBoxA(GetHWND(), ...) + abort().
 static void TangarImageFatal(const char* filename) {
     char msg[512];
-    sprintf_s(msg, "FATAL ERROR: can't load %s", filename);
+    snprintf(msg, sizeof(msg), "FATAL ERROR: can't load %s", filename);
     tangar_crash::WriteDiagnostic(msg);
     SdlPlatformShowMessageBox("Allods2", msg, MB_ICONWARNING | MB_OK);
     std::abort();
@@ -29,8 +30,9 @@ PatchImage::PatchImage(const char* filename) {
     this->myWidth = 0;
     this->myHeight = 0;
 
-    FILE* fil = nullptr;
-    if (fopen_s(&fil, filename, "rb") != 0 || fil == nullptr) {
+    std::string resolved = FsResolvePath(filename);
+    FILE* fil = fopen(resolved.c_str(), "rb");
+    if (fil == nullptr) {
         TangarImageFatal(filename);
         return;
     }

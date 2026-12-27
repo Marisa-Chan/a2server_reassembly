@@ -338,7 +338,7 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
                 break;
             }
             case player_file::SEC_INVENTORY: {
-                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - offsetof(PacketUnitStateVec, building_id);
+                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - sizeof(Packet);
                 if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.inv_packet), kPacketPayloadSize)) {
                     return 0;
                 }
@@ -355,7 +355,7 @@ int32_t __cdecl ParsePlayerFile(BinaryFile* file, FileSectionBasicInfo** basic_i
                 break;
             }
             case player_file::SEC_EQUIPMENT: {
-                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - offsetof(PacketUnitStateVec, building_id);
+                constexpr size_t kPacketPayloadSize = sizeof(PacketUnitStateVec) - sizeof(Packet);
                 if (!ReadDecryptAndVerify(*file, header, GetPacketPayload(&pf.equip_packet), kPacketPayloadSize)) {
                     return 0;
                 }

@@ -5,6 +5,7 @@
 // currently selected draw bitmap).
 
 #include "itempng.h"
+#include "core/fs_util.h"
 #include "core/gfx_blit.h"
 
 #include <cstdio>
@@ -112,8 +113,9 @@ CSprite256* TangarLoadItemSprite(const char* retail_256_path) {
         return it->second.get();
     }
 
-    FILE* fil = nullptr;
-    if (fopen_s(&fil, png_path.c_str(), "rb") != 0) {
+    std::string resolved = FsResolvePath(png_path);
+    FILE* fil = fopen(resolved.c_str(), "rb");
+    if (fil == nullptr) {
         g_item_png_cache.emplace(png_path, nullptr);
         return nullptr;
     }

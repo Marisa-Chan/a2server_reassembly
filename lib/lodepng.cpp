@@ -377,7 +377,8 @@ unsigned lodepng_load_file(unsigned char** out, size_t* outsize, const char* fil
   *out = 0;
   *outsize = 0;
 
-  if(fopen_s(&file, filename, "rb") != 0) {
+  file = fopen(filename, "rb");
+  if(!file) {
     return 78;
   }
 
@@ -401,7 +402,8 @@ unsigned lodepng_save_file(const unsigned char* buffer, size_t buffersize, const
 {
   FILE* file = nullptr;
 
-  if(fopen_s(&file, filename, "wb") != 0) {
+  file = fopen(filename, "wb");
+  if(!file) {
     return 79;
   }
 

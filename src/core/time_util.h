@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <ctime>
 #include <thread>
 
 // Monotonic millisecond clock matching Win32 timeGetTime() / GetTickCount().
@@ -16,4 +17,15 @@ inline uint32_t GetTicksMs() {
 
 inline void SleepMs(uint32_t ms) {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
+inline bool A2LocalTime(std::time_t t, struct tm* out) {
+    if (out == nullptr) {
+        return false;
+    }
+#ifdef _WIN32
+    return localtime_s(out, &t) == 0;
+#else
+    return localtime_r(&t, out) != nullptr;
+#endif
 }

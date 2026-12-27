@@ -71,12 +71,12 @@ void DecideLanguage() {
 
     char buf[128];
     int32_t slot = 0;
-#define SET(var, suffix)                                  \
-    do {                                                  \
-        _snprintf(buf, sizeof(buf), "%s%s", dir, suffix); \
-        g_locale_paths[slot] = buf;                       \
-        var = g_locale_paths[slot].c_str();               \
-        slot++;                                           \
+#define SET(var, suffix)                                 \
+    do {                                                 \
+        snprintf(buf, sizeof(buf), "%s%s", dir, suffix); \
+        g_locale_paths[slot] = buf;                      \
+        var = g_locale_paths[slot].c_str();              \
+        slot++;                                          \
     } while (0)
 
     SET(credits, "\\credits.txt");

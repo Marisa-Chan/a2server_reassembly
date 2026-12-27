@@ -21,7 +21,8 @@
 #include "main_window.h"
 #include "vis_inventory.h"
 #include "sdl_platform.h"
-#include <windows.h>
+#include "core/win_ui_compat.h"
+#include "core/time_util.h"
 #include <atomic>
 #include <chrono>
 
@@ -1970,11 +1971,7 @@ void PresentPrimarySurfaceRect(const Rect& rect, bool upload_frame, const GpuCur
     if (mwnd == nullptr) {
         return;
     }
-    if (SdlPlatformIsActive()) {
-        if (SdlPlatformIsMinimized()) {
-            return;
-        }
-    } else if (mwnd->m_hWnd == nullptr || ::IsIconic(mwnd->m_hWnd)) {
+    if (mwnd->IsIconic() || (!SdlPlatformIsActive() && mwnd->m_hWnd == nullptr)) {
         return;
     }
 
@@ -2206,10 +2203,7 @@ int BitmaskHighBound(uint32_t bm) {
 
 // 4538eb (client: 45752b)
 void CalculateBrightness() {
-    MEMORYSTATUS ms;
-    GlobalMemoryStatus(&ms);
-
-    g_isLowMemory = ms.dwTotalPhys < 24 * 1000 * 1000;
+    g_isLowMemory = 0;
 
     for (int32_t i = 1; i < 128; i++) {
         int32_t val = 0;
@@ -4314,8 +4308,8 @@ void SaveScreenshot() {
 
     std::string fname;
     time_t t = time(NULL);
-    struct tm tmv;
-    if (localtime_s(&tmv, &t) == 0) {
+    struct tm tmv = {};
+    if (A2LocalTime(t, &tmv)) {
         fname = StrFormat("screenshot_%02u-%02u-%04u_%02u-%02u-%02u", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
     } else {
         fname = "screenshot";
@@ -4324,12 +4318,12 @@ void SaveScreenshot() {
         if (!FsExists("screenshots")) {
             FsCreateDirectory("screenshots");
         }
-        fname = std::string("screenshots") + std::string("\\") + fname;
+        fname = FsJoinPath("screenshots", fname);
     }
     fname += ".png";
 
-    FILE* outf = nullptr;
-    if (fopen_s(&outf, fname.c_str(), "wb") == 0) {
+    FILE* outf = fopen(fname.c_str(), "wb");
+    if (outf != nullptr) {
         fwrite(buf, 1, size, outf);
         fclose(outf);
 

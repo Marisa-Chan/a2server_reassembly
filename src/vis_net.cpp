@@ -1,6 +1,5 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "director.h"
-#include <ws2tcpip.h>
 #include "core/charset.h"
 #include "core/dir_finder.h"
 #include "core/time_util.h"
@@ -388,7 +387,7 @@ int32_t VisNetMapSelection::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lp
         if (this->mode == 0) {
             if ((int32_t)lparam >= 0 && (int32_t)lparam < IntSize(this->avail_maps)) {
                 for (int32_t i = 0; i < IntSize(this->avail_maps); i++) {
-                    if (_strcmpi((const char*)wparam, this->avail_maps[i]->name.c_str()) == 0) {
+                    if (_stricmp((const char*)wparam, this->avail_maps[i]->name.c_str()) == 0) {
                         this->selected_map_index = i;
                         break;
                     }
@@ -681,8 +680,12 @@ void VisNetDlg::CachePlayerRows() {
     char* comp_name = new char[0x14];
     netdlg_selected_name = comp_name;
     comp_name[0] = '-';
-    DWORD name_size = 0x11;
-    GetComputerNameA(comp_name + 1, &name_size);
+    comp_name[1] = '\0';
+    if (gethostname(comp_name + 1, 0x11) == 0) {
+        comp_name[0x12] = '\0';
+    } else {
+        comp_name[1] = '\0';
+    }
     strcat(comp_name, "-");
 
     if (this->sessions->sessions != nullptr && this->sessions->num_sessions != 0) {

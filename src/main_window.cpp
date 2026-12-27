@@ -16,7 +16,6 @@
 #include "core/cred_store.h"
 #include "core/fs_util.h"
 #include "core/time_util.h"
-#include <windowsx.h>
 #include "smacker_player.h"
 #include "core/text_file.h"
 #include "game_app.h"
@@ -40,7 +39,9 @@
 #include "inventory.h"
 #include "group.h"
 #include "world.h"
+#ifdef _WIN32
 #include <wininet.h>
+#endif
 
 #include "patch/config_new.h"
 #include "patch/tangar_log.h"
@@ -240,7 +241,11 @@ int32_t MainWindow::SetWindowTextA(const char* text) {
         this->server_ui->SetTitle(text);
         return 1;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::SetWindowTextA(this->m_hWnd, text) : 0;
+#else
+    return 0;
+#endif
 }
 
 int32_t MainWindow::ShowWindow(int32_t cmd) {
@@ -252,7 +257,11 @@ int32_t MainWindow::ShowWindow(int32_t cmd) {
         this->server_ui->Show(cmd);
         return 1;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::ShowWindow(this->m_hWnd, cmd) : 0;
+#else
+    return 0;
+#endif
 }
 
 int32_t MainWindow::UpdateWindow() {
@@ -264,7 +273,11 @@ int32_t MainWindow::UpdateWindow() {
         this->server_ui->Update();
         return 1;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::UpdateWindow(this->m_hWnd) : 0;
+#else
+    return 0;
+#endif
 }
 
 int32_t MainWindow::IsIconic() const {
@@ -274,7 +287,11 @@ int32_t MainWindow::IsIconic() const {
     if (this->server_ui != nullptr) {
         return this->server_ui->IsWindowMinimized() ? 1 : 0;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::IsIconic(this->m_hWnd) : 0;
+#else
+    return 0;
+#endif
 }
 
 int32_t MainWindow::GetClientRect(LPRECT rc) const {
@@ -303,7 +320,11 @@ int32_t MainWindow::GetClientRect(LPRECT rc) const {
         rc->bottom = h;
         return 1;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::GetClientRect(this->m_hWnd, rc) : 0;
+#else
+    return 0;
+#endif
 }
 
 int32_t MainWindow::DestroyWindow() {
@@ -316,7 +337,9 @@ int32_t MainWindow::DestroyWindow() {
         this->OnDestroy();
         SdlPlatformDestroyWindow();
         this->m_hWnd = nullptr;
+#ifdef _WIN32
         g_MainWndHWND = nullptr;
+#endif
         if (GameApp::theApp.main_window == this) {
             GameApp::theApp.main_window = nullptr;
         }
@@ -339,7 +362,9 @@ int32_t MainWindow::DestroyWindow() {
             this->OnDestroy();
         }
         this->m_hWnd = nullptr;
+#ifdef _WIN32
         g_MainWndHWND = nullptr;
+#endif
         if (GameApp::theApp.main_window == this) {
             GameApp::theApp.main_window = nullptr;
         }
@@ -349,15 +374,26 @@ int32_t MainWindow::DestroyWindow() {
         }
         return 1;
     }
+#ifdef _WIN32
     return this->m_hWnd != nullptr ? ::DestroyWindow(this->m_hWnd) : 0;
+#else
+    return 0;
+#endif
 }
 
 intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam, intptr_t lParam) {
     auto def_proc = [&]() -> intptr_t {
+#ifdef _WIN32
         if (SdlPlatformIsActive() || this->m_hWnd == nullptr) {
             return 0;
         }
         return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+#else
+        (void)message;
+        (void)wParam;
+        (void)lParam;
+        return 0;
+#endif
     };
 
     switch (message) {
@@ -473,7 +509,9 @@ void MainWindow::OnDestroy() {
     }
 
     PostAppQuit(0);
+#ifdef _WIN32
     ::PostQuitMessage(0); // Force post WM_QUIT
+#endif
 }
 
 // 494c91 (client: 4997ec)
@@ -1115,6 +1153,7 @@ void MainWindow::OnSize(uint32_t /*nType*/, int32_t /*cx*/, int32_t /*cy*/) {
 
 // 486391 (client: 48a02a)
 int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*message*/) {
+#ifdef _WIN32
     if (g_IsServer == 0) {
         if (tangar_cfg::IsWindowed() && nHitTest != HTCLIENT) {
             return 0;
@@ -1123,6 +1162,9 @@ int32_t MainWindow::OnSetCursor(HWND /*hwnd*/, uint32_t nHitTest, uint32_t /*mes
     } else {
         SetCursor(LoadCursor(0, IDC_ARROW));
     }
+#else
+    (void)nHitTest;
+#endif
     return 1;
 }
 
@@ -1268,6 +1310,7 @@ void MainWindow::SetItemCursor(TokenEntry* entry, int32_t idx, const char* str, 
 
 // 484a1a (client: 4886b4)
 void MainWindow::OnPaint() {
+#ifdef _WIN32
     if (g_IsServer == 0) {
         PAINTSTRUCT ps{};
         ::BeginPaint(this->m_hWnd, &ps);
@@ -1278,6 +1321,11 @@ void MainWindow::OnPaint() {
     } else {
         ::DefWindowProcA(this->m_hWnd, WM_PAINT, 0, 0);
     }
+#else
+    if (g_IsServer == 0) {
+        MarkFrameDirty();
+    }
+#endif
 }
 
 // 4919b1 (client: 49619e)
@@ -1422,9 +1470,14 @@ MainWindow::MainWindow() {
         }
 
         SdlPlatformInitWindow(resolution.x, resolution.y, fullscreen, "Allods", wflags);
+#ifdef _WIN32
         this->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
+#else
+        this->m_hWnd = static_cast<HWND>(g_sdl_window);
+#endif
         this->has_focus = SdlPlatformHasFocus() ? 1 : 0;
     } else {
+#ifdef _WIN32
         constexpr int32_t kDefaultServerWindowWidth = 740;
         constexpr int32_t kDefaultServerWindowHeight = 760;
         this->server_ui = CreateWin32ServerUI(this->server_controls);
@@ -1435,6 +1488,7 @@ MainWindow::MainWindow() {
                 g_Director->ui = this->server_ui.get();
             }
         }
+#endif
     }
 
     this->music_player = nullptr;
@@ -2904,10 +2958,14 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     switch (message) {
     default:
         if (message >= WM_KEYDOWN && this->vis_root && vis_root->MsgProc(message, wParam, lParam) != 0) {
+#ifdef _WIN32
             if (this->IsDestroyed() || SdlPlatformIsActive()) {
                 return 0;
             }
             return ::DefWindowProcA(this->m_hWnd, message, wParam, lParam);
+#else
+            return 0;
+#endif
         }
         break;
 
@@ -5263,8 +5321,6 @@ break;
 
 // 49057b (client: none)
 int32_t MainWindow::RunModalLoopServer() {
-    MSG msg;
-
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     //Connection to hat in process...
@@ -5393,8 +5449,6 @@ int32_t MainWindow::RunModalLoopServer() {
 
 // server: none (client: 4949cd)
 int32_t MainWindow::RunModalLoopClient() {
-    MSG msg;
-
 #ifdef A2TANGAR_HAT
     if (tangar_cfg::autoupdate) {
         if (!tangar_client::RunAutoUpdater(this)) {
@@ -5494,8 +5548,6 @@ int32_t MainWindow::RunModalLoopClient() {
 
 // server: none (client: 494f53)
 int32_t MainWindow::ClientRefreshUpdateCharacters() {
-    MSG msg;
-
     LockBackSurface();
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     //Update chars in process...
@@ -5589,6 +5641,10 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
 
 // 4e5466 (client: 4ea996)
 int32_t MainWindow::CheckWebVersion(const std::string& addr) {
+#ifndef _WIN32
+    (void)addr;
+    return 0;
+#else
     HINTERNET agent = InternetOpenA("RageOfMages2", 0, 0, 0, 0);
     if (!agent) {
         return 0;
@@ -5695,6 +5751,7 @@ int32_t MainWindow::CheckWebVersion(const std::string& addr) {
     }
 
     return 1;
+#endif
 }
 
 // 490eb3 (client: 4952fb)
@@ -6250,15 +6307,10 @@ void CGameSession::InitializeNewCharacterSession(int tp, const char* name) {
         this->type = tp;
     }
 
-    LARGE_INTEGER k;
-    if (QueryPerformanceCounter(&k) == 0) {
-        this->sessionKeyPart2 = k.HighPart;
-        this->sessionKeyPart1 = GetTicksMs();
-    }
-    else {
-        this->sessionKeyPart2 = k.HighPart;
-        this->sessionKeyPart1 = k.LowPart;
-    }
+    const uint64_t now_ns = static_cast<uint64_t>(
+        std::chrono::steady_clock::now().time_since_epoch().count());
+    this->sessionKeyPart1 = static_cast<uint32_t>(now_ns & 0xFFFFFFFFu);
+    this->sessionKeyPart2 = static_cast<uint32_t>(now_ns >> 32);
 
     VecInsertAt(this->characterRosterNames, IntSize(this->characterRosterNames) - 1, this->character_name);
 

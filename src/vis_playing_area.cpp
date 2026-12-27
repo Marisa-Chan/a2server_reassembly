@@ -1,4 +1,4 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "director.h"
 #include <ctime>
 #include "patch/netlog.h"
@@ -7,7 +7,6 @@
 #include <cmath>
 #include <filesystem>
 #include <typeinfo>
-#include <ws2tcpip.h>
 #include "core/fs_util.h"
 #include "core/math.h"
 #include "core/time_util.h"
@@ -6518,8 +6517,8 @@ void VisPlayingArea::RenderWorldFrame() {
         }
         if (tangar_cfg::r_time) {
             time_t now = time(NULL);
-            struct tm tmv;
-            if (localtime_s(&tmv, &now) == 0) {
+            struct tm tmv = {};
+            if (A2LocalTime(now, &tmv)) {
                 char time_buf[32];
                 sprintf(time_buf, "%02u:%02u:%02u", tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
                 g_font1->DrawTextWithShadow(local_rect.right - 136, info_top, "time:", CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);

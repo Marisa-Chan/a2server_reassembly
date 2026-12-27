@@ -812,6 +812,7 @@ int32_t GameApp::InitInstance() {
     server_icon::Apply(mwnd->m_hWnd, early_server_id);
 #endif
 
+#ifdef _WIN32
     mwnd->ShowWindow(m_nCmdShow);
 
     g_MainWndHWND = mwnd->m_hWnd;
@@ -821,6 +822,9 @@ int32_t GameApp::InitInstance() {
     } else {
         SetCursor(::LoadCursorA(0, IDC_ARROW));
     }
+#else
+    mwnd->ShowWindow(SW_SHOWDEFAULT);
+#endif
 
     FsGetCurrentDir(g_WorkingDir, sizeof(g_WorkingDir));
 
@@ -1055,7 +1059,9 @@ int32_t GameApp::InitInstance() {
     mwnd->PostMessageA(MAIN_MSG_MAIN_MENU, 0, 0);
 #endif
 
+#ifdef _WIN32
     g_AutoRunEvent = CreateEventA(NULL, TRUE, TRUE, "Allods 2 AutoRun");
+#endif
 
     // Vanilla client checked the `scenario.dll` presence before proceeding with startup.
     // We have Scenario statically linked, so we skip the check.
@@ -1299,7 +1305,9 @@ int GameApp::ExitInstance() {
         g_Director->net_main.WriteStatsLog("pkt.log");
     }
 
+#ifdef _WIN32
     CloseHandle(g_AutoRunEvent);
+#endif
 
 #ifdef A2CLIENT
     tangar_signs::FreeSigns();
@@ -1336,7 +1344,7 @@ int GameApp::ExitInstance() {
 
     std::string fpath = path;
 #ifdef A2CLIENT
-    fpath += StrFormat("allods-%u-*.$$$", GetCurrentProcessId());
+    fpath += StrFormat("allods-%u-*.$$$", A2GetCurrentPid());
 #else
     fpath += "allods-2-*.$$$";
 #endif
@@ -2180,5 +2188,15 @@ int GameAppWinMain(HINSTANCE hInstance, int nCmdShow) {
 #endif
 
 int GameAppMain() {
+#ifndef A2CLIENT
     return GameApp::theApp.RunDedicatedServer();
+#else
+    if (GameApp::theApp.InitInstance()) {
+        return GameApp::theApp.Run();
+    }
+    if (GameApp::theApp.main_window != nullptr) {
+        GameApp::theApp.main_window->DestroyWindow();
+    }
+    return GameApp::theApp.ExitInstance();
+#endif
 }

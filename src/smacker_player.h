@@ -12,7 +12,7 @@
 // the driver FUN_0049229c.
 
 #include <stdint.h>
-#include <windows.h>
+#include "core/win_ui_compat.h"
 
 #include "file.h"
 #include "smacker.h"

@@ -18,7 +18,7 @@ struct Size {
           cy(static_cast<int16_t>((dw >> 16) & 0xFFFFu)) {}
     inline Size(Point pt);
 
-#ifdef _WINDEF_
+#if defined(_WINDEF_) || defined(CORE_WIN_UI_COMPAT_DEFINED)
     Size(const SIZE& s) : cx(static_cast<int32_t>(s.cx)), cy(static_cast<int32_t>(s.cy)) {}
     operator SIZE() const {
         SIZE s;
@@ -70,7 +70,7 @@ struct Point {
         : x(static_cast<int16_t>(dw & 0xFFFFu)),
           y(static_cast<int16_t>((dw >> 16) & 0xFFFFu)) {}
 
-#ifdef _WINDEF_
+#if defined(_WINDEF_) || defined(CORE_WIN_UI_COMPAT_DEFINED)
     Point(const POINT& p) : x(static_cast<int32_t>(p.x)), y(static_cast<int32_t>(p.y)) {}
     operator POINT() const {
         POINT p;
@@ -164,7 +164,7 @@ struct Rect {
           right(src != nullptr ? src->right : 0),
           bottom(src != nullptr ? src->bottom : 0) {}
 
-#ifdef _WINDEF_
+#if defined(_WINDEF_) || defined(CORE_WIN_UI_COMPAT_DEFINED)
     Rect(const RECT& r)
         : left(static_cast<int32_t>(r.left)),
           top(static_cast<int32_t>(r.top)),
@@ -495,7 +495,7 @@ struct Rect {
 
 #endif // CORE_GEOM_H
 
-#if defined(_WINDEF_) && !defined(CORE_GEOM_WIN32_H)
+#if (defined(_WINDEF_) || defined(CORE_WIN_UI_COMPAT_DEFINED)) && !defined(CORE_GEOM_WIN32_H)
 #define CORE_GEOM_WIN32_H
 
 inline RECT ToWinRect(const Rect& r) {

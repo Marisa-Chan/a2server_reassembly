@@ -8,18 +8,11 @@
  */
 
 #include "happyhttp.h"
+#include "core/socket_compat.h"
 
 #ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
-#else
-#include <sys/socket.h>
-#include <netinet/in.h>
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <errno.h>
 #endif
 
 #include <cstdio>
@@ -36,92 +29,30 @@ using namespace std;
 
 namespace happyhttp {
 
-#ifdef _WIN32
-const char* GetWinsockErrorString(int err);
-#endif
+static void BailOnSocketErrorCode(const char* context, int32_t err) {
+    const std::string msg = A2FormatSocketError(err);
+    throw Wobbly("%s: %s", context, msg.c_str());
+}
 
 void BailOnSocketError(const char* context) {
-#ifdef _WIN32
-    int e = WSAGetLastError();
-    const char* msg = GetWinsockErrorString(e);
-#else
-    const char* msg = strerror(errno);
-#endif
-    throw Wobbly("%s: %s", context, msg);
+    BailOnSocketErrorCode(context, A2LastSocketError());
 }
-
-#ifdef _WIN32
-const char* GetWinsockErrorString(int err) {
-    switch (err) {
-    case 0: return "No error";
-    case WSAEINTR: return "Interrupted system call";
-    case WSAEBADF: return "Bad file number";
-    case WSAEACCES: return "Permission denied";
-    case WSAEFAULT: return "Bad address";
-    case WSAEINVAL: return "Invalid argument";
-    case WSAEMFILE: return "Too many open sockets";
-    case WSAEWOULDBLOCK: return "Operation would block";
-    case WSAEINPROGRESS: return "Operation now in progress";
-    case WSAEALREADY: return "Operation already in progress";
-    case WSAENOTSOCK: return "Socket operation on non-socket";
-    case WSAEDESTADDRREQ: return "Destination address required";
-    case WSAEMSGSIZE: return "Message too long";
-    case WSAEPROTOTYPE: return "Protocol wrong type for socket";
-    case WSAENOPROTOOPT: return "Bad protocol option";
-    case WSAEPROTONOSUPPORT: return "Protocol not supported";
-    case WSAESOCKTNOSUPPORT: return "Socket type not supported";
-    case WSAEOPNOTSUPP: return "Operation not supported on socket";
-    case WSAEPFNOSUPPORT: return "Protocol family not supported";
-    case WSAEAFNOSUPPORT: return "Address family not supported";
-    case WSAEADDRINUSE: return "Address already in use";
-    case WSAEADDRNOTAVAIL: return "Can't assign requested address";
-    case WSAENETDOWN: return "Network is down";
-    case WSAENETUNREACH: return "Network is unreachable";
-    case WSAENETRESET: return "Net connection reset";
-    case WSAECONNABORTED: return "Software caused connection abort";
-    case WSAECONNRESET: return "Connection reset by peer";
-    case WSAENOBUFS: return "No buffer space available";
-    case WSAEISCONN: return "Socket is already connected";
-    case WSAENOTCONN: return "Socket is not connected";
-    case WSAESHUTDOWN: return "Can't send after socket shutdown";
-    case WSAETOOMANYREFS: return "Too many references, can't splice";
-    case WSAETIMEDOUT: return "Connection timed out";
-    case WSAECONNREFUSED: return "Connection refused";
-    case WSAELOOP: return "Too many levels of symbolic links";
-    case WSAENAMETOOLONG: return "File name too long";
-    case WSAEHOSTDOWN: return "Host is down";
-    case WSAEHOSTUNREACH: return "No route to host";
-    case WSAENOTEMPTY: return "Directory not empty";
-    case WSAEPROCLIM: return "Too many processes";
-    case WSAEUSERS: return "Too many users";
-    case WSAEDQUOT: return "Disc quota exceeded";
-    case WSAESTALE: return "Stale NFS file handle";
-    case WSAEREMOTE: return "Too many levels of remote in path";
-    case WSASYSNOTREADY: return "Network system is unavailable";
-    case WSAVERNOTSUPPORTED: return "Winsock version out of range";
-    case WSANOTINITIALISED: return "WSAStartup not yet called";
-    case WSAEDISCON: return "Graceful shutdown in progress";
-    case WSAHOST_NOT_FOUND: return "Host not found";
-    case WSANO_DATA: return "No host data of that type was found";
-    }
-    return "unknown";
-}
-#endif
 
 static bool datawaiting(int sock) {
+    const A2Socket s = static_cast<A2Socket>(sock);
     fd_set fds;
     FD_ZERO(&fds);
-    FD_SET(static_cast<SOCKET>(sock), &fds);
+    FD_SET(s, &fds);
 
     struct timeval tv;
     tv.tv_sec = 0;
     tv.tv_usec = 10000;
 
-    int r = select(sock + 1, &fds, NULL, NULL, &tv);
+    int r = A2Select(s, &fds, NULL, NULL, &tv);
     if (r < 0) {
         BailOnSocketError("select");
     }
-    return FD_ISSET(static_cast<SOCKET>(sock), &fds) != 0;
+    return FD_ISSET(s, &fds) != 0;
 }
 
 struct in_addr* atoaddr(const char* address) {
@@ -150,9 +81,9 @@ struct in_addr* atoaddr(const char* address) {
 Wobbly::Wobbly(const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    int n = vsnprintf_s(m_Message, MAXLEN, _TRUNCATE, fmt, ap);
+    int n = vsnprintf(m_Message, MAXLEN, fmt, ap);
     va_end(ap);
-    if (n == MAXLEN) {
+    if (n < 0 || n >= MAXLEN) {
         m_Message[MAXLEN - 1] = '\0';
     }
 }
@@ -193,24 +124,22 @@ void Connection::connect() {
     address.sin_port = htons(static_cast<u_short>(m_Port));
     address.sin_addr.s_addr = addr->s_addr;
 
-    SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s == INVALID_SOCKET) {
+    A2Socket s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s == kA2InvalidSocket) {
         BailOnSocketError("socket()");
     }
     m_Sock = static_cast<int>(s);
 
     // Use a 4-second non-blocking connect timeout so an unreachable update/API
     // server fails fast without freezing the login UI for 21 seconds.
-    u_long nonblock = 1;
-    ioctlsocket(s, FIONBIO, &nonblock);
+    A2SetNonBlocking(s, true);
     int rc = ::connect(s, (sockaddr const*)&address, sizeof(address));
-    if (rc == SOCKET_ERROR) {
-        int err = WSAGetLastError();
-        if (err != WSAEWOULDBLOCK && err != WSAEINPROGRESS) {
-            closesocket(s);
+    if (rc == kA2SocketError) {
+        int32_t err = A2LastSocketError();
+        if (err != kA2ErrWouldBlock && err != kA2ErrInProgress) {
+            A2CloseSocket(s);
             m_Sock = -1;
-            WSASetLastError(err);
-            BailOnSocketError("connect()");
+            BailOnSocketErrorCode("connect()", err);
         }
         fd_set wfds;
         fd_set efds;
@@ -221,28 +150,23 @@ void Connection::connect() {
         timeval tv;
         tv.tv_sec = 4;
         tv.tv_usec = 0;
-        int sel = select(0, nullptr, &wfds, &efds, &tv);
-        if (sel <= 0 || FD_ISSET(s, &efds) || !FD_ISSET(s, &wfds)) {
-            closesocket(s);
+        int sel = A2Select(s, nullptr, &wfds, &efds, &tv);
+        int so_err = 0;
+        socklen_t so_len = sizeof(so_err);
+        if (sel <= 0 || FD_ISSET(s, &efds) || !FD_ISSET(s, &wfds) ||
+            getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&so_err), &so_len) != 0 || so_err != 0) {
+            A2CloseSocket(s);
             m_Sock = -1;
-            WSASetLastError(WSAETIMEDOUT);
-            BailOnSocketError("connect()");
+            BailOnSocketErrorCode("connect()", so_err != 0 ? so_err : kA2ErrTimedOut);
         }
     }
-    nonblock = 0;
-    ioctlsocket(s, FIONBIO, &nonblock);
+    A2SetNonBlocking(s, false);
 }
 
 void Connection::close() {
-#ifdef _WIN32
     if (m_Sock >= 0) {
-        ::closesocket(static_cast<SOCKET>(m_Sock));
+        A2CloseSocket(static_cast<A2Socket>(m_Sock));
     }
-#else
-    if (m_Sock >= 0) {
-        ::close(m_Sock);
-    }
-#endif
     m_Sock = -1;
 
     while (!m_Outstanding.empty()) {
@@ -304,7 +228,7 @@ void Connection::putrequest(const char* method, const char* url) {
     m_State = REQ_STARTED;
 
     char req[512];
-    sprintf_s(req, sizeof(req), "%s %s HTTP/1.1", method, url);
+    snprintf(req, sizeof(req), "%s %s HTTP/1.1", method, url);
 
     m_Buffer.push_back(req);
     putheader("Host", m_Host.c_str());
@@ -323,7 +247,7 @@ void Connection::putheader(const char* header, const char* value) {
 
 void Connection::putheader(const char* header, int numericvalue) {
     char buf[32];
-    sprintf_s(buf, sizeof(buf), "%d", numericvalue);
+    snprintf(buf, sizeof(buf), "%d", numericvalue);
     putheader(header, buf);
 }
 
@@ -350,11 +274,7 @@ void Connection::send(const unsigned char* buf, int numbytes) {
     }
 
     while (numbytes > 0) {
-#ifdef _WIN32
-        int n = ::send(static_cast<SOCKET>(m_Sock), (const char*)buf, numbytes, 0);
-#else
-        int n = ::send(m_Sock, buf, numbytes, 0);
-#endif
+        int n = ::send(static_cast<A2Socket>(m_Sock), reinterpret_cast<const char*>(buf), numbytes, kA2SendFlags);
         if (n < 0) {
             BailOnSocketError("send()");
         }
@@ -375,7 +295,7 @@ void Connection::pump() {
     }
 
     unsigned char buf[2048];
-    int a = recv(static_cast<SOCKET>(m_Sock), (char*)buf, sizeof(buf), 0);
+    int a = recv(static_cast<A2Socket>(m_Sock), reinterpret_cast<char*>(buf), sizeof(buf), 0);
     if (a < 0) {
         BailOnSocketError("recv()");
     }

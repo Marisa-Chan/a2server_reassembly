@@ -1,6 +1,5 @@
-#include <winsock2.h>
 #include <cmath>
-#include <ws2tcpip.h>
+#include "core/socket_compat.h"
 #include "core/time_util.h"
 
 #include "server.h"

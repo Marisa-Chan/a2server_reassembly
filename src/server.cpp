@@ -7046,7 +7046,7 @@ void Server::HatKeepaliveTick() {
 int Server::Start(int mode) {
     g_Director->building_id_set.Clear();
 
-#ifdef A2CLIENT
+#if defined(A2CLIENT) && defined(_WIN32)
     char tmpbuf[256];
     GetProfileStringA("Allods Server", "BaseDir", "", tmpbuf, 255);
     this->base_dir = tmpbuf;
@@ -7252,6 +7252,11 @@ void Server::SaveCharacter(Humanoid* humanoid) {
     // Format filename and save
     std::string filename;
 #ifndef A2CLIENT
+    if (player->login.empty() || player->login == "." || player->login == ".." ||
+        player->login.find('/') != std::string::npos || player->login.find('\\') != std::string::npos) {
+        LogMessage("Refusing to save character with empty/invalid login.");
+        return;
+    }
     filename = StrFormat("%s%s", g_Director->server_config.chr_base.c_str(), player->login.c_str());
 #else
     if (player->login.empty()) {
@@ -8126,7 +8131,7 @@ void Server::LoadSavedSacks() {
 
         PacketUnitStateVec packet;
         uint32_t payload_len = (uint32_t)(file_len - 4);
-        uint32_t max_payload = (uint32_t)(sizeof(PacketUnitStateVec) - offsetof(PacketUnitStateVec, building_id));
+        uint32_t max_payload = (uint32_t)(sizeof(PacketUnitStateVec) - sizeof(Packet));
         if (payload_len > max_payload) {
             payload_len = max_payload;
         }

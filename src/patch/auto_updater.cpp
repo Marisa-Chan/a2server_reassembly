@@ -1,5 +1,6 @@
 // Tangar GitHub HTTPS auto-updater & startup bootstrap window.
-// Syncs allods2.exe and data/* against https://github.com/igroglaz/a2 over HTTPS (WinINet).
+// Syncs allods2.exe (Windows x86 only) and data/* against https://github.com/igroglaz/a2
+// over HTTPS (WinINet on Windows, libcurl on Linux).
 // Split out of patch/hat_client.cpp.
 
 #include "hat_client.h"
@@ -8,20 +9,32 @@
 
 #include <atomic>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <mutex>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+#ifdef _WIN32
 #include <windows.h>
 #include <wininet.h>
+#else
+#include <curl/curl.h>
+#include <SDL3/SDL.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 #include "core/charset.h"
 #include "core/fs_util.h"
+#include "core/platform_compat.h"
 #include "core/sha1.h"
 #include "core/sync_event.h"
 #include "core/time_util.h"
@@ -36,19 +49,35 @@
 #include "../mouse.h"
 #include "../vis_core.h"
 
+#ifndef _WIN32
+extern int a2_argc;
+extern const char** a2_argv;
+#endif
+
 namespace tangar_client {
 
 // ------------------------------------------------------------------- GitHub Auto-Updater
-// Syncs allods2.exe and data/* against https://github.com/igroglaz/a2 over HTTPS (WinINet).
+// Syncs allods2.exe (Windows x86 only) and data/* against https://github.com/igroglaz/a2
+// over HTTPS (WinINet on Windows, libcurl on Linux).
 // Downloads are staged into data/.update_stage/ across a parallel connection pool; in-use
-// files (allods2.exe, streaming music opened with FILE_SHARE_DELETE) are displaced into
-// data/.update_old/ and cleaned up on startup.
+// files on Windows (allods2.exe, streaming music opened with FILE_SHARE_DELETE) are displaced
+// into data/.update_old/ and cleaned up on startup.
 
+#ifdef _WIN32
 #ifndef INTERNET_OPTION_HTTP_DECODING
 #define INTERNET_OPTION_HTTP_DECODING 65
 #endif
+#endif
 
 namespace {
+
+// The upstream GitHub repo currently ships a 32-bit Windows binary (allods2.exe).
+// Omit binary self-updates on Linux and Windows x64 so we only sync data/ there.
+#if defined(_WIN32) && !defined(_M_X64) && !defined(__x86_64__) && !defined(_M_ARM64) && !defined(__aarch64__)
+constexpr bool kUpdateBinary = true;
+#else
+constexpr bool kUpdateBinary = false;
+#endif
 
 constexpr const char* kGitHubApiHost = "api.github.com";
 constexpr const char* kGitHubRawHost = "raw.githubusercontent.com";
@@ -93,7 +122,9 @@ std::mutex g_updater_mutex;
 UpdaterProgress g_updater_progress;
 std::vector<std::string> g_updater_completed_files;
 std::atomic<bool> g_updater_abort{false};
+#ifdef _WIN32
 std::atomic<uint32_t> g_displaced_seq{0};
+#endif
 
 const char* GetUpdaterPatchLine(int32_t idx, const char* fallback) {
     if (txt_patch.GetCount() > idx) {
@@ -144,6 +175,7 @@ bool NormalizeSha40(const std::string& in, std::string* out) {
 
 // Computes Git's blob object SHA-1: SHA1("blob <filesize>\0" + raw_bytes).
 bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
+#ifdef _WIN32
     HANDLE hf = CreateFileA(
         path,
         GENERIC_READ,
@@ -189,6 +221,47 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
         total_read += got;
     }
     CloseHandle(hf);
+#else
+    FILE* fp = fopen(path, "rb");
+    if (fp == nullptr) {
+        return false;
+    }
+
+    struct stat st = {};
+    if (fstat(fileno(fp), &st) != 0 || st.st_size < 0 || !S_ISREG(st.st_mode)) {
+        fclose(fp);
+        return false;
+    }
+    uint64_t file_size = static_cast<uint64_t>(st.st_size);
+
+    sha1::Context ctx;
+    sha1::Init(&ctx);
+
+    char hdr[64];
+    int hdr_len = snprintf(hdr, sizeof(hdr), "blob %llu", static_cast<unsigned long long>(file_size));
+    if (hdr_len <= 0 || static_cast<size_t>(hdr_len) >= sizeof(hdr)) {
+        fclose(fp);
+        return false;
+    }
+    sha1::Update(&ctx, hdr, static_cast<size_t>(hdr_len) + 1);
+
+    std::vector<uint8_t> buf(65536);
+    uint64_t total_read = 0;
+    bool ok = true;
+    while (total_read < file_size) {
+        size_t to_read = (file_size - total_read) < buf.size()
+            ? static_cast<size_t>(file_size - total_read)
+            : buf.size();
+        size_t got = fread(buf.data(), 1, to_read, fp);
+        if (got == 0) {
+            ok = false;
+            break;
+        }
+        sha1::Update(&ctx, buf.data(), got);
+        total_read += got;
+    }
+    fclose(fp);
+#endif
 
     if (!ok || total_read != file_size) {
         return false;
@@ -201,6 +274,7 @@ bool ComputeGitBlobSha1File(const char* path, std::string* out_hex) {
 }
 
 bool GetFileStat(const char* path, uint64_t* size_out, uint64_t* mtime_out) {
+#ifdef _WIN32
     WIN32_FILE_ATTRIBUTE_DATA fad = {};
     if (!GetFileAttributesExA(path, GetFileExInfoStandard, &fad)) {
         return false;
@@ -212,6 +286,16 @@ bool GetFileStat(const char* path, uint64_t* size_out, uint64_t* mtime_out) {
     *mtime_out = (static_cast<uint64_t>(fad.ftLastWriteTime.dwHighDateTime) << 32)
                | fad.ftLastWriteTime.dwLowDateTime;
     return true;
+#else
+    struct stat st = {};
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return false;
+    }
+    *size_out = static_cast<uint64_t>(st.st_size);
+    *mtime_out = static_cast<uint64_t>(st.st_mtim.tv_sec) * 1000000000ull
+               + static_cast<uint64_t>(st.st_mtim.tv_nsec);
+    return true;
+#endif
 }
 
 bool IsExistingDirectory(const std::string& path) {
@@ -230,25 +314,37 @@ std::string ParentDirOf(const std::string& path) {
 }
 
 void ClearReadOnlyAttribute(const char* path) {
+#ifdef _WIN32
     DWORD attr = GetFileAttributesA(path);
     if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_READONLY) != 0) {
         SetFileAttributesA(path, attr & ~FILE_ATTRIBUTE_READONLY);
     }
+#else
+    (void)path;
+#endif
 }
 
 bool ForceDeleteFile(const char* path) {
+#ifdef _WIN32
     ClearReadOnlyAttribute(path);
     if (DeleteFileA(path)) {
         return true;
     }
     DWORD err = GetLastError();
     return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND;
+#else
+    if (unlink(path) == 0) {
+        return true;
+    }
+    return errno == ENOENT;
+#endif
 }
 
 void RemoveDirectoryRecursive(const std::string& dir_path) {
     if (!IsExistingDirectory(dir_path)) {
         return;
     }
+#ifdef _WIN32
     std::string pattern = dir_path + "/*";
     WIN32_FIND_DATAA ffd = {};
     HANDLE hfind = FindFirstFileA(pattern.c_str(), &ffd);
@@ -267,12 +363,17 @@ void RemoveDirectoryRecursive(const std::string& dir_path) {
         FindClose(hfind);
     }
     RemoveDirectoryA(dir_path.c_str());
+#else
+    std::error_code ec;
+    std::filesystem::remove_all(std::filesystem::path(dir_path), ec);
+#endif
 }
 
 void PruneEmptyDataDirs(const std::string& file_path) {
     std::string dir = ParentDirOf(file_path);
     while (dir.size() > 4 && dir.compare(0, 5, "data/") == 0) {
-        if (!RemoveDirectoryA(dir.c_str())) {
+        std::error_code ec;
+        if (!std::filesystem::remove(std::filesystem::path(dir), ec) || ec) {
             break;
         }
         dir = ParentDirOf(dir);
@@ -319,7 +420,7 @@ bool IsManagedRepoPath(const std::string& path) {
         return true;
     }
     if (path == "allods2.exe") {
-        return true;
+        return kUpdateBinary;
     }
     if (path.compare(0, 5, "data/") == 0 && !IsInternalUpdaterPath(path)) {
         return true;
@@ -328,8 +429,7 @@ bool IsManagedRepoPath(const std::string& path) {
 }
 
 bool HasExistingUserConfig() {
-    return GetFileAttributesA("settings.conf") != INVALID_FILE_ATTRIBUTES
-        || GetFileAttributesA("allods2.cfg") != INVALID_FILE_ATTRIBUTES;
+    return FsExists("settings.conf") || FsExists("allods2.cfg");
 }
 
 std::string PercentEncodeRepoPath(const std::string& path) {
@@ -354,8 +454,8 @@ std::string PercentEncodeRepoPath(const std::string& path) {
 }
 
 bool ReadWholeFileBinary(const char* path, std::string* out) {
-    FILE* fp = nullptr;
-    if (fopen_s(&fp, path, "rb") != 0 || fp == nullptr) {
+    FILE* fp = fopen(path, "rb");
+    if (fp == nullptr) {
         return false;
     }
     fseek(fp, 0, SEEK_END);
@@ -378,22 +478,29 @@ bool WriteAtomicStateFile(const char* dst_path, const std::string& content) {
         return false;
     }
     std::string tmp_path = std::string(dst_path) + ".tmp";
-    FILE* fp = nullptr;
-    if (fopen_s(&fp, tmp_path.c_str(), "wb") != 0 || fp == nullptr) {
+    FILE* fp = fopen(tmp_path.c_str(), "wb");
+    if (fp == nullptr) {
         return false;
     }
     bool ok = content.empty() || (fwrite(content.data(), 1, content.size(), fp) == content.size());
     fflush(fp);
     fclose(fp);
     if (!ok) {
-        DeleteFileA(tmp_path.c_str());
+        ForceDeleteFile(tmp_path.c_str());
         return false;
     }
+#ifdef _WIN32
     ClearReadOnlyAttribute(dst_path);
     if (!MoveFileExA(tmp_path.c_str(), dst_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        DeleteFileA(tmp_path.c_str());
+        ForceDeleteFile(tmp_path.c_str());
         return false;
     }
+#else
+    if (rename(tmp_path.c_str(), dst_path) != 0) {
+        ForceDeleteFile(tmp_path.c_str());
+        return false;
+    }
+#endif
     return true;
 }
 
@@ -427,13 +534,13 @@ void LoadUpdateCache(UpdateCache* cache) {
 
         const char* p = line.c_str();
         char* end1 = nullptr;
-        unsigned long long sz = _strtoui64(p, &end1, 10);
+        unsigned long long sz = strtoull(p, &end1, 10);
         if (end1 == p || *end1 != ' ') {
             continue;
         }
         const char* p2 = end1 + 1;
         char* end2 = nullptr;
-        unsigned long long mt = _strtoui64(p2, &end2, 10);
+        unsigned long long mt = strtoull(p2, &end2, 10);
         if (end2 == p2 || *end2 != ' ') {
             continue;
         }
@@ -487,16 +594,17 @@ void SaveUpdateCache(const UpdateCache& cache) {
 
 // Installs a verified staged file at `stage_path` onto `dst_path`, handling any
 // in-use target file generically:
-//   1. Direct atomic MoveFileExA replacement (normal unlocked files).
-//   2. Displace `dst_path` into data/.update_old/ (or <dst>.old) then move `stage_path`
-//      into place — works automatically for both the running .exe/.dll and open data/*
-//      files (opened with FILE_SHARE_DELETE in Resources::GetFatInfo).
+//   - Windows: direct atomic MoveFileExA, or displace into data/.update_old/ (works for
+//     running .exe/.dll and open data/* files opened with FILE_SHARE_DELETE).
+//   - POSIX: atomic rename() (open file descriptors keep their inode alive), with a
+//     same-directory copy+rename fallback on EXDEV.
 bool InstallStagedFile(const std::string& stage_path, const std::string& dst_path) {
     std::string dst_dir = ParentDirOf(dst_path);
     if (!dst_dir.empty() && !EnsureDirectoryRecursive(dst_dir)) {
         return false;
     }
 
+#ifdef _WIN32
     ClearReadOnlyAttribute(dst_path.c_str());
     if (MoveFileExA(stage_path.c_str(), dst_path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
         return true;
@@ -532,9 +640,64 @@ bool InstallStagedFile(const std::string& stage_path, const std::string& dst_pat
     }
 
     return false;
+#else
+    if (rename(stage_path.c_str(), dst_path.c_str()) == 0) {
+        return true;
+    }
+    if (errno != EXDEV) {
+        return false;
+    }
+
+    std::string tmp_dst = dst_path + ".update_tmp";
+    std::error_code ec;
+    std::filesystem::copy_file(
+        std::filesystem::path(stage_path),
+        std::filesystem::path(tmp_dst),
+        std::filesystem::copy_options::overwrite_existing,
+        ec);
+    if (ec) {
+        unlink(tmp_dst.c_str());
+        return false;
+    }
+    if (rename(tmp_dst.c_str(), dst_path.c_str()) != 0) {
+        unlink(tmp_dst.c_str());
+        return false;
+    }
+    unlink(stage_path.c_str());
+    return true;
+#endif
+}
+
+// Installs a default config file only if no user config exists yet, never overwriting.
+bool InstallConfigIfAbsent(const std::string& stage_path, const char* dst_path) {
+    if (HasExistingUserConfig()) {
+        return false;
+    }
+#ifdef _WIN32
+    return MoveFileExA(stage_path.c_str(), dst_path, 0) != FALSE;
+#else
+    if (link(stage_path.c_str(), dst_path) == 0) {
+        unlink(stage_path.c_str());
+        return true;
+    }
+    if (errno == EEXIST) {
+        return false;
+    }
+    // Fallback for filesystems without hard links (e.g. FAT/exFAT/vboxsf).
+    if (!HasExistingUserConfig() && InstallStagedFile(stage_path, dst_path)) {
+        return true;
+    }
+    return false;
+#endif
 }
 
 void SpawnRestartAndExit(const char* exe_path) {
+    if (exe_path == nullptr || exe_path[0] == '\0') {
+        log_format("[autoupdate] Cannot restart client: executable path is unknown\n");
+        return;
+    }
+
+#ifdef _WIN32
     std::string newcmd = GetCommandLineA();
     if (!g_Cli.has_delay) {
         newcmd += " -delay 4000";
@@ -567,6 +730,37 @@ void SpawnRestartAndExit(const char* exe_path) {
         TerminateProcess(GetCurrentProcess(), 0);
         ExitProcess(0);
     }
+#else
+    std::vector<std::string> args;
+    args.push_back(exe_path);
+    for (int i = 1; i < ::a2_argc && ::a2_argv != nullptr; ++i) {
+        if (::a2_argv[i] != nullptr) {
+            args.push_back(::a2_argv[i]);
+        }
+    }
+    if (!g_Cli.has_delay) {
+        args.push_back("-delay");
+        args.push_back("4000");
+    }
+    std::vector<char*> exec_argv;
+    exec_argv.reserve(args.size() + 1);
+    for (std::string& arg : args) {
+        exec_argv.push_back(arg.data());
+    }
+    exec_argv.push_back(nullptr);
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        execv(exe_path, exec_argv.data());
+        _exit(127);
+    }
+    if (pid > 0) {
+        if (g_Director != nullptr) {
+            g_Director->config.ExitingCleanly = true;
+        }
+        _exit(0);
+    }
+#endif
 }
 
 bool IsDataBootstrapped() {
@@ -692,7 +886,7 @@ struct JsonCursor {
         }
         const char* start = s + pos;
         char* end = nullptr;
-        long long val = _strtoi64(start, &end, 10);
+        long long val = strtoll(start, &end, 10);
         if (end == start) {
             return false;
         }
@@ -944,36 +1138,54 @@ bool ParseGitTreeResponse(const std::string& body, std::vector<RemoteTreeEntry>*
     return saw_tree;
 }
 
-// ------------------------------------------------------------ WinINet HTTPS & Parallel Pool
+// ------------------------------------------------------------ HTTPS Transport & Parallel Pool
 
-struct WinInetSession {
+struct HttpTextResult {
+    bool net_ok = false;
+    uint32_t status = 0;
+    uint32_t net_err = 0;
+    std::string body;
+};
+
+enum class StageOutcome {
+    Ok,
+    UnreachableOrHttpErr,
+    IntegrityOrDiskErr,
+    Aborted,
+};
+
+#ifdef _WIN32
+
+struct UpdaterNetSession {
     HINTERNET session = nullptr;
     HINTERNET api_conn = nullptr;
     bool gzip_supported = false;
+    uint32_t init_err = 0;
 
     bool Init() {
         DWORD max_conns = static_cast<DWORD>(kDownloadPoolSize);
         InternetSetOptionA(nullptr, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &max_conns, sizeof(max_conns));
         InternetSetOptionA(nullptr, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &max_conns, sizeof(max_conns));
 
-        session = InternetOpenA(kUpdaterUserAgent, INTERNET_OPEN_TYPE_PRECONFIG, nullptr, nullptr, 0);
-        if (session == nullptr) {
+        this->session = InternetOpenA(kUpdaterUserAgent, INTERNET_OPEN_TYPE_PRECONFIG, nullptr, nullptr, 0);
+        if (this->session == nullptr) {
+            this->init_err = static_cast<uint32_t>(GetLastError());
             return false;
         }
 
-        InternetSetOptionA(session, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &max_conns, sizeof(max_conns));
-        InternetSetOptionA(session, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &max_conns, sizeof(max_conns));
+        InternetSetOptionA(this->session, INTERNET_OPTION_MAX_CONNS_PER_SERVER, &max_conns, sizeof(max_conns));
+        InternetSetOptionA(this->session, INTERNET_OPTION_MAX_CONNS_PER_1_0_SERVER, &max_conns, sizeof(max_conns));
 
         DWORD connect_timeout = 10000;
         DWORD send_timeout = 10000;
         DWORD recv_timeout = 20000;
-        InternetSetOptionA(session, INTERNET_OPTION_CONNECT_TIMEOUT, &connect_timeout, sizeof(connect_timeout));
-        InternetSetOptionA(session, INTERNET_OPTION_SEND_TIMEOUT, &send_timeout, sizeof(send_timeout));
-        InternetSetOptionA(session, INTERNET_OPTION_RECEIVE_TIMEOUT, &recv_timeout, sizeof(recv_timeout));
+        InternetSetOptionA(this->session, INTERNET_OPTION_CONNECT_TIMEOUT, &connect_timeout, sizeof(connect_timeout));
+        InternetSetOptionA(this->session, INTERNET_OPTION_SEND_TIMEOUT, &send_timeout, sizeof(send_timeout));
+        InternetSetOptionA(this->session, INTERNET_OPTION_RECEIVE_TIMEOUT, &recv_timeout, sizeof(recv_timeout));
 
         BOOL http_decoding = TRUE;
-        gzip_supported = (InternetSetOptionA(
-            session,
+        this->gzip_supported = (InternetSetOptionA(
+            this->session,
             INTERNET_OPTION_HTTP_DECODING,
             &http_decoding,
             sizeof(http_decoding)) != FALSE);
@@ -981,9 +1193,9 @@ struct WinInetSession {
     }
 
     HINTERNET GetApiConn() {
-        if (api_conn == nullptr) {
-            api_conn = InternetConnectA(
-                session,
+        if (this->api_conn == nullptr) {
+            this->api_conn = InternetConnectA(
+                this->session,
                 kGitHubApiHost,
                 INTERNET_DEFAULT_HTTPS_PORT,
                 nullptr,
@@ -992,12 +1204,12 @@ struct WinInetSession {
                 0,
                 0);
         }
-        return api_conn;
+        return this->api_conn;
     }
 
     HINTERNET OpenRawConn() const {
         return InternetConnectA(
-            session,
+            this->session,
             kGitHubRawHost,
             INTERNET_DEFAULT_HTTPS_PORT,
             nullptr,
@@ -1007,28 +1219,21 @@ struct WinInetSession {
             0);
     }
 
-    ~WinInetSession() {
-        if (api_conn != nullptr) {
-            InternetCloseHandle(api_conn);
+    ~UpdaterNetSession() {
+        if (this->api_conn != nullptr) {
+            InternetCloseHandle(this->api_conn);
         }
-        if (session != nullptr) {
-            InternetCloseHandle(session);
+        if (this->session != nullptr) {
+            InternetCloseHandle(this->session);
         }
     }
 };
 
-struct HttpTextResult {
-    bool net_ok = false;
-    DWORD status = 0;
-    DWORD win32_err = 0;
-    std::string body;
-};
-
-HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char* if_none_match_sha) {
+HttpTextResult FetchGitHubApi(UpdaterNetSession* net, const char* path, const char* if_none_match_sha) {
     HttpTextResult res;
     HINTERNET conn = net->GetApiConn();
     if (conn == nullptr) {
-        res.win32_err = GetLastError();
+        res.net_err = static_cast<uint32_t>(GetLastError());
         return res;
     }
 
@@ -1041,7 +1246,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
 
     HINTERNET req = HttpOpenRequestA(conn, "GET", path, nullptr, nullptr, nullptr, flags, 0);
     if (req == nullptr) {
-        res.win32_err = GetLastError();
+        res.net_err = static_cast<uint32_t>(GetLastError());
         return res;
     }
 
@@ -1056,7 +1261,7 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     }
 
     if (!HttpSendRequestA(req, headers.c_str(), static_cast<DWORD>(headers.size()), nullptr, 0)) {
-        res.win32_err = GetLastError();
+        res.net_err = static_cast<uint32_t>(GetLastError());
         InternetCloseHandle(req);
         return res;
     }
@@ -1064,17 +1269,17 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     DWORD status = 0;
     DWORD status_len = sizeof(status);
     if (!HttpQueryInfoA(req, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &status, &status_len, nullptr)) {
-        res.win32_err = GetLastError();
+        res.net_err = static_cast<uint32_t>(GetLastError());
         InternetCloseHandle(req);
         return res;
     }
-    res.status = status;
+    res.status = static_cast<uint32_t>(status);
 
     char buf[32768];
     while (!g_updater_abort.load()) {
         DWORD got = 0;
         if (!InternetReadFile(req, buf, sizeof(buf), &got)) {
-            res.win32_err = GetLastError();
+            res.net_err = static_cast<uint32_t>(GetLastError());
             InternetCloseHandle(req);
             res.body.clear();
             return res;
@@ -1092,15 +1297,109 @@ HttpTextResult FetchGitHubApi(WinInetSession* net, const char* path, const char*
     return res;
 }
 
-enum class StageOutcome {
-    Ok,
-    UnreachableOrHttpErr,
-    IntegrityOrDiskErr,
-    Aborted,
+#else // !_WIN32 (libcurl)
+
+std::once_flag g_curl_init_once;
+CURLcode g_curl_init_rc = CURLE_OK;
+
+struct UpdaterNetSession {
+    CURL* api_handle = nullptr;
+    uint32_t init_err = 0;
+
+    bool Init() {
+        std::call_once(g_curl_init_once, []() {
+            g_curl_init_rc = curl_global_init(CURL_GLOBAL_DEFAULT);
+        });
+        if (g_curl_init_rc != CURLE_OK) {
+            this->init_err = static_cast<uint32_t>(g_curl_init_rc);
+            return false;
+        }
+        this->api_handle = curl_easy_init();
+        if (this->api_handle == nullptr) {
+            this->init_err = static_cast<uint32_t>(CURLE_OUT_OF_MEMORY);
+            return false;
+        }
+        return true;
+    }
+
+    ~UpdaterNetSession() {
+        if (this->api_handle != nullptr) {
+            curl_easy_cleanup(this->api_handle);
+        }
+    }
 };
 
+size_t CurlWriteStringCallback(char* ptr, size_t size, size_t nmemb, void* userdata) {
+    if (g_updater_abort.load()) {
+        return 0;
+    }
+    size_t bytes = size * nmemb;
+    std::string* dst = static_cast<std::string*>(userdata);
+    dst->append(ptr, bytes);
+    return bytes;
+}
+
+int CurlAbortProgressCallback(void* /*clientp*/, curl_off_t /*dltotal*/, curl_off_t /*dlnow*/,
+                              curl_off_t /*ultotal*/, curl_off_t /*ulnow*/) {
+    return g_updater_abort.load() ? 1 : 0;
+}
+
+HttpTextResult FetchGitHubApi(UpdaterNetSession* net, const char* path, const char* if_none_match_sha) {
+    HttpTextResult res;
+    CURL* curl = net->api_handle;
+    if (curl == nullptr) {
+        res.net_err = static_cast<uint32_t>(CURLE_FAILED_INIT);
+        return res;
+    }
+
+    curl_easy_reset(curl);
+
+    std::string url = std::string("https://") + kGitHubApiHost + path;
+    curl_slist* headers = nullptr;
+    headers = curl_slist_append(headers, "Accept: application/vnd.github+json");
+    if (if_none_match_sha != nullptr && if_none_match_sha[0] != '\0') {
+        std::string inm = std::string("If-None-Match: \"") + if_none_match_sha + "\"";
+        headers = curl_slist_append(headers, inm.c_str());
+    }
+
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, kUpdaterUserAgent);
+    curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, "");
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 20L);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, CurlWriteStringCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &res.body);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, CurlAbortProgressCallback);
+
+    CURLcode rc = curl_easy_perform(curl);
+    curl_slist_free_all(headers);
+
+    if (g_updater_abort.load()) {
+        res.body.clear();
+        return res;
+    }
+    if (rc != CURLE_OK) {
+        res.net_err = static_cast<uint32_t>(rc);
+        res.body.clear();
+        return res;
+    }
+
+    long http_code = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+    res.status = static_cast<uint32_t>(http_code);
+    res.net_ok = true;
+    return res;
+}
+
+#endif // _WIN32
+
 struct DownloadPoolContext {
-    WinInetSession* net = nullptr;
+    UpdaterNetSession* net = nullptr;
     std::string commit_sha;
     const std::vector<RemoteTreeEntry>* files = nullptr;
     double total_batch_bytes = 0.0;
@@ -1158,6 +1457,8 @@ void RecordCompletedFile(DownloadPoolContext* ctx, const std::string& path) {
         g_updater_progress.dlnow = static_cast<double>(done);
     }
 }
+
+#ifdef _WIN32
 
 StageOutcome StageSingleFile(DownloadPoolContext* ctx, HINTERNET* raw_conn_slot, const RemoteTreeEntry& entry) {
     std::string stage_path = std::string(kUpdaterStageDir) + "/" + entry.path;
@@ -1367,6 +1668,243 @@ void DownloadWorkerProc(DownloadPoolContext* ctx) {
     }
 }
 
+#else // !_WIN32 (libcurl)
+
+struct CurlFileDownloadState {
+    DownloadPoolContext* ctx = nullptr;
+    CURL* curl = nullptr;
+    const std::string* entry_path = nullptr;
+    const std::string* part_path = nullptr;
+    FILE* out_file = nullptr;
+    double attempt_bytes = 0.0;
+    bool file_created = false;
+    bool disk_write_err = false;
+    bool bad_status = false;
+    long http_code = 0;
+};
+
+size_t CurlWriteFileCallback(char* ptr, size_t size, size_t nmemb, void* userdata) {
+    CurlFileDownloadState* st = static_cast<CurlFileDownloadState*>(userdata);
+    if (g_updater_abort.load() || st->ctx->stop_pool.load()) {
+        return 0;
+    }
+
+    if (!st->file_created) {
+        curl_easy_getinfo(st->curl, CURLINFO_RESPONSE_CODE, &st->http_code);
+        if (st->http_code != 200) {
+            st->bad_status = true;
+            return 0;
+        }
+        st->out_file = fopen(st->part_path->c_str(), "wb");
+        if (st->out_file == nullptr) {
+            st->disk_write_err = true;
+            return 0;
+        }
+        st->file_created = true;
+    }
+
+    size_t bytes = size * nmemb;
+    if (bytes > 0) {
+        if (fwrite(ptr, 1, bytes, st->out_file) != bytes) {
+            st->disk_write_err = true;
+            return 0;
+        }
+        st->attempt_bytes += static_cast<double>(bytes);
+        if (st->ctx->total_batch_bytes > 0.0) {
+            AddProgressBytes(st->ctx, static_cast<double>(bytes), bytes, st->entry_path);
+        } else {
+            AddProgressBytes(st->ctx, 0.0, bytes, st->entry_path);
+        }
+    }
+    return bytes;
+}
+
+int CurlWorkerProgressCallback(void* clientp, curl_off_t /*dltotal*/, curl_off_t /*dlnow*/,
+                               curl_off_t /*ultotal*/, curl_off_t /*ulnow*/) {
+    DownloadPoolContext* ctx = static_cast<DownloadPoolContext*>(clientp);
+    return (g_updater_abort.load() || ctx->stop_pool.load()) ? 1 : 0;
+}
+
+StageOutcome StageSingleFile(DownloadPoolContext* ctx, CURL** curl_slot, const RemoteTreeEntry& entry) {
+    std::string stage_path = std::string(kUpdaterStageDir) + "/" + entry.path;
+
+    // Reuse an already-staged file from a prior interrupted update if its Git blob SHA-1 matches.
+    uint64_t existing_size = 0;
+    uint64_t existing_mtime = 0;
+    if (GetFileStat(stage_path.c_str(), &existing_size, &existing_mtime)
+        && (entry.size < 0 || existing_size == static_cast<uint64_t>(entry.size))) {
+        std::string existing_sha;
+        if (ComputeGitBlobSha1File(stage_path.c_str(), &existing_sha) && existing_sha == entry.sha) {
+            if (ctx->total_batch_bytes > 0.0) {
+                AddProgressBytes(ctx, static_cast<double>(existing_size), 0, &entry.path);
+            }
+            RecordCompletedFile(ctx, entry.path);
+            return StageOutcome::Ok;
+        }
+    }
+
+    std::string full_url = std::string("https://") + kGitHubRawHost + "/" + kGitHubOwnerRepo
+                         + "/" + ctx->commit_sha + "/" + PercentEncodeRepoPath(entry.path);
+    std::string part_path = stage_path + ".part";
+
+    StageOutcome last_err = StageOutcome::UnreachableOrHttpErr;
+
+    for (int attempt = 0; attempt < 3; attempt++) {
+        if (g_updater_abort.load()) {
+            return StageOutcome::Aborted;
+        }
+        if (ctx->stop_pool.load()) {
+            return last_err;
+        }
+        if (attempt > 0) {
+            if (*curl_slot != nullptr) {
+                curl_easy_cleanup(*curl_slot);
+                *curl_slot = nullptr;
+            }
+            SleepMs(static_cast<uint32_t>(150 * attempt));
+        }
+
+        if (*curl_slot == nullptr) {
+            *curl_slot = curl_easy_init();
+            if (*curl_slot == nullptr) {
+                last_err = StageOutcome::UnreachableOrHttpErr;
+                continue;
+            }
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(g_updater_mutex);
+            if (g_updater_progress.filename.empty()) {
+                g_updater_progress.filename = entry.path;
+            }
+        }
+
+        CURL* curl = *curl_slot;
+        curl_easy_reset(curl);
+
+        CurlFileDownloadState dl_state;
+        dl_state.ctx = ctx;
+        dl_state.curl = curl;
+        dl_state.entry_path = &entry.path;
+        dl_state.part_path = &part_path;
+
+        curl_easy_setopt(curl, CURLOPT_URL, full_url.c_str());
+        curl_easy_setopt(curl, CURLOPT_USERAGENT, kUpdaterUserAgent);
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+        curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
+        curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+        curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 20L);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, CurlWriteFileCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &dl_state);
+        curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, CurlWorkerProgressCallback);
+        curl_easy_setopt(curl, CURLOPT_XFERINFODATA, ctx);
+
+        CURLcode rc = curl_easy_perform(curl);
+        if (dl_state.out_file != nullptr) {
+            fclose(dl_state.out_file);
+            dl_state.out_file = nullptr;
+        }
+
+        if (g_updater_abort.load() || ctx->stop_pool.load()) {
+            ForceDeleteFile(part_path.c_str());
+            return StageOutcome::Aborted;
+        }
+        if (dl_state.disk_write_err) {
+            ForceDeleteFile(part_path.c_str());
+            return StageOutcome::IntegrityOrDiskErr;
+        }
+
+        long http_code = dl_state.http_code;
+        if (http_code == 0) {
+            curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        }
+        if (dl_state.bad_status || (rc == CURLE_OK && http_code != 200)) {
+            ForceDeleteFile(part_path.c_str());
+            if (ctx->total_batch_bytes > 0.0 && dl_state.attempt_bytes > 0.0) {
+                AddProgressBytes(ctx, -dl_state.attempt_bytes, 0, nullptr);
+            }
+            last_err = StageOutcome::UnreachableOrHttpErr;
+            if (http_code == 404 || http_code == 403 || http_code == 429) {
+                break;
+            }
+            continue;
+        }
+        if (rc != CURLE_OK) {
+            ForceDeleteFile(part_path.c_str());
+            if (ctx->total_batch_bytes > 0.0 && dl_state.attempt_bytes > 0.0) {
+                AddProgressBytes(ctx, -dl_state.attempt_bytes, 0, nullptr);
+            }
+            last_err = StageOutcome::UnreachableOrHttpErr;
+            continue;
+        }
+
+        // Handle 0-byte files where CurlWriteFileCallback was never invoked.
+        if (!dl_state.file_created) {
+            FILE* empty_fp = fopen(part_path.c_str(), "wb");
+            if (empty_fp == nullptr) {
+                return StageOutcome::IntegrityOrDiskErr;
+            }
+            fclose(empty_fp);
+        }
+
+        std::string actual_sha;
+        if (!ComputeGitBlobSha1File(part_path.c_str(), &actual_sha) || actual_sha != entry.sha) {
+            log_format(
+                "Auto-update: SHA-1 mismatch for %s (expected %s, got %s)\n",
+                entry.path.c_str(),
+                entry.sha.c_str(),
+                actual_sha.c_str());
+            ForceDeleteFile(part_path.c_str());
+            if (ctx->total_batch_bytes > 0.0 && dl_state.attempt_bytes > 0.0) {
+                AddProgressBytes(ctx, -dl_state.attempt_bytes, 0, nullptr);
+            }
+            last_err = StageOutcome::IntegrityOrDiskErr;
+            continue;
+        }
+
+        if (rename(part_path.c_str(), stage_path.c_str()) != 0) {
+            ForceDeleteFile(part_path.c_str());
+            return StageOutcome::IntegrityOrDiskErr;
+        }
+
+        ++ctx->net_downloaded_files;
+        RecordCompletedFile(ctx, entry.path);
+        return StageOutcome::Ok;
+    }
+
+    return last_err;
+}
+
+void DownloadWorkerProc(DownloadPoolContext* ctx) {
+    CURL* curl = nullptr;
+
+    const size_t total = ctx->files->size();
+    while (!g_updater_abort.load() && !ctx->stop_pool.load()) {
+        size_t idx = ctx->next_index.fetch_add(1);
+        if (idx >= total) {
+            break;
+        }
+
+        StageOutcome outcome = StageSingleFile(ctx, &curl, (*ctx->files)[idx]);
+        if (outcome != StageOutcome::Ok) {
+            bool expected = false;
+            if (ctx->stop_pool.compare_exchange_strong(expected, true)) {
+                std::lock_guard<std::mutex> lock(ctx->err_mutex);
+                ctx->failure_outcome = outcome;
+            }
+            break;
+        }
+    }
+
+    if (curl != nullptr) {
+        curl_easy_cleanup(curl);
+    }
+}
+
+#endif // _WIN32
+
 struct UpdaterThreadParams {
     bool bootstrap_mode = false;
     int32_t result = 0;
@@ -1376,10 +1914,14 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
     const bool bootstrap_mode = params->bootstrap_mode;
     const int32_t pass_through_rc = bootstrap_mode ? 0 : 1;
 
-    char exe_path[MAX_PATH] = {};
-    if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1) == 0 || exe_path[0] == '\0') {
+    std::string exe_path = FsGetExePath();
+    if (kUpdateBinary && exe_path.empty()) {
         params->result = pass_through_rc;
         return;
+    }
+
+    if (!kUpdateBinary) {
+        log_format("[autoupdate] Binary update is disabled on this platform/architecture; updating data/ only\n");
     }
 
     uint32_t check_start_ms = GetTicksMs();
@@ -1391,12 +1933,12 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
         && !cache.commit_sha.empty()
         && IsDataBootstrapped()
         && HasExistingUserConfig();
-    if (can_short_circuit) {
+    if (kUpdateBinary && can_short_circuit) {
         auto exe_it = cache.files.find("allods2.exe");
         uint64_t cur_exe_size = 0;
         uint64_t cur_exe_mtime = 0;
         if (exe_it == cache.files.end()
-            || !GetFileStat(exe_path, &cur_exe_size, &cur_exe_mtime)
+            || !GetFileStat(exe_path.c_str(), &cur_exe_size, &cur_exe_mtime)
             || cur_exe_size != exe_it->second.size
             || cur_exe_mtime != exe_it->second.mtime) {
             log_format("[autoupdate] Local executable differs from cached stat, disabling short-circuit\n");
@@ -1411,9 +1953,9 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
         cache.files.size(),
         can_short_circuit ? 1 : 0);
 
-    WinInetSession net;
+    UpdaterNetSession net;
     if (!net.Init()) {
-        log_format("[autoupdate] WinINet init failed (err=%lu), skipping\n", static_cast<unsigned long>(GetLastError()));
+        log_format("[autoupdate] HTTPS backend init failed (err=%u), skipping\n", net.init_err);
         params->result = pass_through_rc;
         return;
     }
@@ -1432,8 +1974,8 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
 
     if (!commit_res.net_ok) {
         log_format(
-            "[autoupdate] GitHub unreachable on version check (err=%lu), skipping\n",
-            static_cast<unsigned long>(commit_res.win32_err));
+            "[autoupdate] GitHub unreachable on version check (err=%u), skipping\n",
+            commit_res.net_err);
         params->result = pass_through_rc;
         return;
     }
@@ -1453,8 +1995,8 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
 
     if (commit_res.status != 200) {
         log_format(
-            "[autoupdate] Version check returned HTTP %lu, skipping\n",
-            static_cast<unsigned long>(commit_res.status));
+            "[autoupdate] Version check returned HTTP %u, skipping\n",
+            commit_res.status);
         params->result = pass_through_rc;
         return;
     }
@@ -1492,10 +2034,10 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
     }
     if (!tree_res.net_ok || tree_res.status != 200) {
         log_format(
-            "[autoupdate] Tree fetch failed (net_ok=%d, status=%lu, err=%lu), skipping\n",
+            "[autoupdate] Tree fetch failed (net_ok=%d, status=%u, err=%u), skipping\n",
             tree_res.net_ok ? 1 : 0,
-            static_cast<unsigned long>(tree_res.status),
-            static_cast<unsigned long>(tree_res.win32_err));
+            tree_res.status,
+            tree_res.net_err);
         params->result = pass_through_rc;
         return;
     }
@@ -1539,7 +2081,7 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
         }
         remote_paths.insert(item.path);
 
-        const char* disk_path = (item.path == "allods2.exe") ? exe_path : item.path.c_str();
+        const char* disk_path = (item.path == "allods2.exe") ? exe_path.c_str() : item.path.c_str();
 
         uint64_t disk_size = 0;
         uint64_t disk_mtime = 0;
@@ -1581,7 +2123,7 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
         if (kv.first.compare(0, 5, "data/") == 0
             && !IsInternalUpdaterPath(kv.first)
             && remote_paths.find(kv.first) == remote_paths.end()) {
-            if (GetFileAttributesA(kv.first.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            if (FsExists(kv.first.c_str())) {
                 files_to_delete.push_back(kv.first);
             }
         }
@@ -1720,15 +2262,15 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
         const RemoteTreeEntry& item = files_to_download[i];
         std::string stage_path = std::string(kUpdaterStageDir) + "/" + item.path;
         if (_stricmp(item.path.c_str(), "allods2.cfg") == 0) {
-            // Never overwrite an existing allods2.cfg (flags = 0 refuses replacement at OS level).
-            if (!HasExistingUserConfig() && MoveFileExA(stage_path.c_str(), "allods2.cfg", 0)) {
+            // Never overwrite an existing allods2.cfg.
+            if (InstallConfigIfAbsent(stage_path, "allods2.cfg")) {
                 any_file_modified = true;
             } else {
                 ForceDeleteFile(stage_path.c_str());
             }
             continue;
         }
-        std::string dst_path = (item.path == "allods2.exe") ? std::string(exe_path) : item.path;
+        std::string dst_path = (item.path == "allods2.exe") ? exe_path : item.path;
 
         if (!InstallStagedFile(stage_path, dst_path)) {
             log_format("[autoupdate] Failed to install staged file %s\n", dst_path.c_str());
@@ -1775,14 +2317,16 @@ void UpdaterThreadProc(UpdaterThreadParams* params) {
 
     if (need_restart) {
         log_format("[autoupdate] Applied version %s, restarting client\n", remote_commit_sha.c_str());
-        SpawnRestartAndExit(exe_path);
+        SpawnRestartAndExit(exe_path.c_str());
     }
 
     log_format("[autoupdate] Applied version %s, continuing startup\n", remote_commit_sha.c_str());
     params->result = 1;
 }
 
-// ------------------------------------------------------------ Startup Bootstrap Window (GDI)
+// ------------------------------------------------------------ Startup Bootstrap Window
+
+#ifdef _WIN32
 
 struct BootstrapWindowState {
     int dpi = 96;
@@ -1903,13 +2447,15 @@ LRESULT CALLBACK BootstrapUpdaterWndProc(HWND hwnd, UINT msg, WPARAM wparam, LPA
     }
 }
 
+#endif // _WIN32
+
 } // namespace
 
 void CleanupOldUpdateFiles() {
-    char exe_path[MAX_PATH] = {};
-    if (GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1) > 0 && exe_path[0] != '\0') {
-        ForceDeleteFile((std::string(exe_path) + ".old").c_str());
-        ForceDeleteFile((std::string(exe_path) + ".tmp").c_str());
+    std::string exe_path = FsGetExePath();
+    if (!exe_path.empty()) {
+        ForceDeleteFile((exe_path + ".old").c_str());
+        ForceDeleteFile((exe_path + ".tmp").c_str());
     }
     if (IsExistingDirectory(kUpdaterOldDir)) {
         RemoveDirectoryRecursive(kUpdaterOldDir);
@@ -1931,6 +2477,7 @@ bool EnsureDataBootstrapped() {
     }
     g_updater_abort.store(false);
 
+#ifdef _WIN32
     HINSTANCE hinst = GetModuleHandleA(nullptr);
     static bool class_registered = false;
     if (!class_registered) {
@@ -2046,6 +2593,137 @@ bool EnsureDataBootstrapped() {
     }
 
     return ok;
+#else
+    SDL_Window* win = nullptr;
+    SDL_Renderer* ren = nullptr;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO)) {
+        SDL_CreateWindowAndRenderer("Rage of Mages II - Auto-Updater", 460, 140, 0, &win, &ren);
+    }
+
+    UpdaterThreadParams params;
+    params.bootstrap_mode = true;
+    params.result = 0;
+
+    SyncEvent updater_done(true, false);
+    std::thread thread;
+    try {
+        thread = std::thread([&]() {
+            UpdaterThreadProc(&params);
+            updater_done.Set();
+        });
+    } catch (const std::system_error&) {
+        if (ren != nullptr) {
+            SDL_DestroyRenderer(ren);
+        }
+        if (win != nullptr) {
+            SDL_DestroyWindow(win);
+        }
+        return false;
+    }
+
+    bool user_cancelled = false;
+    while (!updater_done.WaitFor(16)) {
+        if (win != nullptr) {
+            SDL_Event ev;
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                    user_cancelled = true;
+                    g_updater_abort.store(true);
+                    break;
+                }
+            }
+            if (user_cancelled) {
+                break;
+            }
+        }
+
+        if (ren != nullptr) {
+            UpdaterProgress snap;
+            {
+                std::lock_guard<std::mutex> lock(g_updater_mutex);
+                snap = g_updater_progress;
+            }
+
+            SDL_SetRenderDrawColor(ren, 0x29, 0x12, 0x29, 0xFF);
+            SDL_RenderClear(ren);
+
+            const char* title_str = snap.ftotal > 0
+                ? "Downloading game files from GitHub..."
+                : "Checking GitHub for game files...";
+            SDL_SetRenderDrawColor(ren, 0xB9, 0x9F, 0x49, 0xFF);
+            SDL_RenderDebugText(ren, 20.0f, 20.0f, title_str);
+
+            std::string file_text = snap.filename.empty()
+                ? "Connecting to github.com/igroglaz/a2..."
+                : snap.filename;
+            if (file_text.size() > 52) {
+                file_text = "..." + file_text.substr(file_text.size() - 49);
+            }
+            SDL_SetRenderDrawColor(ren, 200, 200, 200, 255);
+            SDL_RenderDebugText(ren, 20.0f, 48.0f, file_text.c_str());
+
+            SDL_FRect bar_rc = { 20.0f, 74.0f, 420.0f, 22.0f };
+            SDL_SetRenderDrawColor(ren, 0x14, 0x06, 0x14, 0xFF);
+            SDL_RenderFillRect(ren, &bar_rc);
+
+            uint32_t pct = 0;
+            if (snap.ftotal > 0) {
+                pct = snap.dltotal > 0.0
+                    ? static_cast<uint32_t>(snap.dlnow * 100.0 / snap.dltotal)
+                    : 0u;
+                if (pct > 100u) {
+                    pct = 100u;
+                }
+            }
+
+            float fill_w = 418.0f * static_cast<float>(pct) / 100.0f;
+            if (fill_w > 0.0f) {
+                SDL_FRect fill_rc = { 21.0f, 75.0f, fill_w, 20.0f };
+                SDL_SetRenderDrawColor(ren, 0xB9, 0x9F, 0x49, 0xFF);
+                SDL_RenderFillRect(ren, &fill_rc);
+            }
+
+            SDL_SetRenderDrawColor(ren, 75, 80, 94, 255);
+            SDL_RenderRect(ren, &bar_rc);
+
+            if (snap.ftotal > 0) {
+                char status_buf[128];
+                snprintf(
+                    status_buf,
+                    sizeof(status_buf),
+                    "%u%% (%s)  -  %d / %d files",
+                    pct,
+                    snap.speed_string.c_str(),
+                    snap.fnow,
+                    snap.ftotal);
+                SDL_SetRenderDrawColor(ren, 200, 200, 200, 255);
+                SDL_RenderDebugText(ren, 20.0f, 108.0f, status_buf);
+            }
+
+            SDL_RenderPresent(ren);
+        }
+    }
+
+    thread.join();
+
+    bool ok = !user_cancelled && params.result == 1 && IsDataBootstrapped();
+    if (!ok && !user_cancelled) {
+        SDL_ShowSimpleMessageBox(
+            SDL_MESSAGEBOX_ERROR,
+            "Rage of Mages II - Auto-Updater",
+            "Failed to download game files from GitHub.\nPlease check your internet connection and try again.",
+            win);
+    }
+
+    if (ren != nullptr) {
+        SDL_DestroyRenderer(ren);
+    }
+    if (win != nullptr) {
+        SDL_DestroyWindow(win);
+    }
+
+    return ok;
+#endif
 }
 
 // client: 4949cd (NETPROTO_loginToHat updater stage)

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <windows.h>
+#include "core/win_ui_compat.h"
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"

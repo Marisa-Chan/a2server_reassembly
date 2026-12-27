@@ -1,6 +1,5 @@
 #pragma once
-#include <winsock2.h>
-#include <windows.h>
+#include "core/win_ui_compat.h"
 #include <memory>
 #include "core/app_events.h"
 #include "core/vec_util.h"
@@ -393,6 +392,17 @@ public:
         return this->DispatchAppMessage(msg, wParam, lParam);
     }
     int32_t SetWindowTextA(const char* text);
+#ifndef _WIN32
+    int32_t PostMessage(uint32_t msg, uintptr_t wParam = 0, intptr_t lParam = 0) {
+        return this->PostMessageA(msg, wParam, lParam);
+    }
+    intptr_t SendMessage(uint32_t msg, uintptr_t wParam = 0, intptr_t lParam = 0) {
+        return this->SendMessageA(msg, wParam, lParam);
+    }
+    int32_t SetWindowText(const char* text) {
+        return this->SetWindowTextA(text);
+    }
+#endif
     int32_t ShowWindow(int32_t cmd);
     int32_t UpdateWindow();
     int32_t IsIconic() const;
@@ -405,29 +415,49 @@ public:
         }
         return ok;
     }
-    int32_t ClientToScreen(LPPOINT pt) const { return ::ClientToScreen(this->m_hWnd, pt); }
+    int32_t ClientToScreen(LPPOINT pt) const {
+#ifdef _WIN32
+        return ::ClientToScreen(this->m_hWnd, pt);
+#else
+        return pt != nullptr ? 1 : 0;
+#endif
+    }
     int32_t ClientToScreen(Point* pt) const {
         if (pt == nullptr) {
             return 0;
         }
+#ifdef _WIN32
         POINT win_pt = ToWinPoint(*pt);
         int32_t ok = ::ClientToScreen(this->m_hWnd, &win_pt);
         if (ok) {
             *pt = FromWinPoint(win_pt);
         }
         return ok;
+#else
+        return 1;
+#endif
     }
-    int32_t ScreenToClient(LPPOINT pt) const { return ::ScreenToClient(this->m_hWnd, pt); }
+    int32_t ScreenToClient(LPPOINT pt) const {
+#ifdef _WIN32
+        return ::ScreenToClient(this->m_hWnd, pt);
+#else
+        return pt != nullptr ? 1 : 0;
+#endif
+    }
     int32_t ScreenToClient(Point* pt) const {
         if (pt == nullptr) {
             return 0;
         }
+#ifdef _WIN32
         POINT win_pt = ToWinPoint(*pt);
         int32_t ok = ::ScreenToClient(this->m_hWnd, &win_pt);
         if (ok) {
             *pt = FromWinPoint(win_pt);
         }
         return ok;
+#else
+        return 1;
+#endif
     }
     int32_t DestroyWindow();
 

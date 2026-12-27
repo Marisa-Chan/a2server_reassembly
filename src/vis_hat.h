@@ -100,7 +100,6 @@ public:
 
 
 struct HatBrowserProgress {
-    WSAData wsa;
     SOCKET sock;
     sockaddr_in send_addr;
     sockaddr_in recv_addr;
@@ -130,7 +129,7 @@ struct HatBrowserProgress {
         buf[0] = 8;
         buf[1] = 0;
         *(uint16_t*)(buf + 2) = 0;
-        *(uint16_t*)(buf + 4) = GetCurrentProcessId();
+        *(uint16_t*)(buf + 4) = static_cast<uint16_t>(A2GetCurrentPid());
         *(uint16_t*)(buf + 6) = 0;
         memset(buf + 0xc, 'E', ln - 0xc);
     }

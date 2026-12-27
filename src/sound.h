@@ -1,6 +1,6 @@
 #pragma once
 
-#include <windows.h>
+#include "core/win_ui_compat.h"
 #include <cstdint>
 #include <string>
 #include <vector>

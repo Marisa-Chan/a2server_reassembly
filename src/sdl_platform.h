@@ -25,6 +25,7 @@ bool SdlPlatformShowMessageBox(const char* title, const char* message, uint32_t 
 bool SdlPlatformIsMinimized();
 bool SdlPlatformHasFocus();
 void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h);
+bool SdlPlatformGetDesktopSize(int32_t* out_w, int32_t* out_h);
 bool SdlPlatformSetFullscreen(bool fullscreen, int32_t windowed_w, int32_t windowed_h);
 void SdlPlatformShowWindow(bool show);
 void SdlPlatformSetMouseGrab(bool grab);

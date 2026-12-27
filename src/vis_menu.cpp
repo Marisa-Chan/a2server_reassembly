@@ -1,9 +1,8 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "director.h"
 #include "patch/client_config.h"
 #include "patch/locale.h"
 #include "patch/menu.h"
-#include <ws2tcpip.h>
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
 #include "core/time_util.h"

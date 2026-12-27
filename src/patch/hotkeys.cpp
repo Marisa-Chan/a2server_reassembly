@@ -14,8 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <winsock2.h>
-#include <windows.h>
+#include "core/win_ui_compat.h"
 
 #include "core/byte_stream.h"
 #include "core/settings_store.h"

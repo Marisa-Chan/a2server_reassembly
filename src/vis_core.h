@@ -1,9 +1,8 @@
 #ifndef VISUALOBJ_H
 #define VISUALOBJ_H
 
-#include <winsock2.h>
 #include <array>
-#include <windows.h>
+#include "core/win_ui_compat.h"
 #include "core/vec_util.h"
 #include "core/str_util.h"
 #include "core/geom.h"

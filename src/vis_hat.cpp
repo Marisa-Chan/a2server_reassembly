@@ -1,6 +1,5 @@
-#include <winsock2.h>
+#include "core/win_ui_compat.h"
 #include "director.h"
-#include <ws2tcpip.h>
 #include "core/time_util.h"
 
 #include "server.h"
@@ -35,7 +34,7 @@
 HatBrowserProgress::HatBrowserProgress() {
     recv_addr_len = sizeof(send_addr);
     timeout = 1000;
-    addr.S_un.S_addr = 0;
+    addr.s_addr = 0;
     send_serial = 0;
     sock = INVALID_SOCKET;
     wsa_started = 0;
@@ -49,7 +48,7 @@ HatBrowserProgress::HatBrowserProgress() {
     this->timeouts = 0;
     this->error = 0;
 
-    if (WSAStartup(0x101, &wsa) == 0) {
+    if (A2SocketStartup() == 0) {
         send_buf.resize(0x400);
         recv_buf.resize(0x400);
         if (send_buf.empty() || recv_buf.empty()) {
@@ -68,9 +67,9 @@ HatBrowserProgress::HatBrowserProgress() {
 HatBrowserProgress::~HatBrowserProgress() {
     if (this->wsa_started != 0) {
         if (this->sock != INVALID_SOCKET) {
-            closesocket(this->sock);
+            A2CloseSocket(this->sock);
         }
-        WSACleanup();
+        A2SocketCleanup();
     }
 }
 
@@ -95,7 +94,7 @@ void HatBrowserProgress::Init(const char* hst) {
     this->cs.unlock();
 
     if (sock != INVALID_SOCKET)
-        closesocket(sock);
+        A2CloseSocket(sock);
     
     sock = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
     if (sock == INVALID_SOCKET) {
@@ -103,40 +102,30 @@ void HatBrowserProgress::Init(const char* hst) {
         return;
     }
 
-    err = setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, 4);
-    if (err == -1) {
-        error = -3;
-        return;
-    }
-
     timeout = 1000;
-    err = setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, (const char*)&timeout, 4);
-    if (err == -1) {
-        error = -3;
-        return;
-    }
+    A2SetSocketTimeoutMs(sock, static_cast<uint32_t>(timeout));
 
     memset(&this->send_addr, 0, sizeof(this->send_addr));
 
     addrinfo hints = {};
     hints.ai_family = AF_INET;
     this->host_ent = nullptr;
-    if (GetAddrInfo(hst, nullptr, &hints, &this->host_ent) == 0 && this->host_ent != nullptr) {
+    if (getaddrinfo(hst, nullptr, &hints, &this->host_ent) == 0 && this->host_ent != nullptr) {
         this->send_addr.sin_addr = ((sockaddr_in*)this->host_ent->ai_addr)->sin_addr;
         this->send_addr.sin_family = this->host_ent->ai_family;
-        FreeAddrInfo(this->host_ent);
+        freeaddrinfo(this->host_ent);
         this->host_ent = nullptr;
     } else {
         if (this->host_ent != nullptr) {
-            FreeAddrInfo(this->host_ent);
+            freeaddrinfo(this->host_ent);
             this->host_ent = nullptr;
         }
-        if (inet_pton(AF_INET, hst, &this->addr.S_un) != 1) {
-            this->addr.S_un.S_addr = INADDR_NONE;
+        if (inet_pton(AF_INET, hst, &this->addr) != 1) {
+            this->addr.s_addr = INADDR_NONE;
             this->error = -4;
             return;
         }
-        this->send_addr.sin_addr.S_un = this->addr.S_un;
+        this->send_addr.sin_addr = this->addr;
         this->send_addr.sin_family = AF_INET;
     }
 
@@ -178,18 +167,21 @@ void HatBrowserProgress::PingServer() {
     timestamp = GetTicksMs();
 
     if (res == -1) {
-        if (WSAGetLastError() == WSAETIMEDOUT)
+        if (A2LastSocketError() == kA2ErrTimedOut)
             error = -6;
         else
             error = -7;
         return;
     }
 
-    err = recvfrom(sock, (char*)recv_buf.data(), recv_buf.size(), 0, (sockaddr*)&recv_addr, &recv_addr_len);
+    socklen_t addr_len = static_cast<socklen_t>(sizeof(recv_addr));
+    err = recvfrom(sock, (char*)recv_buf.data(), recv_buf.size(), 0, (sockaddr*)&recv_addr, &addr_len);
+    recv_addr_len = static_cast<int32_t>(addr_len);
     timestamp = GetTicksMs();
 
     if (err == -1) {
-        if (WSAGetLastError() == WSAETIMEDOUT) {
+        int32_t serr = A2LastSocketError();
+        if (serr == kA2ErrTimedOut || serr == kA2ErrWouldBlock) {
             this->cs.lock();
             this->timeouts++;
             this->error = -8;
@@ -206,7 +198,7 @@ void HatBrowserProgress::PingServer() {
         return;
     }
 
-    if ((rdat[1] & 0xffff) != (GetCurrentProcessId() & 0xffff)) {
+    if ((rdat[1] & 0xffff) != (A2GetCurrentPid() & 0xffff)) {
         error = -10;
         return;
     }

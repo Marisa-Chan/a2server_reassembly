@@ -15,9 +15,10 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include <windows.h>
+#include "core/win_ui_compat.h"
 
 #include "core/crc32.h"
+#include "core/fs_util.h"
 #include "core/hat_wire.h"
 #include "core/sha1.h"
 #include "core/time_util.h"
@@ -106,18 +107,21 @@ void EnsureFileHashes() {
     }
     g_hashes_initialized = true;
 
-    char exe_path[MAX_PATH] = {};
-    GetModuleFileNameA(nullptr, exe_path, MAX_PATH - 1);
-
-    sha1::CalcFile(exe_path, g_sha1_exe);
+    std::string exe_path = FsGetExePath();
+    if (!exe_path.empty()) {
+        sha1::CalcFile(exe_path.c_str(), g_sha1_exe);
+    } else {
+        memset(g_sha1_exe, 0, sizeof(g_sha1_exe));
+    }
 
     // We don't have `a2mgr.dll`.
-    for (int i = 0; i < sizeof(g_sha1_dll); i++) {
+    for (size_t i = 0; i < sizeof(g_sha1_dll); i++) {
         g_sha1_dll[i] = 0;
     }
     sha1::CalcFile("patch.res", g_sha1_patch_res);
     sha1::CalcFile("world.res", g_sha1_world_res);
 
+#ifdef _WIN32
     char tmp_uid[64] = {};
     HANDLE vol_handle = FindFirstVolumeA(tmp_uid, sizeof(tmp_uid));
     if (vol_handle != INVALID_HANDLE_VALUE && vol_handle != nullptr) {
@@ -126,6 +130,30 @@ void EnsureFileHashes() {
     } else {
         memset(g_sha1_uuid, 0, sizeof(g_sha1_uuid));
     }
+#else
+    std::string machine_id;
+    const char* id_paths[] = { "/etc/machine-id", "/var/lib/dbus/machine-id" };
+    for (const char* path : id_paths) {
+        FILE* f = fopen(path, "rb");
+        if (f != nullptr) {
+            char buf[128] = {};
+            size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+            fclose(f);
+            while (n > 0 && (buf[n - 1] == '\n' || buf[n - 1] == '\r' || buf[n - 1] == ' ')) {
+                buf[--n] = '\0';
+            }
+            if (n > 0) {
+                machine_id.assign(buf, n);
+                break;
+            }
+        }
+    }
+    if (!machine_id.empty()) {
+        sha1::Calc(machine_id.data(), machine_id.size(), g_sha1_uuid);
+    } else {
+        memset(g_sha1_uuid, 0, sizeof(g_sha1_uuid));
+    }
+#endif
 }
 
 // client: 50e48b (NETPROTO_createAuthorizationPacket)
@@ -361,7 +389,7 @@ bool ProcessServerPacket(ByteStream& pack) {
         }
 
         MainWindow* main_wnd = GetMainWindow();
-        if (main_wnd != nullptr && main_wnd->GetSafeHwnd() != nullptr && IsIconic(main_wnd->GetSafeHwnd())) {
+        if (main_wnd != nullptr && main_wnd->IsIconic()) {
             ProcLastScreenshot();
         }
         return true;
@@ -451,7 +479,7 @@ int RecvClientFramed(SOCKET s, char* buf, int len, int flags) {
     }
 
     r = recv(s, buf + 8, pkt_size, 0);
-    if (r == SOCKET_ERROR && WSAGetLastError() == WSAEWOULDBLOCK) {
+    if (r == SOCKET_ERROR && A2LastSocketError() == kA2ErrWouldBlock) {
         recv_last_incomplete = true;
         recv_last_remaining = pkt_size;
         return 8;

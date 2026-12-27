@@ -147,7 +147,7 @@ std::string FormatResLabel(int32_t preset_idx) {
         return Str("res_custom", "Custom");
     }
     char buf[64];
-    _snprintf(buf, sizeof(buf) - 1, "%ux%u", kResPresets[preset_idx].w, kResPresets[preset_idx].h);
+    snprintf(buf, sizeof(buf), "%ux%u", kResPresets[preset_idx].w, kResPresets[preset_idx].h);
     buf[sizeof(buf) - 1] = '\0';
     return buf;
 }
@@ -158,7 +158,7 @@ std::string FormatMaxFpsLabel(int32_t idx, uint32_t custom_fps) {
         return Str("fps_unlimited", "Unlimited");
     }
     char buf[32];
-    _snprintf(buf, sizeof(buf) - 1, "%u FPS", val);
+    snprintf(buf, sizeof(buf), "%u FPS", val);
     buf[sizeof(buf) - 1] = '\0';
     return buf;
 }
@@ -681,7 +681,7 @@ void SettingsWindow::BuildGameplayTab() {
 
     y += compact ? 28 : 34;
     char scroll_buf[64];
-    _snprintf(scroll_buf, sizeof(scroll_buf) - 1, "%s: %d",
+    snprintf(scroll_buf, sizeof(scroll_buf), "%s: %d",
         Str("scroll_speed", "Scroll speed"),
         this->draft.scroll_speed);
     scroll_buf[sizeof(scroll_buf) - 1] = '\0';
@@ -1046,13 +1046,13 @@ void SettingsWindow::RefreshVideoDynamicControls() {
     if (this->draft.res_preset == 0) {
         int32_t eff_w = 1024;
         int32_t eff_h = 768;
-        DEVMODEA mode = {};
-        mode.dmSize = sizeof(mode);
-        EnumDisplaySettingsA(NULL, ENUM_CURRENT_SETTINGS, &mode);
-        if (mode.dmPelsWidth >= 1024 && mode.dmPelsHeight >= 768) {
+        int32_t desk_w = 0;
+        int32_t desk_h = 0;
+        SdlPlatformGetDesktopSize(&desk_w, &desk_h);
+        if (desk_w >= 1024 && desk_h >= 768) {
             eff_w = 1024;
             eff_h = 768;
-        } else if (mode.dmPelsWidth >= 800 && mode.dmPelsHeight >= 600) {
+        } else if (desk_w >= 800 && desk_h >= 600) {
             eff_w = 800;
             eff_h = 600;
         } else {
@@ -1563,7 +1563,7 @@ int32_t SettingsWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam
             VisLabel* scr_lbl = static_cast<VisLabel*>(this->FindChild(ID_GP_SCROLL_LBL));
             if (scr_lbl != nullptr) {
                 char buf[64];
-                _snprintf(buf, sizeof(buf) - 1, "%s: %d",
+                snprintf(buf, sizeof(buf), "%s: %d",
                     Str("scroll_speed", "Scroll speed"),
                     this->draft.scroll_speed);
                 buf[sizeof(buf) - 1] = '\0';

@@ -5,8 +5,7 @@
 #include "core/dir_finder.h"
 #include "core/fs_util.h"
 #include "core/gfx_blit.h"
-
-#include <windows.h>
+#include "core/win_ui_compat.h"
 
 #include <memory>
 #include <stdio.h>
@@ -104,7 +103,7 @@ static uint8_t Alpha(uint32_t pixel) {
 
 static bool LoadAsset(const Medallion& medallion, const char* kind, PatchImage** slot) {
     char path[MAX_PATH];
-    sprintf_s(path, "%s%s_%s.png", kAssetDir, medallion.name, kind);
+    snprintf(path, sizeof(path), "%s%s_%s.png", kAssetDir, medallion.name, kind);
     *slot = FsIsRegularFile(path) ? new PatchImage(path) : nullptr;
     return *slot != nullptr;
 }

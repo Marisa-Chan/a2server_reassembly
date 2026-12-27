@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/platform_compat.h"
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "gfx_presenter.h"

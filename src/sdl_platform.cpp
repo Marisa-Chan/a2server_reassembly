@@ -134,13 +134,15 @@ void SyncNativeWindowState() {
     g_sdl_window_has_focus.store(has_focus, std::memory_order_release);
     g_sdl_window_minimized.store(minimized, std::memory_order_release);
 
-#ifdef _WIN32
     MainWindow* mwnd = GetMainWindow();
     if (mwnd != nullptr) {
+#ifdef _WIN32
         mwnd->m_hWnd = static_cast<HWND>(SdlPlatformGetNativeHwnd());
+#else
+        mwnd->m_hWnd = static_cast<HWND>(g_sdl_window);
+#endif
         mwnd->has_focus = has_focus ? 1 : 0;
     }
-#endif
 }
 
 class SdlPresenter final : public IGfxPresenter {
@@ -477,6 +479,28 @@ void SdlPlatformGetWindowSize(int32_t* out_w, int32_t* out_h) {
     if (out_h != nullptr) {
         *out_h = h;
     }
+}
+
+bool SdlPlatformGetDesktopSize(int32_t* out_w, int32_t* out_h) {
+    if (!g_sdl_initialized) {
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            return false;
+        }
+        g_sdl_initialized = true;
+        g_sdl_wake_event_type = SDL_RegisterEvents(1);
+    }
+    const SDL_DisplayID display_id = SDL_GetPrimaryDisplay();
+    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(display_id);
+    if (mode == nullptr || mode->w <= 0 || mode->h <= 0) {
+        return false;
+    }
+    if (out_w != nullptr) {
+        *out_w = mode->w;
+    }
+    if (out_h != nullptr) {
+        *out_h = mode->h;
+    }
+    return true;
 }
 
 bool SdlPlatformSetFullscreen(bool fullscreen, int32_t windowed_w, int32_t windowed_h) {
