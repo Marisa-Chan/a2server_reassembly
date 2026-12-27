@@ -5866,7 +5866,14 @@ void VisPlayingArea::RenderWorldFrame() {
     // поэтому обновляем сохранённый прямоугольник перед отрисовкой UI.
     GetClipRect(&clip_rect);
     LockBackSurface();
-    SetClipRect(this->dirty_rect);
+    // GPU: GUI-FBO очищается каждый кадр (BeginGuiFrame), поэтому грань правой
+    // панели (panel_draws ниже) должна перерисовываться каждый кадр. Clip=
+    // dirty_rect на статичных кадрах пуст → грань исчезает → мерцание. На GPU
+    // клип = local_rect (всегда покрывает 16px-колонку грани у правого края
+    // игровой области). CPU-путь не меняется: back surface persistent, клип=
+    // dirty_rect (грань доживается с предыдущего кадра).
+    const bool gpu_panel_ui = GetTerrainGL3().initialized() != 0;
+    SetClipRect(gpu_panel_ui ? local_rect : this->dirty_rect);
 
 #ifdef A2CLIENT
     if (child3 != nullptr) {
@@ -6301,30 +6308,11 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     }
     // GUI-слой: отдельный RGBA8 FBO (прозрачный старт). GUI рисуется в него
     // через SpriteGL3 (SetRenderTarget), презентер композитит поверх terrain.
+    // Tip/hint-окошко НЕ рисуется здесь: оно должно лежать поверх всего GUI
+    // (правая панель, side status, char info, миникарта и т.д.), поэтому
+    // отрисовывается в PresentFrameIfDirty после всех GUI-элементов (паритет
+    // с CPU, где ComposePresentBuffer рисует hint последним через DrawOverlays).
     GetTerrainGL3().BeginGuiFrame();
-    // Tip/hint-окошко в GUI-слой (паритет с CPU DrawOverlays, который больше
-    // его не рисует). Snapshot собираем из g_mousept напрямую (без
-    // SnapshotRenderState, чтобы не сдвигать анимацию курсора).
-    {
-        MouseRenderSnapshot hint_snap;
-        hint_snap.hint_state = (g_mousept.hint_state != 0);
-        if (hint_snap.hint_state) {
-            hint_snap.hint_rect = g_mousept.hint_rect;
-            hint_snap.hint_text = g_mousept.hint_text;
-        }
-        if (hint_snap.hint_state) {
-            GetSpriteGL3().SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-            GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-            {
-                // Кадр SpriteGL3 открыт вручную, но текст подсказки должен
-                // рисоваться через GPU-пайплайн, а не в CPU back surface.
-                RenderGpuScope gpu_pipe(true);
-                CMousePointer::DrawHintGPU(hint_snap);
-            }
-            GetSpriteGL3().EndFrame();
-            GetSpriteGL3().SetRenderTarget(0);
-        }
-    }
     SetClipRect(clip_rect);
     UnlockBackSurface();
     g_mousept.Update();

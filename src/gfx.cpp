@@ -461,6 +461,24 @@ void PresentFrameIfDirty(bool force) {
     }
 #endif
 
+    // Tip/hint-окошко поверх всего GUI (паритет с CPU: ComposePresentBuffer
+    // рисует его последним через DrawOverlays). На GPU GUI-FBO очищается
+    // каждый кадр (BeginGuiFrame), поэтому hint рисуется здесь — после всех
+    // GUI-элементов (правая панель, side status, char info, миникарта и т.д.),
+    // иначе он оказывается под ними. Фон hint'а opaque (SpriteGL3::DrawRect),
+    // поэтому повторная отрисовка при cursor-only present безопасна.
+    if (GetTerrainGL3().initialized() && mouse_snap.hint_state) {
+        Rect hint_saved_clip;
+        GetClipRect(&hint_saved_clip);
+        Rect hint_full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(hint_full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            CMousePointer::DrawHintGPU(mouse_snap);
+        }
+        SetClipRect(hint_saved_clip);
+    }
+
     const GpuCursorOverlay* gpu_cur = mouse_snap.gpu_cursor.visible ? &mouse_snap.gpu_cursor : nullptr;
     PresentPrimarySurfaceRect(dirty, frame_dirty, gpu_cur);
 }
