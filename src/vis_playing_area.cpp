@@ -2633,13 +2633,22 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             try {
                 if (packet_file->offset == 0) {
-                    LockBackSurface();
-                    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+                    // GPU/CPU-паритет: экран "загрузка файла" через render-пайплайн
+                    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+                    {
+                        Rect saved_clip;
+                        GetClipRect(&saved_clip);
+                        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                        SetClipRect(full_clip);
+                        {
+                            RenderScope scope(RenderLayer::Gui);
+                            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
 
-                    std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + (const char*)packet_file->preamble;
-                    g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
-
-                    UnlockBackSurface();
+                            std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + (const char*)packet_file->preamble;
+                            g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
+                        }
+                        SetClipRect(saved_clip);
+                    }
 
                     if (wnd->has_focus != 0) {
                         FlushScreen();
@@ -2654,14 +2663,22 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 fl.Write(packet_file->var_data, packet_file->count);
                 fl.Close();
 
-                LockBackSurface();
-                FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
+                // GPU/CPU-паритет: прогресс-бар загрузки через render-пайплайн.
+                {
+                    Rect saved_clip;
+                    GetClipRect(&saved_clip);
+                    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                    SetClipRect(full_clip);
+                    {
+                        RenderScope scope(RenderLayer::Gui);
+                        FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
-                std::string progress_str;
-                progress_str = StrFormat(TxtFile::AllLines[0x16c], (int32_t)(packet_file->offset + packet_file->count) * 100 / (int32_t)packet_file->total_length);
-                g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-
-                UnlockBackSurface();
+                        std::string progress_str;
+                        progress_str = StrFormat(TxtFile::AllLines[0x16c], (int32_t)(packet_file->offset + packet_file->count) * 100 / (int32_t)packet_file->total_length);
+                        g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
+                    }
+                    SetClipRect(saved_clip);
+                }
 
                 if (wnd->has_focus != 0) {
                     gfxFlushRect(Rect(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40));
