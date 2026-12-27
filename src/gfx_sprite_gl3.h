@@ -207,6 +207,23 @@ public:
     // инвентаря).
     void InvalidateSprite(CGameBitmap* spr);
 
+    // Raw-RGBA8 буфер (0xAABBGGRR: R в младшем байте, A в старшем — как в
+    // PatchImage / menu_avatars) -> квад во ВНЕШНИЙ render-таргет (GUI-FBO,
+    // биндится здесь же) с попиксельным alpha-блендингом (SRC_ALPHA,
+    // ONE_MINUS_SRC_ALPHA). Нужно Tangar-меню, которое блинтит сырые пиксели в
+    // back surface мимо render-пайплайна. (src_x, src_y, src_w, src_h) —
+    // подпрямоугольник-источник в текстуре; (x, y) — цель на экране; no_alpha
+    // — бинаризация alpha (>127 => непрозрачный), как PatchImage::DisplayEx.
+    // Текстура кэшируется по указателю `pixels` (см. InvalidateRgbaTexture).
+    void DrawRgbaBuffer(const uint32_t* pixels, int32_t tex_w, int32_t tex_h,
+                        int32_t x, int32_t y,
+                        int32_t src_x, int32_t src_y, int32_t src_w, int32_t src_h,
+                        bool no_alpha);
+
+    // Удалить кэшированную текстуру для данного буфера — вызывать перед
+    // delete[]/пересозданием буфера (иначе ключ-указатель станет висячим).
+    void InvalidateRgbaTexture(const uint32_t* pixels);
+
     // Аналог FillRectBrightness (CPU): затемнение на (16-level)/16 и аддитивная
     // добавка (level*16-1), — две последовательные заливки в 8-битном канале.
     void DrawBrightnessRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level);
@@ -327,6 +344,7 @@ private:
     typedef void (APIENTRY *PFNGLBLENDFUNCPROC_T)(GLenum sfactor, GLenum dfactor);
     typedef void (APIENTRY *PFNGLDRAWARRAYSINSTANCEDPROC_T)(GLenum mode, GLint first, GLsizei count, GLsizei primcount);
     typedef void (APIENTRY *PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T)(GLenum mode, GLint first, GLsizei count, GLsizei primcount, GLuint baseinstance);
+    typedef void (APIENTRY *PFNGLDRAWARRAYSPROC_T)(GLenum mode, GLint first, GLsizei count);
 
     PFNGLGENTEXTURESPROC_T                    glGenTextures_             = nullptr;
     PFNGLDELETETEXTURESPROC_T                 glDeleteTextures_          = nullptr;
@@ -337,6 +355,7 @@ private:
     PFNGLACTIVETEXTUREPROC                    glActiveTexture_           = nullptr;
     PFNGLDRAWARRAYSINSTANCEDPROC_T            glDrawArraysInstanced_     = nullptr;
     PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T glDrawArraysInstancedBaseInstance_ = nullptr;
+    PFNGLDRAWARRAYSPROC_T                     glDrawArrays_              = nullptr;
     PFNGLENABLEPROC_T                glEnable_                  = nullptr;
     PFNGLDISABLEPROC_T               glDisable_                 = nullptr;
     PFNGLBLENDFUNCPROC_T             glBlendFunc_               = nullptr;
@@ -363,6 +382,30 @@ private:
     GLint u_atlas8_  = -1;
     GLint u_palette_ = -1;
     GLint u_screen_  = -1;
+
+    // ---- Raw-RGBA8 путь (Tangar-меню: PatchImage / menu_avatars) ----
+    // Отдельная простая шейдерная программа (текстура + alpha-тест) и VAO с
+    // юнит-квадом (углы 0..1); позиция/размер — униформы. Текстуры кэшируются
+    // по указателю на пиксельный буфер.
+    GLuint raw_program_ = 0;
+    GLuint raw_vao_     = 0;
+    GLuint raw_vbo_     = 0;
+    GLint  u_raw_screen_   = -1;
+    GLint  u_raw_pos_      = -1;
+    GLint  u_raw_size_     = -1;
+    GLint  u_raw_tex_      = -1;
+    GLint  u_raw_alpha_test_ = -1;
+
+    struct RgbaTexEntry {
+        const uint32_t* pixels;
+        int32_t w;
+        int32_t h;
+        GLuint  tex;
+    };
+    std::vector<RgbaTexEntry> rgba_tex_cache_;
+
+    GLuint FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h);
+    GLuint CompileRawShaders();
 
     // Кэш декодированных кадров.
     // Ключ 8-бит: (spr, frame) — индексы палитры не зависят от палитры/света;

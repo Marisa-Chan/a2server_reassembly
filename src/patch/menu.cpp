@@ -9,6 +9,8 @@
 
 #include "../vis_menu.h"
 #include "../gfx.h"
+#include "../gfx_terrain_gl3.h"
+#include "../gfx_render_pipeline.h"
 #include "../sound.h"
 #include "client_config.h"
 #include "image.h"
@@ -81,13 +83,11 @@ void Load() {
     tangar_menu_avatars::Load();
 }
 
-void Draw() {
-    LockBackSurface();
-
-    const Rect& pRect = g_ScreenSize;
-
-    int32_t xMin = pRect.right / 2 - 320;
-    int32_t yMin = pRect.bottom / 2 - 240;
+// The whole menu content (background, hero medallions, buttons, labels). The
+// raw pixel blits (PatchImage::Display / tangar_menu_avatars::Draw) and the
+// text (g_font4) each route to the GUI-FBO on GPU and the back surface on CPU,
+// so this body is identical for both pipelines.
+static void DrawMenuContent(int32_t xMin, int32_t yMin) {
     img_menu_new->Display((int16_t)xMin, (int16_t)yMin);
     tangar_menu_avatars::Draw(xMin, yMin);
 
@@ -118,7 +118,32 @@ void Draw() {
 
         g_font4->DrawTextWithShadow(tx, ty, ButtonLabel(i), CGameFont::ALIGN_HCENTER, col, 1);
     }
+}
 
+void Draw() {
+    const Rect& pRect = g_ScreenSize;
+
+    int32_t xMin = pRect.right / 2 - 320;
+    int32_t yMin = pRect.bottom / 2 - 240;
+
+    // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
+    // всё меню рисуется в GUI-FBO (RenderScope(Gui) + полный клип, иначе
+    // текст инстансится в пустой клип-рект); на CPU — в back surface как прежде.
+    if (GetTerrainGL3().initialized()) {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, pRect.right, pRect.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            DrawMenuContent(xMin, yMin);
+        }
+        SetClipRect(saved_clip);
+        return;
+    }
+
+    LockBackSurface();
+    DrawMenuContent(xMin, yMin);
     UnlockBackSurface();
 }
 

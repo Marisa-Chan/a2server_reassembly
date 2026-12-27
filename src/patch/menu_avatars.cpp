@@ -14,6 +14,8 @@
 #include "../file.h"
 #include "../game_app.h"
 #include "../gfx.h"
+#include "../gfx_terrain_gl3.h"
+#include "../gfx_sprite_gl3.h"
 #include "../item.h"
 #include "../packet.h"
 #include "../player_file.h"
@@ -452,6 +454,10 @@ void Load() {
     g_highlighted = -1;
     for (int32_t i = 0; i < kMedallionCount; i++) {
         for (int32_t state = 0; state < 2; state++) {
+            // the GPU texture cache is keyed by buffer pointer: drop the entry
+            // before freeing, so a rebuild at the same address cannot hit stale
+            // texture data.
+            GetSpriteGL3().InvalidateRgbaTexture(g_pictures[i][state]);
             delete[] g_pictures[i][state];
             g_pictures[i][state] = nullptr;
         }
@@ -500,12 +506,35 @@ void Load() {
 }
 
 void Draw(int32_t left, int32_t top) {
-    if (g_IsServer != 0 || g_selDrawBitmap.lpSurface == nullptr) {
+    if (g_IsServer != 0) {
         return;
     }
     if ((int32_t)(GetTicksMs() - g_highlight_deadline) >= 0) {
         g_highlighted = NextHighlighted();
         g_highlight_deadline = GetTicksMs() + kHighlightPeriod;
+    }
+
+    // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
+    // картинки медальонов рисуются текстурой в GUI-FBO (альфа-блендинг); на CPU —
+    // как прежде: альфа-блендинг в back surface.
+    if (GetTerrainGL3().initialized()) {
+        SpriteGL3& spr = GetSpriteGL3();
+        for (int32_t i = 0; i < kMedallionCount; i++) {
+            const bool lit = i == g_highlighted && g_pictures[i][1] != nullptr;
+            const uint32_t* picture = g_pictures[i][lit ? 1 : 0];
+            if (picture == nullptr) {
+                continue; // no hero for this medallion: it keeps its painted figure
+            }
+            const Medallion& medallion = kMedallions[i];
+            spr.DrawRgbaBuffer(picture, medallion.width, medallion.height,
+                               left + medallion.x, top + medallion.y,
+                               0, 0, medallion.width, medallion.height, false);
+        }
+        return;
+    }
+
+    if (g_selDrawBitmap.lpSurface == nullptr) {
+        return;
     }
     uint16_t* surface = (uint16_t*)g_selDrawBitmap.lpSurface;
     const int32_t pitch = g_selDrawBitmap.lPitch / 2;

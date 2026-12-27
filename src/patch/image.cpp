@@ -9,6 +9,8 @@
 
 #include "../game_app.h"
 #include "../gfx.h"
+#include "../gfx_terrain_gl3.h"
+#include "../gfx_sprite_gl3.h"
 #include "../lib/lodepng.h"
 #include "../sdl_platform.h"
 #include "../server.h"
@@ -120,9 +122,6 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
         return;
     }
 
-    uint16_t* pPixels = (uint16_t*)g_selDrawBitmap.lpSurface;
-    uint32_t pPitch = g_selDrawBitmap.lPitch;
-
     if (x < 0) {
         int16_t oldX = x;
         x = 0;
@@ -150,6 +149,17 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
         return;
     }
 
+    // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
+    // сырые RGBA-пиксели рисуются текстурой в GUI-FBO (альфа-блендинг); на CPU —
+    // как прежде: альфа-блендинг в back surface.
+    if (GetTerrainGL3().initialized()) {
+        GetSpriteGL3().DrawRgbaBuffer(this->myPixels, (int32_t)this->myWidth, (int32_t)this->myHeight,
+                                      x, y, inX, inY, w, h, no_alpha);
+        return;
+    }
+
+    uint16_t* pPixels = (uint16_t*)g_selDrawBitmap.lpSurface;
+    uint32_t pPitch = g_selDrawBitmap.lPitch;
     int32_t pTotalWidth = pPitch / 2;
     int32_t inBorderLeft = x;
     int32_t inBorderRight = pTotalWidth - (w + inBorderLeft);

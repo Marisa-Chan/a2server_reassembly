@@ -67,6 +67,7 @@ void SpriteGL3::LoadGLFunctions() {
     SPRITE_GL_LOAD(glActiveTexture_,           "glActiveTexture",           PFNGLACTIVETEXTUREPROC);
     SPRITE_GL_LOAD(glDrawArraysInstanced_,     "glDrawArraysInstanced",     PFNGLDRAWARRAYSINSTANCEDPROC_T);
     SPRITE_GL_LOAD(glDrawArraysInstancedBaseInstance_, "glDrawArraysInstancedBaseInstance", PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T);
+    SPRITE_GL_LOAD(glDrawArrays_,              "glDrawArrays",              PFNGLDRAWARRAYSPROC_T);
     SPRITE_GL_LOAD(glEnable_,                  "glEnable",                  PFNGLENABLEPROC_T);
     SPRITE_GL_LOAD(glDisable_,                 "glDisable",                 PFNGLDISABLEPROC_T);
     SPRITE_GL_LOAD(glBlendFunc_,               "glBlendFunc",               PFNGLBLENDFUNCPROC_T);
@@ -251,6 +252,96 @@ GLuint SpriteGL3::CompileShaders() {
         std::vector<char> log(len > 0 ? len : 1);
         glGetProgramInfoLog_(prog, len, nullptr, log.data());
         log_format("[SpriteGL3] Link:\n%s\n", log.data());
+        glDeleteProgram_(prog);
+        return 0;
+    }
+    return prog;
+}
+
+// Raw-RGBA8 путь (Tangar-меню): простая программа "текстура -> экран" с
+// опциональным alpha-тестом (ноль-альфа => discard, иначе непрозрачный).
+// Юнит-квад задаётся углами 0..1 (a_corner), позиция/размер — униформы в
+// экранных координатах (top-down), как в основном шейдере.
+GLuint SpriteGL3::CompileRawShaders() {
+    if (!glCreateShader_ || !glCreateProgram_) return 0;
+
+    static const char* kRawVert =
+        "#version 330 core\n"
+        "layout(location = 0) in vec2 a_corner;\n" // 0..1 across quad
+        "uniform vec2 u_screen;\n"
+        "uniform vec2 u_pos;\n"
+        "uniform vec2 u_size;\n"
+        "out vec2 v_uv;\n"
+        "void main() {\n"
+        "    vec2 sp = u_pos + a_corner * u_size;\n"
+        "    float nx = (sp.x / u_screen.x) * 2.0 - 1.0;\n"
+        "    float ny = 1.0 - (sp.y / u_screen.y) * 2.0; // top-down screen Y -> NDC\n"
+        "    gl_Position = vec4(nx, ny, 0.0, 1.0);\n"
+        "    v_uv = a_corner;\n"
+        "}\n";
+
+    static const char* kRawFrag =
+        "#version 330 core\n"
+        "in vec2 v_uv;\n"
+        "uniform sampler2D u_tex;\n"
+        "uniform float u_alpha_test;\n"
+        "out vec4 fragColor;\n"
+        "void main() {\n"
+        "    vec4 tex = texture(u_tex, v_uv);\n"
+        "    if (u_alpha_test > 0.5) {\n"
+        "        // PatchImage no_alpha: src_a > 127 => opaque, else transparent.\n"
+        "        if (tex.a < 0.5) discard;\n"
+        "        fragColor = vec4(tex.rgb, 1.0);\n"
+        "    } else {\n"
+        "        fragColor = tex;\n"
+        "    }\n"
+        "}\n";
+
+    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
+    glShaderSource_(vs, 1, &kRawVert, nullptr);
+    glCompileShader_(vs);
+    GLint ok = 0;
+    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetShaderInfoLog_(vs, len, nullptr, log.data());
+        log_format("[SpriteGL3] RawVS compile:\n%s\n", log.data());
+        glDeleteShader_(vs);
+        return 0;
+    }
+
+    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
+    glShaderSource_(fs, 1, &kRawFrag, nullptr);
+    glCompileShader_(fs);
+    ok = 0;
+    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetShaderInfoLog_(fs, len, nullptr, log.data());
+        log_format("[SpriteGL3] RawFS compile:\n%s\n", log.data());
+        glDeleteShader_(vs);
+        glDeleteShader_(fs);
+        return 0;
+    }
+
+    GLuint prog = glCreateProgram_();
+    glAttachShader_(prog, vs);
+    glAttachShader_(prog, fs);
+    glLinkProgram_(prog);
+    ok = 0;
+    glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
+    glDeleteShader_(vs);
+    glDeleteShader_(fs);
+    if (ok != GL_TRUE) {
+        GLint len = 0;
+        glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
+        std::vector<char> log(len > 0 ? len : 1);
+        glGetProgramInfoLog_(prog, len, nullptr, log.data());
+        log_format("[SpriteGL3] RawLink:\n%s\n", log.data());
         glDeleteProgram_(prog);
         return 0;
     }
@@ -523,6 +614,33 @@ bool SpriteGL3::Init() {
     EnsureAtlas8();
     EnsurePaletteTex();
 
+    // ---------- Raw-RGBA8 путь (Tangar-меню) ----------
+    raw_program_ = CompileRawShaders();
+    if (raw_program_ != 0) {
+        u_raw_screen_   = glGetUniformLocation_(raw_program_, "u_screen");
+        u_raw_pos_      = glGetUniformLocation_(raw_program_, "u_pos");
+        u_raw_size_     = glGetUniformLocation_(raw_program_, "u_size");
+        u_raw_tex_      = glGetUniformLocation_(raw_program_, "u_tex");
+        u_raw_alpha_test_ = glGetUniformLocation_(raw_program_, "u_alpha_test");
+
+        // Юнит-квад: углы 0..1 (TRIANGLE_STRIP: TL, TR, BL, BR).
+        static const float raw_quad[] = {
+            0.0f, 0.0f,
+            1.0f, 0.0f,
+            0.0f, 1.0f,
+            1.0f, 1.0f,
+        };
+        glGenVertexArrays_(1, &raw_vao_);
+        glBindVertexArray_(raw_vao_);
+        glGenBuffers_(1, &raw_vbo_);
+        glBindBuffer_(GL_ARRAY_BUFFER, raw_vbo_);
+        glBufferData_(GL_ARRAY_BUFFER, sizeof(raw_quad), raw_quad, GL_STATIC_DRAW);
+        glEnableVertexAttribArray_(0);
+        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
+        glBindVertexArray_(0);
+        glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    }
+
     initialized_ = true;
     return true;
 }
@@ -541,6 +659,15 @@ void SpriteGL3::Shutdown() {
         if (atlas16_tex_) { glDeleteTextures_(1, &atlas16_tex_); atlas16_tex_ = 0; }
         if (atlas8_tex_)  { glDeleteTextures_(1, &atlas8_tex_);  atlas8_tex_  = 0; }
         if (palette_tex_) { glDeleteTextures_(1, &palette_tex_); palette_tex_ = 0; }
+        if (raw_vao_) { glDeleteVertexArrays_(1, &raw_vao_); raw_vao_ = 0; }
+        if (raw_vbo_) { glDeleteBuffers_(1, &raw_vbo_); raw_vbo_ = 0; }
+        if (raw_program_) { glDeleteProgram_(raw_program_); raw_program_ = 0; }
+        for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
+            if (rgba_tex_cache_[i].tex != 0) {
+                glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
+            }
+        }
+        rgba_tex_cache_.clear();
         initialized_ = false;
     }
     atlas16_w_ = atlas16_h_ = 0;
@@ -1533,4 +1660,87 @@ void SpriteGL3::EndFrame() {
     glUseProgram_(0);
 
     instances_.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Raw-RGBA8 путь (Tangar-меню): PatchImage / menu_avatars блинтят сырые
+// пиксели (0xAABBGGRR) напрямую, минуя render-пайплайн. Здесь буфер
+// загружается в RGBA8-текстуру (кэш по указателю) и рисуется квадом во
+// внешний render-таргет (GUI-FBO) с alpha-блендингом — паритет с CPU-блитом
+// в back surface (src-over-dst).
+// ---------------------------------------------------------------------------
+GLuint SpriteGL3::FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h) {
+    if (!glGenTextures_ || !glTexImage2D_ || !glTexParameteri_) return 0;
+    for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
+        const RgbaTexEntry& e = rgba_tex_cache_[i];
+        if (e.pixels == pixels && e.w == w && e.h == h) {
+            return e.tex;
+        }
+    }
+    GLuint tex = 0;
+    glGenTextures_(1, &tex);
+    glBindTexture_(GL_TEXTURE_2D, tex);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // dword 0xAABBGGRR в little-endian памяти = байты [R,G,B,A] => GL_RGBA.
+    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    rgba_tex_cache_.push_back(RgbaTexEntry{pixels, w, h, tex});
+    return tex;
+}
+
+void SpriteGL3::InvalidateRgbaTexture(const uint32_t* pixels) {
+    for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
+        if (rgba_tex_cache_[i].pixels == pixels) {
+            if (rgba_tex_cache_[i].tex != 0 && glDeleteTextures_ != nullptr) {
+                glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
+            }
+            rgba_tex_cache_.erase(rgba_tex_cache_.begin() + (ptrdiff_t)i);
+            return;
+        }
+    }
+}
+
+void SpriteGL3::DrawRgbaBuffer(const uint32_t* pixels, int32_t tex_w, int32_t tex_h,
+                               int32_t x, int32_t y,
+                               int32_t src_x, int32_t src_y, int32_t src_w, int32_t src_h,
+                               bool no_alpha) {
+    if (!initialized_ || raw_program_ == 0 || !glDrawArrays_) return;
+    if (pixels == nullptr || tex_w <= 0 || tex_h <= 0) return;
+    if (src_x < 0) src_x = 0;
+    if (src_y < 0) src_y = 0;
+    if (src_x + src_w > tex_w) src_w = tex_w - src_x;
+    if (src_y + src_h > tex_h) src_h = tex_h - src_y;
+    if (src_w <= 0 || src_h <= 0) return;
+
+    const GLuint gui_fbo = GetTerrainGL3().gui_fbo_id();
+    if (gui_fbo == 0) return;
+
+    GLuint tex = FindRgbaTexture(pixels, tex_w, tex_h);
+    if (tex == 0) return;
+
+    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
+    glViewport(0, 0, screen_w_, screen_h_);
+
+    glUseProgram_(raw_program_);
+    glBindVertexArray_(raw_vao_);
+
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, tex);
+    if (u_raw_tex_ >= 0) glUniform1i_(u_raw_tex_, 0);
+    if (u_raw_screen_ >= 0) glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
+    if (u_raw_pos_ >= 0) glUniform2f_(u_raw_pos_, (float)x, (float)y);
+    if (u_raw_size_ >= 0) glUniform2f_(u_raw_size_, (float)src_w, (float)src_h);
+    if (u_raw_alpha_test_ >= 0) glUniform1f_(u_raw_alpha_test_, no_alpha ? 1.0f : 0.0f);
+
+    glEnable(GL_BLEND);
+    glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
+
+    glBindVertexArray_(0);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    glUseProgram_(0);
 }
