@@ -36,6 +36,7 @@
 #include "resource.h"
 #include "map_stuff.h"
 #include "gfx.h"
+#include "gfx_render_pipeline.h"
 #include "file.h"
 #include "inventory.h"
 #include "group.h"
@@ -849,10 +850,20 @@ int32_t MainWindow::ConnectToServerAddress() {
 #ifdef A2CLIENT
     this->serverBootstrapEnabled = 0;
 #endif
-    LockBackSurface();
-    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(0x7e), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack, 1);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: экран "connecting" рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(0x7e), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack, 1);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     g_Director->ll_driver.Close();
@@ -3075,9 +3086,18 @@ void MainWindow::PlayVideo(int32_t vid_id) {
             if (prepare_screen) {
                 g_mousept.Update();
                 g_mousept.HideMouse();
-                LockBackSurface();
-                FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-                UnlockBackSurface();
+                // GPU/CPU-паритет: чёрный экран перед видео через render-пайплайн.
+                {
+                    Rect saved_clip;
+                    GetClipRect(&saved_clip);
+                    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                    SetClipRect(full_clip);
+                    {
+                        RenderScope scope(RenderLayer::Gui);
+                        FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+                    }
+                    SetClipRect(saved_clip);
+                }
                 FlushScreen();
                 prepare_screen = false;
             }
@@ -3095,9 +3115,18 @@ void MainWindow::PlayVideo(int32_t vid_id) {
         g_mousept.ShowMouse();
     }
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: чёрный экран после видео через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 }
 
@@ -4182,11 +4211,19 @@ void MainWindow::PopUpScreen(VisScreen* screen) {
     screen->OnCreate();
     screen->DoOpen();
 
-    LockBackSurface();
-
-    ShadowRect(g_ScreenSize, shadow_level::disabled);
-
-    UnlockBackSurface();
+    // GPU/CPU-паритет: затемнение popup-экрана через render-пайплайн
+    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            ShadowRect(g_ScreenSize, shadow_level::disabled);
+        }
+        SetClipRect(saved_clip);
+    }
 
     FlushScreen();
 
@@ -4299,9 +4336,18 @@ int MainWindow::RunSessionBootstrap(int mode) {
 
         this->vis_map_context->msglog.SetRect(r);
 
-        LockBackSurface();
-        FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-        UnlockBackSurface();
+        // GPU/CPU-паритет: очистка экрана сервера через render-пайплайн.
+        {
+            Rect saved_clip;
+            GetClipRect(&saved_clip);
+            Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+            SetClipRect(full_clip);
+            {
+                RenderScope scope(RenderLayer::Gui);
+                FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            }
+            SetClipRect(saved_clip);
+        }
 
         g_Director->server->server_screen_shown = 1;
 
@@ -5597,11 +5643,19 @@ break;
 int32_t MainWindow::RunModalLoopServer() {
     MSG msg;
 
-    LockBackSurface();
-    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    //Connection to hat in process...
-    g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: экран "connection to hat" через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     this->sessionMode = SESSION_SINGLEPLAYER;
@@ -5659,10 +5713,19 @@ int32_t MainWindow::RunModalLoopServer() {
         }
     }
 
-    LockBackSurface();
-    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: экран "update chars" через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     PresentFrameIfDirty(false);
 
@@ -5708,13 +5771,22 @@ int32_t MainWindow::RunModalLoopServer() {
             }
         }
 
-        LockBackSurface();
-        FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
+        // GPU/CPU-паритет: прогресс-бар "j / total" через render-пайплайн.
+        {
+            Rect saved_clip;
+            GetClipRect(&saved_clip);
+            Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+            SetClipRect(full_clip);
+            {
+                RenderScope scope(RenderLayer::Gui);
+                FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
-        std::string local_260;
-        local_260 = StrFormat("%d / %d", j, IntSize(this->m_GameSession.hat_char_ids));
-        g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-        UnlockBackSurface();
+                std::string local_260;
+                local_260 = StrFormat("%d / %d", j, IntSize(this->m_GameSession.hat_char_ids));
+                g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, local_260.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+            }
+            SetClipRect(saved_clip);
+        }
         FlushScreen();
         PresentFrameIfDirty(false);
     }
@@ -5739,11 +5811,19 @@ int32_t MainWindow::RunModalLoopClient() {
     tangar_client::EnsureFileHashes();
 #endif
 
-    LockBackSurface();
-    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    //Connection to hat in process...
-    g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: экран "connection to hat" через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(124), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     this->sessionMode = SESSION_SINGLEPLAYER;
@@ -5833,11 +5913,19 @@ int32_t MainWindow::RunModalLoopClient() {
 int32_t MainWindow::ClientRefreshUpdateCharacters() {
     MSG msg;
 
-    LockBackSurface();
-    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    //Update chars in process...
-    g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: экран "update chars" через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, txt_patch.GetLine(125), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     // Keep up to 24 character requests (24 * 22 = 528 bytes, < 1 TCP MSS) in flight
@@ -5893,14 +5981,23 @@ int32_t MainWindow::ClientRefreshUpdateCharacters() {
             if (received == total || start_time - last_draw_time >= 33) {
                 last_draw_time = start_time;
 
-                LockBackSurface();
-                FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48, 0);
+                // GPU/CPU-паритет: прогресс-бар "received / total" через render-пайплайн.
+                {
+                    Rect saved_clip;
+                    GetClipRect(&saved_clip);
+                    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                    SetClipRect(full_clip);
+                    {
+                        RenderScope scope(RenderLayer::Gui);
+                        FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 16, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 48, 0);
 
-                std::string str;
-                str = StrFormat("%d / %d", received, total);
+                        std::string str;
+                        str = StrFormat("%d / %d", received, total);
 
-                g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-                UnlockBackSurface();
+                        g_font1->DrawTextWithShadow(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+                    }
+                    SetClipRect(saved_clip);
+                }
                 gfxFlushRect(progress_rect);
                 PresentFrameIfDirty(true);
             }
@@ -6089,12 +6186,19 @@ void MainWindow::ShowNoCDIntro() {
     CBmp64* logo = new CBmp64("main\\graphics\\logo\\allods.bmp");
 #endif
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-
-    logo->Draw(vis_scr_rect.left, vis_scr_rect.top, 0, 0, 0);
-
-    UnlockBackSurface();
+    // GPU/CPU-паритет: логотип-заставка через render-пайплайн (RenderScope(Gui)).
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+            logo->Draw(vis_scr_rect.left, vis_scr_rect.top, 0, 0, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     PresentFrameIfDirty(true);
 
@@ -6123,9 +6227,18 @@ void MainWindow::ShowNoCDIntro() {
 
     dialogsMask &= ~DIALOG_MASK_VIDEO;
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: чёрный экран после заставки через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     g_mousept.ShowMouse();
@@ -6144,9 +6257,18 @@ int MainWindow::PlayIntroVideos() {
     g_mousept.Update();
     g_mousept.HideMouse();
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: чёрный экран перед интро-видео через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     int res = PlaySmackerVideo(m_hWnd, "video\\logos\\publisher.smk");
@@ -6157,9 +6279,18 @@ int MainWindow::PlayIntroVideos() {
 
     g_mousept.ShowMouse();
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // GPU/CPU-паритет: чёрный экран после интро-видео через render-пайплайн.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     return res;
