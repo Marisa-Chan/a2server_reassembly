@@ -334,8 +334,9 @@ void VisSideStatus::Draw() {
         spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
         spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
     } else {
-        {
-        RenderScope scope(RenderLayer::Gui);
+        // CPU: рисунки идут в back surface (g_surf2_buf) — нужен явный лок
+        // (паритет с исходным VisSideStatus::Draw до GPU-миграции).
+        LockBackSurface();
     }
     auto draw_bmp = [&](CBmp64* bmp, int32_t x, int32_t y) {
         if (gpu) {
@@ -427,7 +428,7 @@ void VisSideStatus::Draw() {
         GetTerrainGL3().EndGuiFrame();
         SetClipRect(saved_clip);
     } else {
-        }
+        UnlockBackSurface();
     }
     this->dirty = 0;
 }

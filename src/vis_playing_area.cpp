@@ -5949,6 +5949,8 @@ void VisPlayingArea::RenderWorldFrame() {
     {
     RenderScope scope(RenderLayer::Gui);
     for (const PanelDraw& pd : panel_draws) {
+        // CBmp64::DrawSubRectMasked маршрутизирует через GetRenderPipeline():
+        // в RenderScope(Gui) на GPU это GUI-FBO, на CPU — back surface.
         pd.bmp->DrawSubRectMasked(pd.x, pd.y, pd.l, pd.t, pd.r, pd.b);
     }
     }

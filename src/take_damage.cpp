@@ -117,6 +117,9 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
         // поверх панелей). g_font2 (CSpriteFont16) → GPU-ветка шрифта:
         // DrawTextWithShadow рисует тень (+shadow_dxy) и затем
         // основной текст, оба через DrawGlyph8 в текущий render target.
+        // RenderGpuScope обязателен: без него GetRenderPipeline() остаётся
+        // CPU-пайплайном и текст уходит в CPU back surface (невидим на GPU).
+        RenderGpuScope gpu_pipe(true);
         GetSpriteGL3().SetRenderTarget(0); // terrain FBO
         GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
         
