@@ -801,9 +801,20 @@ void VisCharSelect::DoOpen() {
     this->buttons->LoadBitmaps();
     this->roster_list->LoadBitmaps();
     this->roster_list->ResetListState();
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO
+    // (иначе stale-контент предыдущего экрана проступал бы через прозрачные
+    // зоны), на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     g_Cursors[0]->Use();
@@ -896,6 +907,24 @@ void VisCharSelect::SelectCharacter(CUnit* unit) {
 // 438d50 (client: 43abf0)
 void VisCharSelect::DrawBackground(Rect* rect) {
     (void)rect;
+}
+
+// GPU/CPU-паритет: всё поддерево экрана рисуется через render-пайплайн.
+// На GPU (RenderScope(Gui)) элементы дочерних окон попадают в GUI-FBO,
+// который презентер композитит поверх terrain; на CPU — в back surface.
+// Раньше дочерние окна (VisCharSelectStats/Buttons/List) рисовали напрямую
+// в CPU back surface (LockBackSurface без RenderScope) — на GPU невидимо.
+// Клип = весь экран, чтобы инстансы не отбрасывались g_clipRect.
+void VisCharSelect::Draw() {
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+        RenderScope scope(RenderLayer::Gui);
+        VisScreen::Draw();
+    }
+    SetClipRect(old_clip);
 }
 
 // 431eac (client: 433fda)
@@ -1089,7 +1118,21 @@ void VisCharGen::Draw() {
             g_Cursors[CURSOR_DEFAULT]->Use();
         }
     }
-    this->VisScreen::Draw();
+    // GPU/CPU-паритет: поддерево char-gen рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU элементы панелей попадают в GUI-FBO,
+    // на CPU — в back surface. Иначе дочерние панели (Stats/FullStats/Action/
+    // Skills), рисующие через LockBackSurface, на GPU невидимы.
+    {
+        Rect old_clip;
+        GetClipRect(&old_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            this->VisScreen::Draw();
+        }
+        SetClipRect(old_clip);
+    }
 }
 
 // 42eb7f (client: 430a7d)
@@ -1237,9 +1280,19 @@ void VisCharGen::DoOpen() {
     this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
     this->selected_face_set = 0;
     this->active_flag = 1;
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     g_Cursors[CURSOR_DEFAULT]->Use();

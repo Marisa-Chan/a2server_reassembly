@@ -22,6 +22,7 @@
 #include "packet.h"
 #include "vis_town.h"
 #include "vis_menu.h"
+#include "gfx_render_pipeline.h"
 
 // lizard animation frame sequences from the original data (634870/634898/6348C8/634930), -1 terminated
 static const int32_t lizard_seq0[] = { 0x27, 0x28, 0x29, 0x2A, 0x29, 0x28, 0x27, 0x26, -1 };
@@ -133,9 +134,19 @@ void VisTown::DoOpen() {
     this->spr_cur_horse = this->spr_horse[0];
     this->horse_frame = -1;
     this->hovered_action_mask = -1;
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     this->dialog_active = 1;
@@ -355,7 +366,16 @@ void VisTown::Draw() {
     if ((now - this->last_bird) > bird_anim_delay && (this->town_anim & 0x80) == 0) {
         bird_anim_delay = (uint32_t)this->StartBirdFlight();
     }
-    LockBackSurface();
+    // GPU/CPU-паритет: сцена города рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU она попадает в GUI-FBO (который презентер
+    // композитит), на CPU — в back surface. Иначе сцена и дочерние элементы
+    // невидимы на GPU. Клип = весь экран.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
     if (this->bmp_bkg != nullptr) {
         this->bmp_bkg->Draw(this->rect.left, this->rect.top, 0, 0, 0);
     }
@@ -423,8 +443,9 @@ void VisTown::Draw() {
     if (this->spr_dervish != nullptr) {
         this->spr_dervish->Draw(this->rect.left + this->dervish_position.x, this->rect.top + this->dervish_position.y, this->dervish_frame, 0, 0);
     }
-    UnlockBackSurface();
     this->VisScreen::Draw();
+    }
+    SetClipRect(old_clip);
 }
 
 
@@ -1578,9 +1599,19 @@ void VisTownKaarg::DoOpen() {
     this->dervish_tick = GetTicksMs();
     this->dervish_delay = GetRandS16(500) + 4000;
     this->hovered_action_mask = -1;
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     this->dialog_active = 1;
@@ -1615,7 +1646,15 @@ void VisTownKaarg::Draw() {
         hover_tick = GetTicksMs();
     }
     this->UpdateAmbientEvents();
-    LockBackSurface();
+    // GPU/CPU-паритет: сцена Kaarg рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU она попадает в GUI-FBO, на CPU — в back
+    // surface. Клип = весь экран.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
     if (this->bmp_bkg != nullptr) {
         this->bmp_bkg->Draw(this->rect.left, this->rect.top, 0, 0, 0);
     }
@@ -1648,8 +1687,9 @@ void VisTownKaarg::Draw() {
         this->bmp_dervish[this->dervish_frame]->Draw(this->rect.left + 0x1A0, this->rect.top + 0x148, 0, 0, 0);
     }
     this->bmp_gate[this->door_frame]->Draw(this->rect.left + 0x98, this->rect.top + 0x100, 0, 0, 0);
-    UnlockBackSurface();
     this->VisScreen::Draw();
+    }
+    SetClipRect(old_clip);
 }
 
 
@@ -2129,7 +2169,15 @@ void VisTownDruid::Draw() {
         hover_tick = GetTicksMs();
     }
     this->UpdateAmbientEvents();
-    LockBackSurface();
+    // GPU/CPU-паритет: сцена Druid рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU она попадает в GUI-FBO, на CPU — в back
+    // surface. Клип = весь экран.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
     if (this->bmp_bkg != nullptr) {
         this->bmp_bkg->Draw(this->rect.left, this->rect.top, 0, 0, 0);
     }
@@ -2169,8 +2217,9 @@ void VisTownDruid::Draw() {
     if (this->bug_variant >= 0 && this->bug_frame >= 0) {
         this->spr_bug->Draw(this->rect.left, this->rect.top + 0xD4, this->bug_variant * 0x3D + this->bug_frame, 0, 0);
     }
-    UnlockBackSurface();
     this->VisScreen::Draw();
+    }
+    SetClipRect(old_clip);
 }
 
 
@@ -2206,9 +2255,19 @@ void VisTownDruid::DoOpen() {
     this->bug_frame = -1;
     this->lizard_frame = -1;
     this->hovered_action_mask = -1;
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     this->dialog_active = 1;
