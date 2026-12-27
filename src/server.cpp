@@ -5,6 +5,7 @@
 #include <cstdio>   // snprintf
 #include <cmath>    // sqrt
 #include <set>
+#include <unordered_set>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -7948,7 +7949,9 @@ void Server::EnsurePlayerGroup(Player* player) {
                 LogMessage(std::string("Error - can't place hero from previous mission on map."));
             }
 
-            g_Director->server_units->AddTail(unit);
+            if (!ListContains(g_Director->server_units->unit_list, unit)) {
+                g_Director->server_units->AddTail(unit);
+            }
 
             delete unit->eye;
             unit->eye = new UnitEye();
@@ -8506,11 +8509,15 @@ void ServerObjectLists::Deinit() {
         this->sack_list = nullptr;
     }
 
+    std::unordered_set<Unit*> deleted_units;
     if (this->units_list) {
         tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::units_list");
-        for (auto pos = this->units_list->unit_list.begin(); pos != this->units_list->unit_list.end();) {
-            Unit* unit = *pos++;
-            if (unit) {
+        for (auto it = this->units_list->unit_list.begin(); it != this->units_list->unit_list.end();) {
+            Unit* unit = *it++;
+            if (unit != nullptr && deleted_units.insert(unit).second) {
+                if (unit->group != nullptr) {
+                    unit->group->RemoveUnit(unit);
+                }
                 delete unit;
             }
         }
@@ -8528,9 +8535,10 @@ void ServerObjectLists::Deinit() {
 
     if (this->building_list) {
         tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::building_list");
-        for (auto pos = this->building_list->begin(); pos != this->building_list->end();) {
-            Building* bld = *pos++;
-            if (bld) {
+        std::unordered_set<Building*> deleted_buildings;
+        for (auto it = this->building_list->begin(); it != this->building_list->end();) {
+            Building* bld = *it++;
+            if (bld != nullptr && deleted_buildings.insert(bld).second) {
                 delete bld;
             }
         }
@@ -8542,9 +8550,10 @@ void ServerObjectLists::Deinit() {
 
     if (!this->virtual_casters_list.empty()) {
         tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::virtual_casters");
-        for (auto pos = this->virtual_casters_list.begin(); pos != this->virtual_casters_list.end();) {
-            VirtualCaster* caster = *pos++;
-            if (caster) {
+        std::unordered_set<VirtualCaster*> deleted_casters;
+        for (auto it = this->virtual_casters_list.begin(); it != this->virtual_casters_list.end();) {
+            VirtualCaster* caster = *it++;
+            if (caster != nullptr && deleted_casters.insert(caster).second) {
                 delete caster;
             }
         }
@@ -8553,9 +8562,12 @@ void ServerObjectLists::Deinit() {
 
     if (!this->dummy_casters_list.empty()) {
         tangar_crash::ScopedCrashPhase phase("ServerObjectLists::Deinit::dummy_casters");
-        for (auto pos = this->dummy_casters_list.begin(); pos != this->dummy_casters_list.end();) {
-            Unit* unit = *pos++;
-            if (unit) {
+        for (auto it = this->dummy_casters_list.begin(); it != this->dummy_casters_list.end();) {
+            Unit* unit = *it++;
+            if (unit != nullptr && deleted_units.insert(unit).second) {
+                if (unit->group != nullptr) {
+                    unit->group->RemoveUnit(unit);
+                }
                 delete unit;
             }
         }
@@ -8800,10 +8812,10 @@ void SackList::Serialize(BinaryArchive& ar) {
 
 // 554bc3 (client: 534b1d)
 SackList::~SackList() {
-    for (auto pos = this->list.begin(); pos != this->list.end();) {
-        Sack* sac = *pos++;
-        
-        if (sac) {
+    std::unordered_set<Sack*> deleted_sacks;
+    for (auto it = this->list.begin(); it != this->list.end();) {
+        Sack* sac = *it++;
+        if (sac != nullptr && deleted_sacks.insert(sac).second) {
             delete sac;
         }
     }
@@ -8891,10 +8903,10 @@ void SpellEffectList::FixupPointers() {
 
 // 5583ed (client: 535f2d)
 SpellEffectList::~SpellEffectList() {
-    for (auto pos = this->list.begin(); pos != this->list.end();) {
-        SpellEffect* eff = *pos++;
-
-        if (eff) {
+    std::unordered_set<SpellEffect*> deleted_effects;
+    for (auto it = this->list.begin(); it != this->list.end();) {
+        SpellEffect* eff = *it++;
+        if (eff != nullptr && deleted_effects.insert(eff).second) {
             delete eff;
         }
     }
@@ -9381,7 +9393,9 @@ void Server::SerializeGame(BinaryArchive& ar) {
                 while (unit_it != player->unit_list->unit_list.end()) {
                     Unit* unit = *unit_it++;
                     if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
-                        g_Director->server_units->AddTail(unit);
+                        if (!ListContains(g_Director->server_units->unit_list, unit)) {
+                            g_Director->server_units->AddTail(unit);
+                        }
                     }
                 }
             }

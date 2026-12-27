@@ -8,6 +8,10 @@ namespace tangar_crash {
 // handlers (idempotent; safe to call across repeated map reloads).
 void SetExceptionFilter();
 
+// Reserve extra stack space on the calling thread so stack-overflow faults
+// still have room to log to host.log and write a minidump.
+void EnsureThreadStackGuarantee();
+
 // Configure whether this process is running in multi-tenant / all-in-one mode.
 // Controls minidump and process-wide crash/host log placement (<exe_dir>\logs\).
 void SetMultiTenantMode(bool enabled);

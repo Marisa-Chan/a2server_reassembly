@@ -151,11 +151,15 @@ void UnitList::ProcessTick() {
             // Notify owner player and remove unit from player's list
             if (unit->pOwner != NULL) {
                 unit->pOwner->RemoveUnitFromGroup(unit);
+            } else if (unit->group != NULL) {
+                unit->group->RemoveUnit(unit);
             }
 
             // Remove from this list and add to dead units pool
             this->unit_list.erase(cur_pos);
-            g_Director->server->object_lists->units_list->AddTail(unit);
+            if (!ListContains(g_Director->server->object_lists->units_list->unit_list, unit)) {
+                g_Director->server->object_lists->units_list->AddTail(unit);
+            }
 
             // Clean up effects
             auto epos = unit->_effects.begin();

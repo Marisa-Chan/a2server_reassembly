@@ -10,6 +10,8 @@
 #include "group.h"
 #ifndef A2CLIENT
 #include "inn.h"
+#include "shelf.h"
+#include "shop.h"
 #endif
 #include "map_stuff.h"
 #include "net.h"
@@ -29,6 +31,26 @@
 // active units, buildings, or sacks before freeing `player` (dead pets and
 // mercenaries were already detached from player->unit_list when they died).
 static void DetachPlayerOwnedTokens(Player* player) {
+#ifndef A2CLIENT
+    // Close any open shop instances owned by this player before clearing
+    // unit->pOwner so no CMultiShopInstance keeps a dangling Unit*/Player*.
+    if (g_Director->server != nullptr && g_Director->server->object_lists != nullptr &&
+        g_Director->server->object_lists->building_list != nullptr) {
+        for (Building* bld : *g_Director->server->object_lists->building_list) {
+            if (Shop* shop = dynamic_cast<Shop*>(bld)) {
+                if (shop->shop_template != nullptr) {
+                    for (int32_t i = IntSize(shop->shop_template->shop_instances) - 1; i >= 0; --i) {
+                        CMultiShopInstance* inst = shop->shop_template->shop_instances[i];
+                        if (inst != nullptr && inst->unit != nullptr &&
+                            (inst->unit == player->main_unit || inst->unit->pOwner == player)) {
+                            shop->shop_template->CloseInstance(static_cast<Humanoid*>(inst->unit));
+                        }
+                    }
+                }
+            }
+        }
+    }
+#endif
     auto clear_unit_owner = [player](UnitList* ul) {
         if (ul == nullptr) {
             return;

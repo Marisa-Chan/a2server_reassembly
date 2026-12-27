@@ -1,6 +1,8 @@
 #include "shelf.h"
 #include "director.h"
 
+#include <unordered_set>
+
 #ifndef A2CLIENT
 #include <climits>
 #endif
@@ -28,14 +30,19 @@ CMultiShopShelf::~CMultiShopShelf() {
 
 // 545865 (client: 52b591)
 void CMultiShopShelf::ClearItems() {
-    for (int i = 0; i < IntSize(this->items); i++) {
+    std::unordered_set<Item*> deleted_items;
+    for (int32_t i = 0; i < IntSize(this->items); i++) {
+        Item* item = this->items[i];
+        if (item == nullptr || !deleted_items.insert(item).second) {
+            continue;
+        }
         #ifndef A2CLIENT
         // bug_0010: skip deleting zombie items (zeroed vtable)
-        if (*reinterpret_cast<void**>(this->items[i]) != nullptr) {
-            delete this->items[i];
+        if (*reinterpret_cast<void**>(item) != nullptr) {
+            delete item;
         }
         #else
-        delete this->items[i];
+        delete item;
         #endif
     }
     this->items.clear();
@@ -337,8 +344,19 @@ int32_t CMultiShopInstance::StowItemInShelf(Item* item, int32_t dst_slot) {
 
     result = this->shop_template->shelves[shelf_id].AddItem(&item);
     if (result == 0) {
-        result = this->shelves[shelf_id].AddItem(&item);
-        if (result == 0) {
+        // shop_template->shelves[shelf_id] now owns `item`. Add a non-owning
+        // reference to this instance's shelf view without calling AddItem()
+        // (which would delete `item` if a similar entry already existed here,
+        // leaving a dangling pointer in shop_template).
+        bool already_in_view = false;
+        for (Item* existing : this->shelves[shelf_id].items) {
+            if (existing == item) {
+                already_in_view = true;
+                break;
+            }
+        }
+        if (!already_in_view) {
+            this->shelves[shelf_id].items.push_back(item);
             item->shelf_refcount += 1;
         }
     }

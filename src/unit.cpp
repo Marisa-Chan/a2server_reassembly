@@ -1076,15 +1076,20 @@ int32_t Unit::IsHumanoid() {
 void Unit::ReleaseObjects() {
     this->DiscardPendingScroll(false);
     if (this->casting_item && this->casting_item->item_id.slot == item_slot::magic_item) {
-        #ifndef A2CLIENT
-        // bug_0002: some_item can be a zombie (destroyed earlier, zeroed
-        // vtable) - skip the delete instead of crashing on virtual dispatch
-        if (*reinterpret_cast<void**>(this->casting_item) != nullptr) {
+        bool item_owned_elsewhere = (this->casting_item == static_cast<Item*>(this->weapon)) ||
+                                    (this->casting_item == static_cast<Item*>(this->shield)) ||
+                                    (this->inventory != nullptr && ListContains(this->inventory->items, this->casting_item));
+        if (!item_owned_elsewhere) {
+            #ifndef A2CLIENT
+            // bug_0002: some_item can be a zombie (destroyed earlier, zeroed
+            // vtable) - skip the delete instead of crashing on virtual dispatch
+            if (*reinterpret_cast<void**>(this->casting_item) != nullptr) {
+                delete this->casting_item;
+            }
+            #else
             delete this->casting_item;
+            #endif
         }
-        #else
-        delete this->casting_item;
-        #endif
         this->casting_item = nullptr;
         if (this->casting_spell) {
             bool owned_by_book = false;
@@ -1097,7 +1102,16 @@ void Unit::ReleaseObjects() {
                 }
             }
             bool owned_by_weapon = (this->weapon != nullptr && this->weapon->imbued_spell == this->casting_spell);
-            if (!owned_by_book && !owned_by_weapon) {
+            bool owned_by_server = false;
+            if (g_Director != nullptr && g_Director->server != nullptr) {
+                for (Spell* s : g_Director->server->spells) {
+                    if (s == this->casting_spell) {
+                        owned_by_server = true;
+                        break;
+                    }
+                }
+            }
+            if (!owned_by_book && !owned_by_weapon && !owned_by_server) {
                 if (this->ai_state != nullptr && this->ai_state->spell == this->casting_spell) {
                     this->ai_state->spell = nullptr;
                 }
@@ -1480,7 +1494,9 @@ int32_t Unit::ReturnToMap() {
             pi->ShouldReturn = false;
         }
     }
-    g_Director->server_units->AddTail(this);
+    if (!ListContains(g_Director->server_units->unit_list, this)) {
+        g_Director->server_units->AddTail(this);
+    }
     this->unit_attrs &= ~ATTR_PHASED_OUT;
     g_Director->net_main.BroadcastUnitState(this);
     g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
@@ -2303,7 +2319,9 @@ bool Unit::AddToMap(uint8_t x, uint8_t y, uint8_t flags) {
         LogMessage(msg);
         return false;
     }
-    g_Director->server_units->AddTail(this);
+    if (!ListContains(g_Director->server_units->unit_list, this)) {
+        g_Director->server_units->AddTail(this);
+    }
     this->unit_attrs &= ~ATTR_PHASED_OUT;
     g_Director->net_main.SendUnitUpdate(this, nullptr, UNIT_UPD_DIR_POS, EQUIP_SLOTS_ALL, 0, 0);
     g_Director->net_main.SendUnitVisibility(this, 0, nullptr);

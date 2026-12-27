@@ -17,6 +17,9 @@
 #include "status.h"
 #include "thresholds.h"
 #include "utils.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -201,6 +204,10 @@ bool HatRunner::Start() {
 }
 
 void HatRunner::ThreadMain() {
+#ifdef _WIN32
+    ULONG stack_guarantee = 32 * 1024;
+    SetThreadStackGuarantee(&stack_guarantee);
+#endif
     auto last_snap = std::chrono::steady_clock::now();
     this->PublishSnapshot();
 

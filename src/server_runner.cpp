@@ -604,6 +604,7 @@ bool ServerRunner::StepTick() {
 }
 
 int ServerRunner::Run() {
+    tangar_crash::EnsureThreadStackGuarantee();
     ScopedDirector guard(&this->director_);
     if (!this->initialized_) {
         std::string err;

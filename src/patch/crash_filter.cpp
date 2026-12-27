@@ -153,23 +153,42 @@ void AppendTimestampedFileLine(const char* filename, const char* text, bool add_
     _snprintf(full_path, sizeof(full_path) - 1, "%s%s", prefix, filename);
     full_path[sizeof(full_path) - 1] = '\0';
 
-    const auto now = std::chrono::system_clock::now();
-    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
-    const std::time_t now_t = std::chrono::system_clock::to_time_t(now);
-    struct tm local_tm {};
-    localtime_s(&local_tm, &now_t);
+    // Use zero-heap Win32 APIs (GetLocalTime + CreateFileA + WriteFile) so
+    // crash logging still succeeds even if the CRT/NT heap is corrupted or
+    // locked by the faulting thread.
+    SYSTEMTIME st = {};
+    GetLocalTime(&st);
 
-    FILE* fp = fopen(full_path, "a");
-    if (fp != nullptr) {
-        fprintf(fp, "[%d.%.2d.%.4d %d:%.2d:%.2d.%.3d] [pid=%lu tid=%lu] %s%s",
-                local_tm.tm_mday, local_tm.tm_mon + 1, local_tm.tm_year + 1900,
-                local_tm.tm_hour, local_tm.tm_min, local_tm.tm_sec,
-                static_cast<int>(ms.count()),
-                static_cast<unsigned long>(GetCurrentProcessId()),
-                static_cast<unsigned long>(GetCurrentThreadId()),
-                text,
-                add_newline ? "\n" : "");
-        fclose(fp);
+    char out[4352] = {};
+    int written = _snprintf(out, sizeof(out) - 1,
+                            "[%u.%.2u.%.4u %u:%.2u:%.2u.%.3u] [pid=%lu tid=%lu] %s%s",
+                            static_cast<unsigned>(st.wDay),
+                            static_cast<unsigned>(st.wMonth),
+                            static_cast<unsigned>(st.wYear),
+                            static_cast<unsigned>(st.wHour),
+                            static_cast<unsigned>(st.wMinute),
+                            static_cast<unsigned>(st.wSecond),
+                            static_cast<unsigned>(st.wMilliseconds),
+                            static_cast<unsigned long>(GetCurrentProcessId()),
+                            static_cast<unsigned long>(GetCurrentThreadId()),
+                            text,
+                            add_newline ? "\n" : "");
+    if (written <= 0) {
+        return;
+    }
+    DWORD bytes_to_write = static_cast<DWORD>(written < static_cast<int>(sizeof(out)) ? written : static_cast<int>(sizeof(out) - 1));
+
+    HANDLE h = CreateFileA(full_path,
+                           FILE_APPEND_DATA,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           nullptr,
+                           OPEN_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        DWORD bytes_written = 0;
+        WriteFile(h, out, bytes_to_write, &bytes_written, nullptr);
+        CloseHandle(h);
     }
 }
 
@@ -194,35 +213,74 @@ void CrashLog(const char* format, ...) {
     va_end(va);
 }
 
-void LogThreadContextHeader(const char* kind) {
+void LogThreadContextHeader(const char* kind, const EXCEPTION_POINTERS* info = nullptr) {
     const char* phase = g_crash_phase != nullptr ? g_crash_phase : "(none)";
-    char summary[512] = {};
+    unsigned int exc_code = 0;
+    unsigned long long exc_addr = 0;
+    if (info != nullptr && info->ExceptionRecord != nullptr) {
+        exc_code = static_cast<unsigned int>(info->ExceptionRecord->ExceptionCode);
+        exc_addr = static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info->ExceptionRecord->ExceptionAddress));
+    }
+
+    char summary[640] = {};
     if (g_Director != nullptr) {
-        _snprintf(summary, sizeof(summary) - 1,
-                  "[crash_filter] %s (pid=%lu, tid=%lu, server_id=%u, multi_tenant=%d, map_loaded=%d, exiting=%d, phase=%s)",
-                  kind != nullptr ? kind : "CRASH",
-                  static_cast<unsigned long>(GetCurrentProcessId()),
-                  static_cast<unsigned long>(GetCurrentThreadId()),
-                  static_cast<unsigned>(g_Director->config.ServerID),
-                  g_Director->multi_tenant ? 1 : 0,
-                  g_Director->config.MapLoaded ? 1 : 0,
-                  g_Director->config.ExitingCleanly ? 1 : 0,
-                  phase);
+        if (exc_code != 0) {
+            _snprintf(summary, sizeof(summary) - 1,
+                      "[crash_filter] %s (code=0x%08X, addr=0x%llX, pid=%lu, tid=%lu, server_id=%u, multi_tenant=%d, map_loaded=%d, exiting=%d, phase=%s)",
+                      kind != nullptr ? kind : "CRASH",
+                      exc_code,
+                      exc_addr,
+                      static_cast<unsigned long>(GetCurrentProcessId()),
+                      static_cast<unsigned long>(GetCurrentThreadId()),
+                      static_cast<unsigned>(g_Director->config.ServerID),
+                      g_Director->multi_tenant ? 1 : 0,
+                      g_Director->config.MapLoaded ? 1 : 0,
+                      g_Director->config.ExitingCleanly ? 1 : 0,
+                      phase);
+        } else {
+            _snprintf(summary, sizeof(summary) - 1,
+                      "[crash_filter] %s (pid=%lu, tid=%lu, server_id=%u, multi_tenant=%d, map_loaded=%d, exiting=%d, phase=%s)",
+                      kind != nullptr ? kind : "CRASH",
+                      static_cast<unsigned long>(GetCurrentProcessId()),
+                      static_cast<unsigned long>(GetCurrentThreadId()),
+                      static_cast<unsigned>(g_Director->config.ServerID),
+                      g_Director->multi_tenant ? 1 : 0,
+                      g_Director->config.MapLoaded ? 1 : 0,
+                      g_Director->config.ExitingCleanly ? 1 : 0,
+                      phase);
+        }
     } else {
-        _snprintf(summary, sizeof(summary) - 1,
-                  "[crash_filter] %s (pid=%lu, tid=%lu, thread=non-tenant, multi_tenant=%d, phase=%s)",
-                  kind != nullptr ? kind : "CRASH",
-                  static_cast<unsigned long>(GetCurrentProcessId()),
-                  static_cast<unsigned long>(GetCurrentThreadId()),
-                  g_multi_tenant_mode.load() ? 1 : 0,
-                  phase);
+        if (exc_code != 0) {
+            _snprintf(summary, sizeof(summary) - 1,
+                      "[crash_filter] %s (code=0x%08X, addr=0x%llX, pid=%lu, tid=%lu, thread=non-tenant, multi_tenant=%d, phase=%s)",
+                      kind != nullptr ? kind : "CRASH",
+                      exc_code,
+                      exc_addr,
+                      static_cast<unsigned long>(GetCurrentProcessId()),
+                      static_cast<unsigned long>(GetCurrentThreadId()),
+                      g_multi_tenant_mode.load() ? 1 : 0,
+                      phase);
+        } else {
+            _snprintf(summary, sizeof(summary) - 1,
+                      "[crash_filter] %s (pid=%lu, tid=%lu, thread=non-tenant, multi_tenant=%d, phase=%s)",
+                      kind != nullptr ? kind : "CRASH",
+                      static_cast<unsigned long>(GetCurrentProcessId()),
+                      static_cast<unsigned long>(GetCurrentThreadId()),
+                      g_multi_tenant_mode.load() ? 1 : 0,
+                      phase);
+        }
     }
     summary[sizeof(summary) - 1] = '\0';
+    // Write to host.log and crash.log via heap-free Win32 WriteFile first,
+    // before touching log_format() (which uses std::string/fopen).
     AppendTimestampedFileLine("host.log", summary, true);
-    CrashLog("%s\n", summary);
+    AppendTimestampedFileLine("crash.log", summary, true);
+    if (g_Director != nullptr) {
+        log_format("%s\n", summary);
+    }
 }
 
-void WriteMinidump(EXCEPTION_POINTERS* info) {
+bool WriteMinidump(EXCEPTION_POINTERS* info) {
     char stem[MAX_PATH + 32] = {};
     #ifdef A2CLIENT
     std::strcpy(stem, "client_crash_");
@@ -244,11 +302,13 @@ void WriteMinidump(EXCEPTION_POINTERS* info) {
         stem, info, dmp_path, sizeof(dmp_path), &err);
     if (res == minidump::Result::kOk) {
         CrashLog("[crash_filter] Wrote minidump: %s\n", dmp_path);
+        return true;
     } else if (res == minidump::Result::kCreateFileFailed) {
         CrashLog("[crash_filter] Failed to create minidump file %s (err=%u)\n", dmp_path, err);
     } else {
         CrashLog("[crash_filter] MiniDumpWriteDump failed for %s (err=%u)\n", dmp_path, err);
     }
+    return false;
 }
 
 void PrintStackTrace(uintptr_t frame_ptr) {
@@ -437,9 +497,10 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
         return EXCEPTION_EXECUTE_HANDLER;
     }
 
+    bool dump_written = false;
     __try {
-        LogThreadContextHeader("UNHANDLED SEH EXCEPTION");
-        WriteMinidump(info);
+        LogThreadContextHeader("UNHANDLED SEH EXCEPTION", info);
+        dump_written = WriteMinidump(info);
 
         if (info != nullptr && info->ContextRecord != nullptr && info->ExceptionRecord != nullptr) {
             char reg_buf[1024] = {};
@@ -468,25 +529,61 @@ LONG WINAPI UnhandledCrashFilter(EXCEPTION_POINTERS* info) {
         if (g_IsServer != 0) {
             EmergencySaveWithSEH();
         }
-        ExitProcess(1);
+        // Use TerminateProcess rather than ExitProcess so static/DLL destructors
+        // do not hang or fault on a corrupted heap after we already logged + dumped.
+        TerminateProcess(GetCurrentProcess(), 1);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        AppendTimestampedFileLine("host.log",
+                                  "[crash_filter] Secondary exception inside UnhandledCrashFilter",
+                                  true);
+        if (!dump_written) {
+            // Let Windows Error Reporting record Event ID 1000 / LocalDump instead
+            // of terminating silently with no dump.
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
         TerminateProcess(GetCurrentProcess(), 1);
     }
 
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
-// First-chance hook: log the stack of C++ exceptions (0xE06D7363) at throw
-// time, before any handler unwinds the stack. This is what makes throw sites
-// of MFC "improper argument" boxes visible. Rate-limited and guarded so it
-// can never deadlock on dbghelp.
+// First-chance hook:
+// 1. Capture fatal heap/stack exceptions (STATUS_HEAP_CORRUPTION,
+//    STATUS_STACK_BUFFER_OVERRUN, STATUS_STACK_OVERFLOW) via zero-heap Win32
+//    logging + minidump because Windows bypasses SetUnhandledExceptionFilter
+//    for heap corruption / fast-fail.
+// 2. Log the stack of C++ exceptions (0xE06D7363) at throw time, before any
+//    handler unwinds the stack. Rate-limited and guarded so it can never
+//    deadlock on dbghelp.
 volatile LONG g_in_first_chance = 0;
 
 LONG WINAPI FirstChanceHandler(EXCEPTION_POINTERS* info) {
     if (info == nullptr || info->ExceptionRecord == nullptr || info->ContextRecord == nullptr) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    if (info->ExceptionRecord->ExceptionCode != 0xE06D7363) { // C++ EH
+    const DWORD code = info->ExceptionRecord->ExceptionCode;
+    if (code == STATUS_HEAP_CORRUPTION ||
+        code == STATUS_STACK_BUFFER_OVERRUN ||
+        code == STATUS_STACK_OVERFLOW) {
+        if (InterlockedCompareExchange(&g_in_crash_handler, 1, 0) == 0) {
+            __try {
+                LogThreadContextHeader("FATAL VEH EXCEPTION", info);
+                WriteMinidump(info);
+                char reg_buf[1024] = {};
+                minidump::FormatExceptionRegisters(info, reg_buf, sizeof(reg_buf));
+                if (reg_buf[0] != '\0') {
+                    AppendTimestampedFileLine("crash.log", reg_buf, true);
+                }
+                Traceback(info->ContextRecord);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                AppendTimestampedFileLine("host.log",
+                                          "[crash_filter] Secondary exception inside fatal FirstChanceHandler",
+                                          true);
+            }
+        }
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (code != 0xE06D7363) { // C++ EH
         return EXCEPTION_CONTINUE_SEARCH;
     }
     if (InterlockedCompareExchange(&g_in_first_chance, 1, 0) != 0) {
@@ -558,7 +655,13 @@ void WriteDiagnostic(const char* reason) {
     Traceback(&ctx);
 }
 
+void EnsureThreadStackGuarantee() {
+    ULONG stack_size = 32 * 1024;
+    SetThreadStackGuarantee(&stack_size);
+}
+
 void SetExceptionFilter() {
+    EnsureThreadStackGuarantee();
 #ifndef __SANITIZE_ADDRESS__
     SetUnhandledExceptionFilter(&UnhandledCrashFilter);
     if (InterlockedCompareExchange(&g_filter_installed, 1, 0) == 0) {
@@ -674,6 +777,9 @@ void LogHostEvent(const char* format, ...) {
 
 void WriteDiagnostic(const char* reason) {
     AppendPosixLogLine("crash.log", reason != nullptr ? reason : "DIAGNOSTIC");
+}
+
+void EnsureThreadStackGuarantee() {
 }
 
 void SetExceptionFilter() {
