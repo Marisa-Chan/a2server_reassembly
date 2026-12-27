@@ -364,6 +364,11 @@ void PlayersList::ProcessPlayerTimeouts() {
                 // Delete all groups without deleting their units (moved to units_list / unit_pool).
                 for (Group* grp : player->group_list->groups) {
                     if (grp != nullptr) {
+                        for (Unit* u : grp->unit_list) {
+                            if (u != nullptr && u->group == grp) {
+                                u->group = nullptr;
+                            }
+                        }
                         grp->unit_list.clear();
                         delete grp;
                     }
@@ -376,6 +381,7 @@ void PlayersList::ProcessPlayerTimeouts() {
                     auto found = ListFind(srv_units->unit_list, player->main_unit);
                     if (found != srv_units->unit_list.end()) {
                         player->main_unit->pOwner = nullptr;
+                        player->main_unit->group = nullptr;
                         player->main_unit->hp = -10001;
                         player->main_unit->decay = Unit::DECAY_REMOVED;
                         if (player->main_unit->building_id != 0) {
@@ -508,6 +514,11 @@ void PlayersList::ProcessPlayerTimeouts() {
                 // Delete all groups without deleting their units (moved to units_list / unit_pool).
                 for (Group* grp : player->group_list->groups) {
                     if (grp != nullptr) {
+                        for (Unit* u : grp->unit_list) {
+                            if (u != nullptr && u->group == grp) {
+                                u->group = nullptr;
+                            }
+                        }
                         grp->unit_list.clear();
                         delete grp;
                     }

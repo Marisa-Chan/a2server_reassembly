@@ -8515,9 +8515,6 @@ void ServerObjectLists::Deinit() {
         for (auto it = this->units_list->unit_list.begin(); it != this->units_list->unit_list.end();) {
             Unit* unit = *it++;
             if (unit != nullptr && deleted_units.insert(unit).second) {
-                if (unit->group != nullptr) {
-                    unit->group->RemoveUnit(unit);
-                }
                 delete unit;
             }
         }
@@ -8565,13 +8562,33 @@ void ServerObjectLists::Deinit() {
         for (auto it = this->dummy_casters_list.begin(); it != this->dummy_casters_list.end();) {
             Unit* unit = *it++;
             if (unit != nullptr && deleted_units.insert(unit).second) {
-                if (unit->group != nullptr) {
-                    unit->group->RemoveUnit(unit);
-                }
                 delete unit;
             }
         }
         this->dummy_casters_list.clear();
+    }
+
+    // Detach any already-deleted Unit* from live player groups (via live
+    // g_Director->players, never dereferencing unit->group) so
+    // PlayersList::~PlayersList() -> Group::~Group() cannot double-delete them.
+    if (!deleted_units.empty() && g_Director->players != nullptr) {
+        for (Player* pl : g_Director->players->list) {
+            if (pl == nullptr || pl->group_list == nullptr) {
+                continue;
+            }
+            for (Group* grp : pl->group_list->groups) {
+                if (grp == nullptr) {
+                    continue;
+                }
+                for (auto it = grp->unit_list.begin(); it != grp->unit_list.end();) {
+                    if (deleted_units.count(*it) != 0) {
+                        it = grp->unit_list.erase(it);
+                    } else {
+                        ++it;
+                    }
+                }
+            }
+        }
     }
 }
 
