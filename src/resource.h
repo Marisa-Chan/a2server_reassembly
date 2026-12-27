@@ -141,7 +141,8 @@ struct ResBase {
     int GetStringArray(const char* fpath, const char* fname, std::vector<std::string>* array); // 4eb0d3 (client: 4f0603)
 
     void RebuildFat(); // 4e99c4 (client: 4eeef4)
-    uint8_t* AllocData(uint32_t size); // 4e9bb6 (client: 4ef0e6)
+    uint32_t AllocData(uint32_t size);
+    void AllocNodeData(FatEntry*& node, const char* fpath, const char* fname, uint32_t size);
 
     thread_local static FatEntry *g_lastDstRoot;
 };

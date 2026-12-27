@@ -1287,36 +1287,34 @@ void ResBase::RebuildFat() {
     delete[] pnodes;
 }
 
-// 4e9bb6 (client: 4ef0e6)
-uint8_t *ResBase::AllocData(uint32_t size) {
-
+uint32_t ResBase::AllocData(uint32_t size) {
     if (this->fat_offset <= this->memory_size + size) {
         if (this->memory_size / 8 < this->content_size) {
             this->RebuildFat();
-
-            if (this->fat_offset <= this->memory_size + size) {
-                this->fat_offset += size + (this->fat_offset / 8);
-                this->pdata = (uint8_t *)realloc(this->pdata, this->fat_offset);
-
-                if (this->pdata == nullptr) {
-                    throw std::bad_alloc();
-                    return nullptr;
-                }
-            }
-        } else {
+        }
+        if (this->fat_offset <= this->memory_size + size) {
             this->fat_offset += size + (this->fat_offset / 8);
-
             this->pdata = (uint8_t*)realloc(this->pdata, this->fat_offset);
 
             if (this->pdata == nullptr) {
                 throw std::bad_alloc();
-                return nullptr;
             }
         }
     }
     uint32_t off = this->memory_size;
     this->memory_size += size;
-    return this->pdata + off;
+    return off;
+}
+
+void ResBase::AllocNodeData(FatEntry*& node, const char* fpath, const char* fname, uint32_t size) {
+    node->size = 0;
+    FatEntry* oldFat = this->fat_data;
+    uint32_t offset = this->AllocData(size);
+    if (this->fat_data != oldFat) {
+        node = this->Find(this->Find(&this->root, fpath), fname);
+    }
+    node->size = size;
+    node->offset = offset;
 }
 
 // 4ea73d (client: 4efc6d)
@@ -1332,19 +1330,18 @@ void ResBase::SetString(const char* fpath, const char* fname, const char* str) {
         node = this->RemoveEntry(nodePath);
         node = this->AppendEntry(&node, fname);
         node->flags = FatEntryFlags::MakeValue(FatEntryFlags::TYPE_STRING);
-        node->size = 0;
-        node->offset = this->pdata - this->AllocData(node->size); //??? BUG
+        node->offset = this->memory_size;
+        this->AllocNodeData(node, fpath, fname, 0);
     }
 
     if (node->flags.value_type != FatEntryFlags::TYPE_STRING) {
         throw std::runtime_error("not a string associated with specified key");
     }
     
-    int ln = strlen(str) + 1;
+    uint32_t ln = static_cast<uint32_t>(strlen(str) + 1);
     if (node->size < ln) {
         this->content_size += node->size;
-        node->size = ln;
-        node->offset = this->AllocData(ln) - this->pdata;
+        this->AllocNodeData(node, fpath, fname, ln);
     } else {
         this->content_size += (node->size - ln);
     }
@@ -1415,8 +1412,8 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, std::vector<uin
         node = this->RemoveEntry(nodePath);
         node = this->AppendEntry(&node, fname);
         node->flags = FatEntryFlags::MakeValue(FatEntryFlags::TYPE_INT_ARRAY);
-        node->size = 0;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        node->offset = this->memory_size;
+        this->AllocNodeData(node, fpath, fname, 0);
     }
 
     if (node->flags.value_type != FatEntryFlags::TYPE_INT_ARRAY) {
@@ -1426,8 +1423,7 @@ void ResBase::SetInt8Array(const char* fpath, const char* fname, std::vector<uin
     uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
-        node->size = ln;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        this->AllocNodeData(node, fpath, fname, ln);
     } else {
         this->content_size += node->size - ln;
     }
@@ -1451,8 +1447,8 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, std::vector<ui
         node = this->RemoveEntry(nodePath);
         node = this->AppendEntry(&node, fname);
         node->flags = FatEntryFlags::MakeValue(FatEntryFlags::TYPE_INT_ARRAY);
-        node->size = 0;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        node->offset = this->memory_size;
+        this->AllocNodeData(node, fpath, fname, 0);
     }
 
     if (node->flags.value_type != FatEntryFlags::TYPE_INT_ARRAY) {
@@ -1462,8 +1458,7 @@ void ResBase::SetInt16Array(const char* fpath, const char* fname, std::vector<ui
     uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
-        node->size = ln;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        this->AllocNodeData(node, fpath, fname, ln);
     } else {
         this->content_size += node->size - ln;
     }
@@ -1487,8 +1482,8 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<ui
         node = this->RemoveEntry(nodePath);
         node = this->AppendEntry(&node, fname);
         node->flags = FatEntryFlags::MakeValue(FatEntryFlags::TYPE_INT_ARRAY);
-        node->size = 0;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        node->offset = this->memory_size;
+        this->AllocNodeData(node, fpath, fname, 0);
     }
 
     if (node->flags.value_type != FatEntryFlags::TYPE_INT_ARRAY) {
@@ -1498,8 +1493,7 @@ void ResBase::SetInt32Array(const char* fpath, const char* fname, std::vector<ui
     uint32_t ln = IntSize(array) * 4;
     if (node->size < ln) {
         this->content_size += node->size;
-        node->size = ln;
-        node->offset = this->AllocData(node->size) - this->pdata;
+        this->AllocNodeData(node, fpath, fname, ln);
     } else {
         this->content_size += node->size - ln;
     }
