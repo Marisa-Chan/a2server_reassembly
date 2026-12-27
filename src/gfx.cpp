@@ -4310,7 +4310,7 @@ void SaveScreenshot() {
     time_t t = time(NULL);
     struct tm tmv = {};
     if (A2LocalTime(t, &tmv)) {
-        fname = StrFormat("screenshot_%02u-%02u-%04u_%02u-%02u-%02u", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        fname = StrFormat("screenshot_%04u-%02u-%02u_%02u-%02u-%02u", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
     } else {
         fname = "screenshot";
     }
@@ -4320,7 +4320,11 @@ void SaveScreenshot() {
         }
         fname = FsJoinPath("screenshots", fname);
     }
-    fname += ".png";
+    std::string base_fname = fname;
+    fname = base_fname + ".png";
+    for (uint32_t suffix = 1; FsExists(fname.c_str()) && suffix < 1000; ++suffix) {
+        fname = StrFormat("%s_%u.png", base_fname.c_str(), suffix);
+    }
 
     FILE* outf = fopen(fname.c_str(), "wb");
     if (outf != nullptr) {
