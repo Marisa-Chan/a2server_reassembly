@@ -146,10 +146,10 @@ void GameSettings::Load(SettingsStore& store) {
     store.GetInt32("FormationMode", *this->pFormationMode);
     store.GetInt32("WimpyMode", *this->pWimpyMode);
     store.GetInt32("ShowAllHitPoints", *this->pShowAllHitPoints);
-    store.GetInt32("Smoothing", g_settings.Smoothing);
+    store.GetInt32("Smoothing", this->Smoothing);
     store.GetInt32("ShowFlyingHP", *this->pShowFlyingHP);
-    store.GetInt32("ShowTimeFlow", g_settings.ShowTimeFlow);
-    store.GetInt32("TipsMode", g_settings.TipsMode);
+    store.GetInt32("ShowTimeFlow", this->ShowTimeFlow);
+    store.GetInt32("TipsMode", this->TipsMode);
     store.GetInt32("AutoCasting", this->AutoCasting);
     store.GetInt32("Acknowledgement", this->Acknowledgement);
     store.GetInt32("Shadows", *this->pShadows);
@@ -157,6 +157,20 @@ void GameSettings::Load(SettingsStore& store) {
     store.GetInt32("Animation", *this->pAnimation);
     store.GetInt32("ClanNames", this->ClanNames);
     store.GetInt32("MessageColors", *this->pMessageColors);
+
+    // Strip any stray upper bits left over from legacy registry values or
+    // out-of-bounds VisCheckBoxGroup clicks so bit 0 matches truthiness.
+    *this->pShowAllHitPoints &= 1;
+    this->Smoothing &= 1;
+    *this->pShowFlyingHP &= 1;
+    this->ShowTimeFlow &= 1;
+    this->TipsMode &= 1;
+    this->Acknowledgement &= 1;
+    *this->pShadows &= 1;
+    *this->pLightning &= 1;
+    *this->pAnimation &= 1;
+    this->ClanNames &= 1;
+    *this->pMessageColors &= 1;
 }
 
 // replaces 4421be (client: 444790) - writes to settings.conf instead of registry

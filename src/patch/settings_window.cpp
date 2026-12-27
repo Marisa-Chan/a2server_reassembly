@@ -313,14 +313,14 @@ void SettingsWindow::CaptureInitialState() {
     d.map_edge = tangar_cfg::map_edge;
 
     // Retail graphics / HUD
-    d.smoothing = g_settings.Smoothing;
-    d.shadows = g_Shadows;
-    d.lighting = g_Lightning;
-    d.animation = g_Animation;
-    d.show_time_flow = g_settings.ShowTimeFlow;
-    d.show_all_hp = (g_settings.pShowAllHitPoints != nullptr) ? *g_settings.pShowAllHitPoints : 0;
-    d.show_flying_hp = (g_settings.pShowFlyingHP != nullptr) ? *g_settings.pShowFlyingHP : 0;
-    d.message_colors = g_MessageColors;
+    d.smoothing = g_settings.Smoothing & 1;
+    d.shadows = g_Shadows & 1;
+    d.lighting = g_Lightning & 1;
+    d.animation = g_Animation & 1;
+    d.show_time_flow = g_settings.ShowTimeFlow & 1;
+    d.show_all_hp = (g_settings.pShowAllHitPoints != nullptr) ? (*g_settings.pShowAllHitPoints & 1) : 0;
+    d.show_flying_hp = (g_settings.pShowFlyingHP != nullptr) ? (*g_settings.pShowFlyingHP & 1) : 0;
+    d.message_colors = g_MessageColors & 1;
 
     // Gameplay
     d.game_speed = (g_settings.pGameSpeed != nullptr) ? *g_settings.pGameSpeed : 4;
@@ -334,8 +334,8 @@ void SettingsWindow::CaptureInitialState() {
 
     d.rclick_deselect = tangar_cfg::rclick_deselect;
     d.g_altchat = tangar_cfg::g_altchat;
-    d.tips_mode = g_settings.TipsMode;
-    d.clan_names = g_settings.ClanNames;
+    d.tips_mode = g_settings.TipsMode & 1;
+    d.clan_names = g_settings.ClanNames & 1;
     d.formation_mode = (g_settings.pFormationMode != nullptr) ? *g_settings.pFormationMode : 0;
     d.wimpy_mode = (g_settings.pWimpyMode != nullptr) ? *g_settings.pWimpyMode : 0;
 
@@ -346,7 +346,7 @@ void SettingsWindow::CaptureInitialState() {
     d.autocast_neutral = acast_cfg.neutral_units != 0 ? 1 : 0;
 
     // Audio
-    d.acknowledgement = g_settings.Acknowledgement;
+    d.acknowledgement = g_settings.Acknowledgement & 1;
     d.random_tracks = g_SoundSettings.random != 0 ? 1 : 0;
     this->orig_mus_pos = g_SoundSettings.mus_pos;
     this->orig_sfx_pos = g_SoundSettings.sfx_pos;
@@ -1091,7 +1091,7 @@ void SettingsWindow::ReadActiveTabIntoDraft() {
         if (c != nullptr) {
             int32_t v = 0;
             c->WriteData(&v);
-            dst = (v != 0);
+            dst = ((v & 1) != 0);
         }
     };
     auto read_int = [&](int32_t id, int32_t& dst) {
@@ -1248,6 +1248,10 @@ void SettingsWindow::ApplyAndSave() {
     }
 
     MainWindow* mwnd = GetMainWindow();
+    int32_t old_smoothing = g_settings.Smoothing;
+    int32_t old_shadows = g_Shadows;
+    int32_t old_animation = g_Animation;
+    int32_t old_lightning = g_Lightning;
     int32_t old_show_time_flow = g_settings.ShowTimeFlow;
     bool old_map_edge = tangar_cfg::map_edge;
     bool old_windowed = tangar_cfg::IsWindowed();
@@ -1282,18 +1286,18 @@ void SettingsWindow::ApplyAndSave() {
 #endif
 
     // Retail graphics / HUD
-    g_settings.Smoothing = this->draft.smoothing;
-    g_Shadows = this->draft.shadows;
-    g_Animation = this->draft.animation;
-    g_Lightning = (g_Animation == 0) ? 0 : this->draft.lighting;
-    g_settings.ShowTimeFlow = this->draft.show_time_flow;
+    g_settings.Smoothing = this->draft.smoothing & 1;
+    g_Shadows = this->draft.shadows & 1;
+    g_Animation = this->draft.animation & 1;
+    g_Lightning = (g_Animation == 0) ? 0 : (this->draft.lighting & 1);
+    g_settings.ShowTimeFlow = this->draft.show_time_flow & 1;
     if (g_settings.pShowAllHitPoints != nullptr) {
-        *g_settings.pShowAllHitPoints = this->draft.show_all_hp;
+        *g_settings.pShowAllHitPoints = this->draft.show_all_hp & 1;
     }
     if (g_settings.pShowFlyingHP != nullptr) {
-        *g_settings.pShowFlyingHP = this->draft.show_flying_hp;
+        *g_settings.pShowFlyingHP = this->draft.show_flying_hp & 1;
     }
-    g_MessageColors = this->draft.message_colors;
+    g_MessageColors = this->draft.message_colors & 1;
     SetMessageColors(g_MessageColors);
 
     // Gameplay
@@ -1391,6 +1395,13 @@ void SettingsWindow::ApplyAndSave() {
         }
         if (tangar_cfg::map_edge != old_map_edge) {
             mwnd->vis_map_context->OnMapEdgeSettingChanged();
+        }
+        if (g_settings.Smoothing != old_smoothing ||
+            g_Shadows != old_shadows ||
+            g_Animation != old_animation ||
+            g_Lightning != old_lightning) {
+            mwnd->vis_map_context->force_full_redraw = 1;
+            mwnd->vis_map_context->full_redraw_requested = 1;
         }
     }
 

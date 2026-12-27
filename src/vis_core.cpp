@@ -2478,7 +2478,13 @@ void VisCheckBoxGroup::Draw() {
 
 // 450510 (client: 452bd0)
 void VisCheckBoxGroup::ReadData(const void* buf) {
-    this->selection = *(const int32_t*)buf;
+    int32_t raw = *(const int32_t*)buf;
+    int32_t count = IntSize(this->entries);
+    if (count > 0 && count < 32) {
+        this->selection = static_cast<int32_t>(static_cast<uint32_t>(raw) & ((1u << count) - 1u));
+    } else {
+        this->selection = raw;
+    }
 }
 
 // 4db134 (client: 4dfab9)
@@ -2492,8 +2498,6 @@ int32_t VisCheckBoxGroup::OnMouseMove(uint32_t wparam, Point pos) {
     }
 
     Rect rt = this->ClientRectToScreen(this->rect);
-    rt.bottom += 4;
-    rt.right += 4;
 
     if (rt.PtInRect(pos)) {
         if (this->TestFlags(FLAG_OVERCURSOR) == 0) {
@@ -2513,9 +2517,14 @@ int32_t VisCheckBoxGroup::OnLButtonDown(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    this->selected = this->GetIndex(pos.y);
+    int32_t idx = this->GetIndex(pos.y);
+    if (idx < 0 || idx >= IntSize(this->entries) || idx >= 32) {
+        return 0;
+    }
 
-    uint32_t bit = 1 << this->selected;
+    this->selected = idx;
+
+    uint32_t bit = 1u << this->selected;
 
     if ((this->selection & bit) == 0) {
         this->selection |= bit;
@@ -2574,7 +2583,11 @@ int32_t VisCheckBoxGroup::OnChar(uint32_t wparam) {
         return CVisualObject::OnChar(wparam);
     }
 
-    uint32_t bit = 1 << this->selected;
+    if (this->selected < 0 || this->selected >= IntSize(this->entries) || this->selected >= 32) {
+        return 0;
+    }
+
+    uint32_t bit = 1u << this->selected;
     if ((this->selection & bit) == 0) {
         this->selection |= bit;
     } else { 
