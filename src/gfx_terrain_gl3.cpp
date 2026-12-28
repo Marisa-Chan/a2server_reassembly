@@ -251,9 +251,8 @@ bool TerrainGL3::Init() {
     if (initialized_) {
         return true;
     }
-    LoadGLFunctions();
-    if (!glCreateShader_ || !glCreateProgram_ || !glGenFramebuffers_ ||
-        !glGenVertexArrays_ || !glGenBuffers_ || !glBufferSubData_) {
+    if (!OpenGL3::glCreateShader_ || !OpenGL3::glCreateProgram_ || !OpenGL3::glGenFramebuffers_ ||
+        !OpenGL3::glGenVertexArrays_ || !OpenGL3::glGenBuffers_ || !OpenGL3::glBufferSubData_) {
         return false;
     }
 
@@ -261,64 +260,64 @@ bool TerrainGL3::Init() {
 
     // ---- corner quad (4 вершины, corner id 0..3) ----
     float quad_cid[] = { 0.0f, 1.0f, 2.0f, 3.0f };
-    glGenVertexArrays_(1, &vao_);
-    glBindVertexArray_(vao_);
+    OpenGL3::glGenVertexArrays_(1, &vao_);
+    OpenGL3::glBindVertexArray_(vao_);
 
-    glGenBuffers_(1, &vbo_quad_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_quad_);
-    glBufferData_(GL_ARRAY_BUFFER, sizeof(quad_cid), quad_cid, GL_STATIC_DRAW);
-    glEnableVertexAttribArray_(0);
-    glVertexAttribPointer_(0, 1, GL_FLOAT, GL_FALSE, sizeof(float), reinterpret_cast<void*>(0));
-    glVertexAttribDivisor_(0, 0);
+    OpenGL3::glGenBuffers_(1, &vbo_quad_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_quad_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(quad_cid), quad_cid, GL_STATIC_DRAW);
+    OpenGL3::glEnableVertexAttribArray_(0);
+    OpenGL3::glVertexAttribPointer_(0, 1, GL_FLOAT, GL_FALSE, sizeof(float), reinterpret_cast<void*>(0));
+    OpenGL3::glVertexAttribDivisor_(0, 0);
 
     // ---- Статический буфер тайлов (без divisor) ----
-    glGenBuffers_(1, &vbo_static_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    OpenGL3::glGenBuffers_(1, &vbo_static_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     // Резервируем место под максимальное поле; реальный размер задаётся в BuildStaticBuffer.
-    glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(StaticTile), nullptr, GL_STREAM_DRAW);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(StaticTile), nullptr, GL_STREAM_DRAW);
 
     const size_t static_stride = sizeof(StaticTile);
     // loc 1: i_static_x_h01 = (x0, h0, h1, pad)
-    glEnableVertexAttribArray_(1);
-    glVertexAttribPointer_(1, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, x0)));
-    glVertexAttribDivisor_(1, 1);
+    OpenGL3::glEnableVertexAttribArray_(1);
+    OpenGL3::glVertexAttribPointer_(1, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, x0)));
+    OpenGL3::glVertexAttribDivisor_(1, 1);
     // loc 2: i_static_h23_uv0 = (h2, h3, u0, v0)
-    glEnableVertexAttribArray_(2);
-    glVertexAttribPointer_(2, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, h2)));
-    glVertexAttribDivisor_(2, 1);
+    OpenGL3::glEnableVertexAttribArray_(2);
+    OpenGL3::glVertexAttribPointer_(2, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, h2)));
+    OpenGL3::glVertexAttribDivisor_(2, 1);
     // loc 3: i_static_uv1_md = (u1, v1, mode, dirt)
-    glEnableVertexAttribArray_(3);
-    glVertexAttribPointer_(3, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, u1)));
-    glVertexAttribDivisor_(3, 1);
+    OpenGL3::glEnableVertexAttribArray_(3);
+    OpenGL3::glVertexAttribPointer_(3, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, u1)));
+    OpenGL3::glVertexAttribDivisor_(3, 1);
     // loc 5: i_static_duv = (du0, dv0, du1, dv1)
-    glEnableVertexAttribArray_(5);
-    glVertexAttribPointer_(5, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, du0)));
-    glVertexAttribDivisor_(5, 1);
+    OpenGL3::glEnableVertexAttribArray_(5);
+    OpenGL3::glVertexAttribPointer_(5, 4, GL_FLOAT, GL_FALSE, static_stride, reinterpret_cast<void*>(offsetof(StaticTile, du0)));
+    OpenGL3::glVertexAttribDivisor_(5, 1);
 
     // ---- Динамический буфер (divisor=1, только освещение) ----
-    glGenBuffers_(1, &vbo_dyn_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
-    glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(DynTile), nullptr, GL_STREAM_DRAW);
+    OpenGL3::glGenBuffers_(1, &vbo_dyn_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(DynTile), nullptr, GL_STREAM_DRAW);
     const size_t dyn_stride = sizeof(DynTile);
-    glEnableVertexAttribArray_(4);
-    glVertexAttribPointer_(4, 4, GL_FLOAT, GL_FALSE, dyn_stride, reinterpret_cast<void*>(offsetof(DynTile, l0)));
-    glVertexAttribDivisor_(4, 1);
+    OpenGL3::glEnableVertexAttribArray_(4);
+    OpenGL3::glVertexAttribPointer_(4, 4, GL_FLOAT, GL_FALSE, dyn_stride, reinterpret_cast<void*>(offsetof(DynTile, l0)));
+    OpenGL3::glVertexAttribDivisor_(4, 1);
 
     // ---- VAO/VBO для линий сетки/отладки ----
-    glGenVertexArrays_(1, &grid_vao_);
-    glBindVertexArray_(grid_vao_);
-    glGenBuffers_(1, &grid_vbo_);
-    glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
-    glBufferData_(GL_ARRAY_BUFFER, 0, nullptr, GL_STREAM_DRAW);
-    glEnableVertexAttribArray_(0);
-    glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
-    glVertexAttribDivisor_(0, 0);
+    OpenGL3::glGenVertexArrays_(1, &grid_vao_);
+    OpenGL3::glBindVertexArray_(grid_vao_);
+    OpenGL3::glGenBuffers_(1, &grid_vbo_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, 0, nullptr, GL_STREAM_DRAW);
+    OpenGL3::glEnableVertexAttribArray_(0);
+    OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
+    OpenGL3::glVertexAttribDivisor_(0, 0);
 
     // ---- Пустой VAO для distort-прохода (рисует по gl_VertexID) ----
-    glGenVertexArrays_(1, &distort_vao_);
+    OpenGL3::glGenVertexArrays_(1, &distort_vao_);
 
-    glBindVertexArray_(0);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
     initialized_ = true;
     return true;
@@ -328,82 +327,28 @@ void TerrainGL3::Shutdown() {
     if (!initialized_) {
         return;
     }
-    if (vao_)             { glDeleteVertexArrays_(1, &vao_);             vao_ = 0; }
-    if (grid_vao_)        { glDeleteVertexArrays_(1, &grid_vao_);        grid_vao_ = 0; }
-    if (distort_vao_)     { glDeleteVertexArrays_(1, &distort_vao_);     distort_vao_ = 0; }
-    if (vbo_quad_)        { glDeleteBuffers_(1, &vbo_quad_);             vbo_quad_ = 0; }
-    if (vbo_static_)      { glDeleteBuffers_(1, &vbo_static_);           vbo_static_ = 0; }
-    if (vbo_dyn_)         { glDeleteBuffers_(1, &vbo_dyn_);              vbo_dyn_ = 0; }
-    if (grid_vbo_)        { glDeleteBuffers_(1, &grid_vbo_);             grid_vbo_ = 0; }
-    if (program_)         { glDeleteProgram_(program_);                  program_ = 0; }
-    if (grid_program_)    { glDeleteProgram_(grid_program_);             grid_program_ = 0; }
-    if (distort_program_) { glDeleteProgram_(distort_program_);          distort_program_ = 0; }
-    if (fbo_)             { glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
-    if (distort_fbo_)     { glDeleteFramebuffers_(1, &distort_fbo_);     distort_fbo_ = 0; }
-    if (gui_fbo_)         { glDeleteFramebuffers_(1, &gui_fbo_);         gui_fbo_ = 0; }
-    if (gui_fbo_tex_)     { glDeleteTextures_(1, &gui_fbo_tex_);         gui_fbo_tex_ = 0; }
-    if (fbo_tex_)         { glDeleteTextures_(1, &fbo_tex_);             fbo_tex_ = 0; }
-    if (distort_tex_)     { glDeleteTextures_(1, &distort_tex_);         distort_tex_ = 0; }
-    if (offsets_tex_)     { glDeleteTextures_(1, &offsets_tex_);         offsets_tex_ = 0; }
-    if (atlas_tex_)       { glDeleteTextures_(1, &atlas_tex_);           atlas_tex_ = 0; }
-    if (dirt_atlas_tex_)  { glDeleteTextures_(1, &dirt_atlas_tex_);      dirt_atlas_tex_ = 0; }
+    if (vao_)             { OpenGL3::glDeleteVertexArrays_(1, &vao_);             vao_ = 0; }
+    if (grid_vao_)        { OpenGL3::glDeleteVertexArrays_(1, &grid_vao_);        grid_vao_ = 0; }
+    if (distort_vao_)     { OpenGL3::glDeleteVertexArrays_(1, &distort_vao_);     distort_vao_ = 0; }
+    if (vbo_quad_)        { OpenGL3::glDeleteBuffers_(1, &vbo_quad_);             vbo_quad_ = 0; }
+    if (vbo_static_)      { OpenGL3::glDeleteBuffers_(1, &vbo_static_);           vbo_static_ = 0; }
+    if (vbo_dyn_)         { OpenGL3::glDeleteBuffers_(1, &vbo_dyn_);              vbo_dyn_ = 0; }
+    if (grid_vbo_)        { OpenGL3::glDeleteBuffers_(1, &grid_vbo_);             grid_vbo_ = 0; }
+    if (program_)         { OpenGL3::glDeleteProgram_(program_);                  program_ = 0; }
+    if (grid_program_)    { OpenGL3::glDeleteProgram_(grid_program_);             grid_program_ = 0; }
+    if (distort_program_) { OpenGL3::glDeleteProgram_(distort_program_);          distort_program_ = 0; }
+    if (fbo_)             { OpenGL3::glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
+    if (distort_fbo_)     { OpenGL3::glDeleteFramebuffers_(1, &distort_fbo_);     distort_fbo_ = 0; }
+    if (gui_fbo_)         { OpenGL3::glDeleteFramebuffers_(1, &gui_fbo_);         gui_fbo_ = 0; }
+    if (gui_fbo_tex_)     { OpenGL3::glDeleteTextures_(1, &gui_fbo_tex_);         gui_fbo_tex_ = 0; }
+    if (fbo_tex_)         { OpenGL3::glDeleteTextures_(1, &fbo_tex_);             fbo_tex_ = 0; }
+    if (distort_tex_)     { OpenGL3::glDeleteTextures_(1, &distort_tex_);         distort_tex_ = 0; }
+    if (offsets_tex_)     { OpenGL3::glDeleteTextures_(1, &offsets_tex_);         offsets_tex_ = 0; }
+    if (atlas_tex_)       { OpenGL3::glDeleteTextures_(1, &atlas_tex_);           atlas_tex_ = 0; }
+    if (dirt_atlas_tex_)  { OpenGL3::glDeleteTextures_(1, &dirt_atlas_tex_);      dirt_atlas_tex_ = 0; }
     delete[] atlas_pixels_; atlas_pixels_ = nullptr;
     atlas_built_ = false;
     initialized_ = false;
-}
-
-void TerrainGL3::LoadGLFunctions() {
-    auto load = [](const char* name) {
-        return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name));
-    };
-
-    glGenFramebuffers_         = (PFNGLGENFRAMEBUFFERSPROC)         load("glGenFramebuffers");
-    glBindFramebuffer_         = (PFNGLBINDFRAMEBUFFERPROC)         load("glBindFramebuffer");
-    glFramebufferTexture2D_    = (PFNGLFRAMEBUFFERTEXTURE2DPROC)    load("glFramebufferTexture2D");
-    glDeleteFramebuffers_      = (PFNGLDELETEFRAMEBUFFERSPROC)      load("glDeleteFramebuffers");
-    glGenTextures_             = (PFNGLGENTEXTURESPROC_T)           load("glGenTextures");
-    glDeleteTextures_          = (PFNGLDELETETEXTURESPROC_T)        load("glDeleteTextures");
-    glBindTexture_             = (PFNGLBINDTEXTUREPROC_T)           load("glBindTexture");
-    glTexParameteri_           = (PFNGLTEXPARAMETERIPROC_T)         load("glTexParameteri");
-    glTexImage2D_              = (PFNGLTEXIMAGE2DPROC_T)            load("glTexImage2D");
-    glTexSubImage2D_           = (PFNGLTEXSUBIMAGE2DPROC_T)         load("glTexSubImage2D");
-    glPixelStorei_             = (PFNGLPIXELSTOREIPROC_T)           load("glPixelStorei");
-
-    glGenVertexArrays_         = (PFNGLGENVERTEXARRAYSPROC)         load("glGenVertexArrays");
-    glBindVertexArray_         = (PFNGLBINDVERTEXARRAYPROC)         load("glBindVertexArray");
-    glDeleteVertexArrays_      = (PFNGLDELETEVERTEXARRAYSPROC)      load("glDeleteVertexArrays");
-    glGenBuffers_              = (PFNGLGENBUFFERSPROC)              load("glGenBuffers");
-    glDeleteBuffers_           = (PFNGLDELETEBUFFERSPROC)           load("glDeleteBuffers");
-    glBindBuffer_              = (PFNGLBINDBUFFERPROC)              load("glBindBuffer");
-    glBufferData_              = (PFNGLBUFFERDATAPROC)              load("glBufferData");
-    glBufferSubData_           = (PFNGLBUFFERSUBDATAPROC)           load("glBufferSubData");
-    glEnableVertexAttribArray_ = (PFNGLENABLEVERTEXATTRIBARRAYPROC) load("glEnableVertexAttribArray");
-    glVertexAttribPointer_     = (PFNGLVERTEXATTRIBPOINTERPROC)     load("glVertexAttribPointer");
-    glVertexAttribDivisor_     = (PFNGLVERTEXATTRIBDIVISORPROC)     load("glVertexAttribDivisor");
-
-    glCreateShader_            = (PFNGLCREATESHADERPROC)            load("glCreateShader");
-    glShaderSource_            = (PFNGLSHADERSOURCEPROC)            load("glShaderSource");
-    glCompileShader_           = (PFNGLCOMPILESHADERPROC)           load("glCompileShader");
-    glGetShaderiv_             = (PFNGLGETSHADERIVPROC)             load("glGetShaderiv");
-    glGetShaderInfoLog_        = (PFNGLGETSHADERINFOLOGPROC)        load("glGetShaderInfoLog");
-    glCreateProgram_           = (PFNGLCREATEPROGRAMPROC)           load("glCreateProgram");
-    glAttachShader_            = (PFNGLATTACHSHADERPROC)            load("glAttachShader");
-    glLinkProgram_             = (PFNGLLINKPROGRAMPROC)             load("glLinkProgram");
-    glGetProgramiv_            = (PFNGLGETPROGRAMIVPROC)            load("glGetProgramiv");
-    glGetProgramInfoLog_       = (PFNGLGETPROGRAMINFOLOGPROC)       load("glGetProgramInfoLog");
-    glUseProgram_              = (PFNGLUSEPROGRAMPROC)              load("glUseProgram");
-    glGetUniformLocation_      = (PFNGLGETUNIFORMLOCATIONPROC)      load("glGetUniformLocation");
-    glUniform1i_               = (PFNGLUNIFORM1IPROC)               load("glUniform1i");
-    glUniform1f_               = (PFNGLUNIFORM1FPROC)               load("glUniform1f");
-    glUniform4f_               = (PFNGLUNIFORM4FPROC)               load("glUniform4f");
-    glUniform3f_               = (PFNGLUNIFORM3FPROC)               load("glUniform3f");
-    glUniform2f_               = (PFNGLUNIFORM2FPROC)               load("glUniform2f");
-    glDeleteShader_            = (PFNGLDELETESHADERPROC)            load("glDeleteShader");
-    glDeleteProgram_           = (PFNGLDELETEPROGRAMPROC)           load("glDeleteProgram");
-    glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)           load("glActiveTexture");
-    glDrawArraysInstanced_     = (PFNGLDRAWARRAYSINSTANCEDPROC)     load("glDrawArraysInstanced");
-    glCheckFramebufferStatus_  = (PFNGLCHECKFRAMEBUFFERSTATUSPROC)  load("glCheckFramebufferStatus");
-    glReadPixels_              = (PFNGLREADPIXELSPROC_T)            load("glReadPixels");
 }
 
 static GLuint CompileShader(GLenum type, const char* src,
@@ -462,15 +407,15 @@ static GLuint LinkProgram(GLuint vs, GLuint fs,
 
 void TerrainGL3::CompileShaders() {
     GLuint vs = CompileShader(GL_VERTEX_SHADER, kTerrainVertexShader,
-                              glCreateShader_, glShaderSource_, glCompileShader_,
-                              glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                              OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                              OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     GLuint fs = CompileShader(GL_FRAGMENT_SHADER, kTerrainFragmentShader,
-                              glCreateShader_, glShaderSource_, glCompileShader_,
-                              glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                              OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                              OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     program_ = LinkProgram(vs, fs,
-                           glCreateProgram_, glAttachShader_, glLinkProgram_,
-                           glGetProgramiv_, glGetProgramInfoLog_,
-                           glDeleteShader_, glDeleteProgram_);
+                           OpenGL3::glCreateProgram_, OpenGL3::glAttachShader_, OpenGL3::glLinkProgram_,
+                           OpenGL3::glGetProgramiv_, OpenGL3::glGetProgramInfoLog_,
+                           OpenGL3::glDeleteShader_, OpenGL3::glDeleteProgram_);
 
     static const char* kGridVertexShader =
         "#version 330 core\n"
@@ -490,15 +435,15 @@ void TerrainGL3::CompileShaders() {
         "    fragColor = vec4(u_color, 1.0);\n"
         "}\n";
     GLuint gvs = CompileShader(GL_VERTEX_SHADER, kGridVertexShader,
-                               glCreateShader_, glShaderSource_, glCompileShader_,
-                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                               OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                               OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     GLuint gfs = CompileShader(GL_FRAGMENT_SHADER, kGridFragmentShader,
-                               glCreateShader_, glShaderSource_, glCompileShader_,
-                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                               OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                               OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     grid_program_ = LinkProgram(gvs, gfs,
-                                glCreateProgram_, glAttachShader_, glLinkProgram_,
-                                glGetProgramiv_, glGetProgramInfoLog_,
-                                glDeleteShader_, glDeleteProgram_);
+                                OpenGL3::glCreateProgram_, OpenGL3::glAttachShader_, OpenGL3::glLinkProgram_,
+                                OpenGL3::glGetProgramiv_, OpenGL3::glGetProgramInfoLog_,
+                                OpenGL3::glDeleteShader_, OpenGL3::glDeleteProgram_);
 
     // DistortMap-постэффект: копирует пиксели из scratch-текстуры со смещением
     // по таблице DistortMap (точная замена CPU RenderDistort).
@@ -541,15 +486,15 @@ void TerrainGL3::CompileShaders() {
         "    fragColor = texelFetch(u_src, ivec2(sx, int(u_screen.y) - 1 - sy), 0);\n"
         "}\n";
     GLuint dvs = CompileShader(GL_VERTEX_SHADER, kDistortVertexShader,
-                               glCreateShader_, glShaderSource_, glCompileShader_,
-                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                               OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                               OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     GLuint dfs = CompileShader(GL_FRAGMENT_SHADER, kDistortFragmentShader,
-                               glCreateShader_, glShaderSource_, glCompileShader_,
-                               glGetShaderiv_, glGetShaderInfoLog_, glDeleteShader_);
+                               OpenGL3::glCreateShader_, OpenGL3::glShaderSource_, OpenGL3::glCompileShader_,
+                               OpenGL3::glGetShaderiv_, OpenGL3::glGetShaderInfoLog_, OpenGL3::glDeleteShader_);
     distort_program_ = LinkProgram(dvs, dfs,
-                                   glCreateProgram_, glAttachShader_, glLinkProgram_,
-                                   glGetProgramiv_, glGetProgramInfoLog_,
-                                   glDeleteShader_, glDeleteProgram_);
+                                   OpenGL3::glCreateProgram_, OpenGL3::glAttachShader_, OpenGL3::glLinkProgram_,
+                                   OpenGL3::glGetProgramiv_, OpenGL3::glGetProgramInfoLog_,
+                                   OpenGL3::glDeleteShader_, OpenGL3::glDeleteProgram_);
 }
 
 // ---------------------------------------------------------------------------
@@ -570,10 +515,10 @@ void TerrainGL3::BuildStaticBuffer(int32_t tw, int32_t th) {
     // Заполняем статические данные.  Вначале всё нулевое (пустые тайлы).
     // Конкретные тайлы заполняются через UpdateStaticTile при отрисовке.
     // Здесь мы просто гарантируем размер буфера.
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     size_t buf_bytes = static_cast<size_t>(count) * sizeof(StaticTile);
-    glBufferData_(GL_ARRAY_BUFFER, buf_bytes, static_tiles_.data(), GL_STREAM_DRAW);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, buf_bytes, static_tiles_.data(), GL_STREAM_DRAW);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 }
 
 void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& tt) {
@@ -627,9 +572,9 @@ void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& 
     static_tiles_[idx] = st;
 
     // Загружаем изменённую строку в GPU.
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
-    glBufferSubData_(GL_ARRAY_BUFFER, idx * sizeof(StaticTile), sizeof(StaticTile), &st);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    OpenGL3::glBufferSubData_(GL_ARRAY_BUFFER, idx * sizeof(StaticTile), sizeof(StaticTile), &st);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -669,44 +614,44 @@ void TerrainGL3::FlushFowOverlay() {
     if (!initialized_ || fow_dyn_.empty()) {
         return;
     }
-    glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
-    glUseProgram_(program_);
-    glBindVertexArray_(vao_);
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
-    GLint atlas_loc = glGetUniformLocation_(program_, "u_atlas");
-    if (atlas_loc >= 0) glUniform1i_(atlas_loc, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+    OpenGL3::glUseProgram_(program_);
+    OpenGL3::glBindVertexArray_(vao_);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
+    GLint atlas_loc = OpenGL3::glGetUniformLocation_(program_, "u_atlas");
+    if (atlas_loc >= 0) OpenGL3::glUniform1i_(atlas_loc, 0);
 
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
-    glBufferData_(GL_ARRAY_BUFFER, fow_static_.size() * sizeof(StaticTile),
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, fow_static_.size() * sizeof(StaticTile),
                   fow_static_.data(), GL_STREAM_DRAW);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
-    glBufferData_(GL_ARRAY_BUFFER, fow_dyn_.size() * sizeof(DynTile),
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, fow_dyn_.size() * sizeof(DynTile),
                   fow_dyn_.data(), GL_STREAM_DRAW);
 
-    GLint screen_loc = glGetUniformLocation_(program_, "u_screen");
-    GLint clip_loc   = glGetUniformLocation_(program_, "u_clip");
-    GLint fow_loc    = glGetUniformLocation_(program_, "u_fow_pass");
-    if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
+    GLint screen_loc = OpenGL3::glGetUniformLocation_(program_, "u_screen");
+    GLint clip_loc   = OpenGL3::glGetUniformLocation_(program_, "u_clip");
+    GLint fow_loc    = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
+    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
     if (clip_loc >= 0) {
-        glUniform4f_(clip_loc, (float)clip_.left, (float)clip_.top,
+        OpenGL3::glUniform4f_(clip_loc, (float)clip_.left, (float)clip_.top,
                      (float)clip_.right, (float)clip_.bottom);
     }
-    if (fow_loc >= 0) glUniform1f_(fow_loc, 1.0f);
+    if (fow_loc >= 0) OpenGL3::glUniform1f_(fow_loc, 1.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
     glEnable(GL_SCISSOR_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_DST_COLOR, GL_ZERO);
-    glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)fow_dyn_.size());
+    OpenGL3::glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)fow_dyn_.size());
     glDisable(GL_BLEND);
 
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glBindVertexArray_(0);
-    glUseProgram_(0);
-    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glUseProgram_(0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);
     glFlush();
     fow_static_.clear();
@@ -743,40 +688,40 @@ void TerrainGL3::BeginFrame(int32_t screen_w, int32_t screen_h, const Rect& clip
 
     if (fbo_tex_ == 0 || fbo_w_ != screen_w_ || fbo_h_ != screen_h_) {
         if (fbo_tex_ != 0) {
-            glDeleteTextures_(1, &fbo_tex_);
-            glDeleteFramebuffers_(1, &fbo_);
+            OpenGL3::glDeleteTextures_(1, &fbo_tex_);
+            OpenGL3::glDeleteFramebuffers_(1, &fbo_);
             fbo_tex_ = 0; fbo_ = 0;
         }
-        glGenFramebuffers_(1, &fbo_);
-        glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
-        glGenTextures_(1, &fbo_tex_);
-        glBindTexture_(GL_TEXTURE_2D, fbo_tex_);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo_tex_, 0);
-        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-        glBindTexture_(GL_TEXTURE_2D, 0);
+        OpenGL3::glGenFramebuffers_(1, &fbo_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+        OpenGL3::glGenTextures_(1, &fbo_tex_);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, fbo_tex_);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        OpenGL3::glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo_tex_, 0);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
         fbo_w_ = screen_w_;
         fbo_h_ = screen_h_;
 
         // Scratch FBO/текстура для DistortMap-постэффекта (копия кадра).
-        if (distort_fbo_) { glDeleteFramebuffers_(1, &distort_fbo_); distort_fbo_ = 0; }
-        if (distort_tex_) { glDeleteTextures_(1, &distort_tex_); distort_tex_ = 0; }
-        glGenFramebuffers_(1, &distort_fbo_);
-        glBindFramebuffer_(GL_FRAMEBUFFER, distort_fbo_);
-        glGenTextures_(1, &distort_tex_);
-        glBindTexture_(GL_TEXTURE_2D, distort_tex_);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-        glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, distort_tex_, 0);
-        glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-        glBindTexture_(GL_TEXTURE_2D, 0);
+        if (distort_fbo_) { OpenGL3::glDeleteFramebuffers_(1, &distort_fbo_); distort_fbo_ = 0; }
+        if (distort_tex_) { OpenGL3::glDeleteTextures_(1, &distort_tex_); distort_tex_ = 0; }
+        OpenGL3::glGenFramebuffers_(1, &distort_fbo_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, distort_fbo_);
+        OpenGL3::glGenTextures_(1, &distort_tex_);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, screen_w_, screen_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        OpenGL3::glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, distort_tex_, 0);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
     }
 }
 
@@ -786,50 +731,50 @@ void TerrainGL3::Flush() {
         // не сможет нарисовать compose_buf на весь экран (scissor/FBO
         // остались от предыдущего кадра).
         if (!grid_verts_.empty()) {
-            glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+            OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
             DrawGrid();
-            glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+            OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
             glDisable(GL_SCISSOR_TEST);
-            glBindVertexArray_(0);
-            glUseProgram_(0);
+            OpenGL3::glBindVertexArray_(0);
+            OpenGL3::glUseProgram_(0);
         }
         grid_verts_.clear();
         return;
     }
     // Гарантированно рисуем в terrain FBO (между BeginFrame и Flush могут
     // быть вызовы, которые отвязали его).
-    glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
-    glUseProgram_(program_);
-    glBindVertexArray_(vao_);
-    glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+    OpenGL3::glUseProgram_(program_);
+    OpenGL3::glBindVertexArray_(vao_);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, atlas_tex_);
-    GLint atlas_loc = glGetUniformLocation_(program_, "u_atlas");
-    if (atlas_loc >= 0) glUniform1i_(atlas_loc, 0);
+    GLint atlas_loc = OpenGL3::glGetUniformLocation_(program_, "u_atlas");
+    if (atlas_loc >= 0) OpenGL3::glUniform1i_(atlas_loc, 0);
 
-    glActiveTexture_(GL_TEXTURE2);
+    OpenGL3::glActiveTexture_(GL_TEXTURE2);
     if (dirt_atlas_tex_ != 0) {
-        glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
     }
-    GLint dirt_loc = glGetUniformLocation_(program_, "u_dirt_atlas");
-    if (dirt_loc >= 0) glUniform1i_(dirt_loc, 2);
+    GLint dirt_loc = OpenGL3::glGetUniformLocation_(program_, "u_dirt_atlas");
+    if (dirt_loc >= 0) OpenGL3::glUniform1i_(dirt_loc, 2);
     // Привязываем статический буфер тайлов (divisor=1, в порядке отрисовки).
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     size_t static_bytes = frame_static_.size() * sizeof(StaticTile);
-    glBufferData_(GL_ARRAY_BUFFER, static_bytes, frame_static_.data(), GL_STREAM_DRAW);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, static_bytes, frame_static_.data(), GL_STREAM_DRAW);
 
     // Привязываем динамический буфер освещения (divisor=1).
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_dyn_);
     size_t dyn_bytes = dyn_tiles_.size() * sizeof(DynTile);
-    glBufferData_(GL_ARRAY_BUFFER, dyn_bytes, dyn_tiles_.data(), GL_STREAM_DRAW);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, dyn_bytes, dyn_tiles_.data(), GL_STREAM_DRAW);
 
-    GLint screen_loc = glGetUniformLocation_(program_, "u_screen");
-    GLint clip_loc   = glGetUniformLocation_(program_, "u_clip");
-    GLint delta_loc  = glGetUniformLocation_(program_, "u_delta");
-    if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
+    GLint screen_loc = OpenGL3::glGetUniformLocation_(program_, "u_screen");
+    GLint clip_loc   = OpenGL3::glGetUniformLocation_(program_, "u_clip");
+    GLint delta_loc  = OpenGL3::glGetUniformLocation_(program_, "u_delta");
+    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
     if (clip_loc >= 0) {
         // sy в шейдере уже top-down (u_screen.y - gl_FragCoord.y),
         // поэтому clip передаётся в тех же top-down координатах.
-        glUniform4f_(clip_loc,
+        OpenGL3::glUniform4f_(clip_loc,
                      (float)clip_.left,
                      (float)clip_.top,
                      (float)clip_.right,
@@ -837,20 +782,20 @@ void TerrainGL3::Flush() {
     }
     // Тонировка CPU (g_DeltaCLR) — каждый кадр, перестроение не нужно.
     if (delta_loc >= 0) {
-        glUniform3f_(delta_loc,
+        OpenGL3::glUniform3f_(delta_loc,
                      (float)g_DeltaCLR.r,
                      (float)g_DeltaCLR.g,
                      (float)g_DeltaCLR.b);
     }
     // Параметры солнца и самозатенение ландшафта.
-    GLint sun_dir_loc = glGetUniformLocation_(program_, "u_sun_dir");
-    GLint sun_elev_loc = glGetUniformLocation_(program_, "u_sun_elev");
-    GLint shadow_strength_loc = glGetUniformLocation_(program_, "u_shadow_strength");
-    GLint fow_loc = glGetUniformLocation_(program_, "u_fow_pass");
-    if (sun_dir_loc >= 0) glUniform2f_(sun_dir_loc, sun_dir_x_, sun_dir_y_);
-    if (sun_elev_loc >= 0) glUniform1f_(sun_elev_loc, sun_elev_);
-    if (shadow_strength_loc >= 0) glUniform1f_(shadow_strength_loc, shadow_strength_);
-    if (fow_loc >= 0) glUniform1f_(fow_loc, 0.0f);
+    GLint sun_dir_loc = OpenGL3::glGetUniformLocation_(program_, "u_sun_dir");
+    GLint sun_elev_loc = OpenGL3::glGetUniformLocation_(program_, "u_sun_elev");
+    GLint shadow_strength_loc = OpenGL3::glGetUniformLocation_(program_, "u_shadow_strength");
+    GLint fow_loc = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
+    if (sun_dir_loc >= 0) OpenGL3::glUniform2f_(sun_dir_loc, sun_dir_x_, sun_dir_y_);
+    if (sun_elev_loc >= 0) OpenGL3::glUniform1f_(sun_elev_loc, sun_elev_);
+    if (shadow_strength_loc >= 0) OpenGL3::glUniform1f_(shadow_strength_loc, shadow_strength_);
+    if (fow_loc >= 0) OpenGL3::glUniform1f_(fow_loc, 0.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
@@ -859,7 +804,7 @@ void TerrainGL3::Flush() {
     // Рисуем: 4 угла на инстанс, количество инстансов = dyn_tiles_.size().
     // Статические атрибуты без divisor — одно значение на инстанс.
     // Динамический атрибут i_dyn_light с divisor=1 — одно значение на инстанс.
-    glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)dyn_tiles_.size());
+    OpenGL3::glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)dyn_tiles_.size());
 
     // Линии сетки/отладки — поверх террейна, но под спрайтами (в тот же FBO).
     if (!grid_verts_.empty()) {
@@ -867,13 +812,13 @@ void TerrainGL3::Flush() {
     }
 
     glBindTexture(GL_TEXTURE_2D, 0);           // unit 2 (dirt)
-    glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);           // unit 1
-    glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);           // unit 0 (атлас тайлов)
-    glBindVertexArray_(0);
-    glUseProgram_(0);
-    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glUseProgram_(0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);   // ВАЖНО: иначе presenter не сможет нарисовать compose_buf на весь экран
     glFlush();                    // Синхронизировать CPU и GPU перед возвратом в presenter
     dyn_tiles_.clear();
@@ -884,15 +829,15 @@ void TerrainGL3::DrawGrid() {
     if (grid_verts_.empty() || grid_program_ == 0 || grid_vao_ == 0 || grid_vbo_ == 0) {
         return;
     }
-    glUseProgram_(grid_program_);
-    glBindVertexArray_(grid_vao_);
-    glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
-    glBufferData_(GL_ARRAY_BUFFER, (GLsizeiptr)(grid_verts_.size() * sizeof(float)),
+    OpenGL3::glUseProgram_(grid_program_);
+    OpenGL3::glBindVertexArray_(grid_vao_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, (GLsizeiptr)(grid_verts_.size() * sizeof(float)),
                   grid_verts_.data(), GL_STREAM_DRAW);
-    GLint screen_loc = glGetUniformLocation_(grid_program_, "u_screen");
-    if (screen_loc >= 0) glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
-    GLint color_loc = glGetUniformLocation_(grid_program_, "u_color");
-    if (color_loc >= 0) glUniform3f_(color_loc, grid_r_, grid_g_, grid_b_);
+    GLint screen_loc = OpenGL3::glGetUniformLocation_(grid_program_, "u_screen");
+    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
+    GLint color_loc = OpenGL3::glGetUniformLocation_(grid_program_, "u_color");
+    if (color_loc >= 0) OpenGL3::glUniform3f_(color_loc, grid_r_, grid_g_, grid_b_);
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
     glEnable(GL_SCISSOR_TEST);
@@ -946,60 +891,60 @@ void TerrainGL3::ApplyDistortRequests() {
         }
     }
 
-    glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     if (offsets_tex_ == 0) {
-        glGenTextures_(1, &offsets_tex_);
+        OpenGL3::glGenTextures_(1, &offsets_tex_);
     }
-    glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glPixelStorei_(GL_UNPACK_ALIGNMENT, 2);
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG16I, radius, radius, 0,
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glPixelStorei_(GL_UNPACK_ALIGNMENT, 2);
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG16I, radius, radius, 0,
                   GL_RG_INTEGER, GL_SHORT, offs.data());
-    glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
+    OpenGL3::glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
 
     // Копия текущего кадра для сэмплинга. Вызывается СРАЗУ после отрисовки
     // сущностей и ДО health bar / FOW (паритет с CPU: RenderDistort идёт
     // инлайн при отрисовке снарядов), поэтому в копии только terrain +
     // sprites — health bar и FOW не искажаются.
-    glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
-    glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, distort_tex_);
     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, screen_w_, screen_h_);
 
-    glUseProgram_(distort_program_);
-    glBindVertexArray_(distort_vao_);
+    OpenGL3::glUseProgram_(distort_program_);
+    OpenGL3::glBindVertexArray_(distort_vao_);
     glDisable(GL_BLEND);
     glViewport(0, 0, screen_w_, screen_h_);
 
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, distort_tex_);
-    GLint src_loc = glGetUniformLocation_(distort_program_, "u_src");
-    if (src_loc >= 0) glUniform1i_(src_loc, 0);
-    glActiveTexture_(GL_TEXTURE1);
-    glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
-    GLint off_loc = glGetUniformLocation_(distort_program_, "u_offsets");
-    if (off_loc >= 0) glUniform1i_(off_loc, 1);
-    GLint scr_loc = glGetUniformLocation_(distort_program_, "u_screen");
-    if (scr_loc >= 0) glUniform2f_(scr_loc, (float)screen_w_, (float)screen_h_);
-    GLint rad_loc = glGetUniformLocation_(distort_program_, "u_radius");
-    if (rad_loc >= 0) glUniform1i_(rad_loc, radius);
-    GLint cen_loc = glGetUniformLocation_(distort_program_, "u_center");
-    GLint clip_loc = glGetUniformLocation_(distort_program_, "u_clip");
-    GLint rect_loc = glGetUniformLocation_(distort_program_, "u_rect");
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, distort_tex_);
+    GLint src_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_src");
+    if (src_loc >= 0) OpenGL3::glUniform1i_(src_loc, 0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
+    GLint off_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_offsets");
+    if (off_loc >= 0) OpenGL3::glUniform1i_(off_loc, 1);
+    GLint scr_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_screen");
+    if (scr_loc >= 0) OpenGL3::glUniform2f_(scr_loc, (float)screen_w_, (float)screen_h_);
+    GLint rad_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_radius");
+    if (rad_loc >= 0) OpenGL3::glUniform1i_(rad_loc, radius);
+    GLint cen_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_center");
+    GLint clip_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_clip");
+    GLint rect_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_rect");
 
     const float inset = static_cast<float>(radius - 1);
     for (size_t k = 0; k < distort_requests_.size(); k++) {
         const DistortRequest& req = distort_requests_[k];
         if (req.clip.IsRectEmpty()) continue;
-        if (cen_loc >= 0) glUniform2f_(cen_loc, (float)req.x, (float)req.y);
+        if (cen_loc >= 0) OpenGL3::glUniform2f_(cen_loc, (float)req.x, (float)req.y);
         if (clip_loc >= 0) {
-            glUniform4f_(clip_loc, (float)req.clip.left, (float)req.clip.top,
+            OpenGL3::glUniform4f_(clip_loc, (float)req.clip.left, (float)req.clip.top,
                          (float)req.clip.right, (float)req.clip.bottom);
         }
         if (rect_loc >= 0) {
-            glUniform4f_(rect_loc, (float)req.x - inset, (float)req.y - inset,
+            OpenGL3::glUniform4f_(rect_loc, (float)req.x - inset, (float)req.y - inset,
                          (float)req.x + (float)radius, (float)req.y + (float)radius);
         }
         glScissor(req.clip.left, screen_h_ - req.clip.bottom,
@@ -1009,13 +954,13 @@ void TerrainGL3::ApplyDistortRequests() {
     }
 
     glDisable(GL_SCISSOR_TEST);
-    glBindVertexArray_(0);
-    glUseProgram_(0);
-    glActiveTexture_(GL_TEXTURE1);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glUseProgram_(0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glFlush();
     distort_requests_.clear();
 }
@@ -1030,7 +975,7 @@ Rect TerrainGL3::EndFrame(uint16_t* compose_buf, int32_t screen_w, int32_t scree
 
 void TerrainGL3::BindFramebuffer() {
     if (fbo_ != 0) {
-        glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, fbo_);
         glViewport(0, 0, screen_w_, screen_h_);
     }
 }
@@ -1043,36 +988,36 @@ void TerrainGL3::EnsureGuiFramebuffer(int32_t w, int32_t h) {
         return;
     }
     if (gui_fbo_tex_ != 0) {
-        glDeleteTextures_(1, &gui_fbo_tex_);
+        OpenGL3::glDeleteTextures_(1, &gui_fbo_tex_);
         gui_fbo_tex_ = 0;
     }
     if (gui_fbo_ != 0) {
-        glDeleteFramebuffers_(1, &gui_fbo_);
+        OpenGL3::glDeleteFramebuffers_(1, &gui_fbo_);
         gui_fbo_ = 0;
     }
-    glGenFramebuffers_(1, &gui_fbo_);
-    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
-    glGenTextures_(1, &gui_fbo_tex_);
-    glBindTexture_(GL_TEXTURE_2D, gui_fbo_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gui_fbo_tex_, 0);
+    OpenGL3::glGenFramebuffers_(1, &gui_fbo_);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
+    OpenGL3::glGenTextures_(1, &gui_fbo_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, gui_fbo_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    OpenGL3::glFramebufferTexture2D_(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gui_fbo_tex_, 0);
     // Прозрачный старт (альфа=0), чтобы презентер композитил GUI поверх мира.
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
     gui_fbo_w_ = w;
     gui_fbo_h_ = h;
 }
 
 void TerrainGL3::BeginGuiFrame() {
     if (gui_fbo_ == 0) return;
-    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
     glViewport(0, 0, screen_w_, screen_h_);
     glDisable(GL_SCISSOR_TEST);
     // Прозрачный старт: альфа=0, чтобы презентер композитил GUI поверх мира
@@ -1083,14 +1028,14 @@ void TerrainGL3::BeginGuiFrame() {
 
 void TerrainGL3::EndGuiFrame() {
     if (gui_fbo_ == 0) return;
-    glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
 }
 
 void TerrainGL3::BindGuiFramebuffer() {
     if (gui_fbo_ != 0) {
-        glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
         glViewport(0, 0, screen_w_, screen_h_);
     }
 }
@@ -1108,14 +1053,14 @@ TerrainGL3& GetTerrainGL3() {
 }
 
 void TerrainGL3::BuildAtlas() {
-    if (!glGenTextures_ || !glBindTexture_ || !glTexImage2D_ || !glTexParameteri_ ||
-        !glDeleteTextures_) {
+    if (!OpenGL3::glGenTextures_ || !OpenGL3::glBindTexture_ || !OpenGL3::glTexImage2D_ || !OpenGL3::glTexParameteri_ ||
+        !OpenGL3::glDeleteTextures_) {
         return;
     }
 
     // Удаляем старый атлас, если есть.
     if (atlas_tex_ != 0) {
-        glDeleteTextures_(1, &atlas_tex_);
+        OpenGL3::glDeleteTextures_(1, &atlas_tex_);
         atlas_tex_ = 0;
     }
 
@@ -1130,12 +1075,12 @@ void TerrainGL3::BuildAtlas() {
     }
     memset(atlas_pixels_, 0, atlas_w_ * atlas_h_ * 4);
 
-    glGenTextures_(1, &atlas_tex_);
-    glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glGenTextures_(1, &atlas_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // Формируем пиксели атласа из субтайлов g_ter_tiles.
     // Планерная раскладка: order = (tileset*4 + variant) * 16 + subtile
@@ -1186,10 +1131,10 @@ void TerrainGL3::BuildAtlas() {
     // Загружаем собранные пиксели в GPU текстуру.
     // glTexImage2D обязателен: до этого хранилище текстуры не выделено,
     // и glTexSubImage2D не создаёт его (текстура остаётся неполной).
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, atlas_w_, atlas_h_, 0,
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, atlas_w_, atlas_h_, 0,
                   GL_RGBA, GL_UNSIGNED_BYTE, atlas_pixels_);
 
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 
     // --- Отдельный атлас грязи (scorched overlay): 32 tileset × 4 варианта,
     //     каждый 32×32, индексы прогнаны через палитру соответствующего tileset
@@ -1223,19 +1168,19 @@ void TerrainGL3::BuildAtlas() {
             }
         }
         if (dirt_atlas_tex_ != 0) {
-            glDeleteTextures_(1, &dirt_atlas_tex_);
+            OpenGL3::glDeleteTextures_(1, &dirt_atlas_tex_);
             dirt_atlas_tex_ = 0;
         }
-        glGenTextures_(1, &dirt_atlas_tex_);
-        glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
-        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, dw, dh, 0,
+        OpenGL3::glGenTextures_(1, &dirt_atlas_tex_);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        OpenGL3::glPixelStorei_(GL_UNPACK_ALIGNMENT, 4);
+        OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, dw, dh, 0,
                       GL_RGBA, GL_UNSIGNED_BYTE, dirt_px.data());
-        glBindTexture_(GL_TEXTURE_2D, 0);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
         dirt_atlas_w_ = dw;
         dirt_atlas_h_ = dh;
     }

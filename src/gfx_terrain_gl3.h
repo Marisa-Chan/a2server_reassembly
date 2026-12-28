@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gfx_gl_static.h"
+
 // ============================================================================
 // gfx_terrain_gl3.h
 //
@@ -168,7 +170,6 @@ public:
     int32_t terrain_height() const { return screen_h_; }
 
 private:
-    void LoadGLFunctions();
     void CompileShaders();
     void BuildAtlas();
     void Flush();
@@ -177,72 +178,6 @@ private:
     bool initialized_ = false;
     bool atlas_built_ = false;
     bool atlas_dirty_ = false;     // атлас устарел (перезагрузка тайлов)
-
-    // ---- OpenGL function pointers (загружаются через SDL_GL_GetProcAddress,
-    // как в gfx_presenter_gl3.cpp, т.к. Windows-заголовки OpenGL ограничены
-    // версией 1.1) ----
-    typedef void (APIENTRY *PFNGLGENTEXTURESPROC_T)(GLsizei n, GLuint* textures);
-    typedef void (APIENTRY *PFNGLDELETETEXTURESPROC_T)(GLsizei n, const GLuint* textures);
-    typedef void (APIENTRY *PFNGLBINDTEXTUREPROC_T)(GLenum target, GLuint texture);
-    typedef void (APIENTRY *PFNGLTEXPARAMETERIPROC_T)(GLenum target, GLenum pname, GLint param);
-    typedef void (APIENTRY *PFNGLTEXIMAGE2DPROC_T)(GLenum target, GLint level, GLint internalformat,
-                                                    GLsizei width, GLsizei height, GLint border,
-                                                    GLenum format, GLenum type, const void* pixels);
-    typedef void (APIENTRY *PFNGLTEXSUBIMAGE2DPROC_T)(GLenum target, GLint level, GLint xoffset,
-                                                      GLint yoffset, GLsizei width, GLsizei height,
-                                                      GLenum format, GLenum type, const void* pixels);
-
-    PFNGLGENFRAMEBUFFERSPROC         glGenFramebuffers_         = nullptr;
-    PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_         = nullptr;
-    PFNGLFRAMEBUFFERTEXTURE2DPROC    glFramebufferTexture2D_    = nullptr;
-    PFNGLDELETEFRAMEBUFFERSPROC      glDeleteFramebuffers_      = nullptr;
-    PFNGLGENTEXTURESPROC_T           glGenTextures_             = nullptr;
-    PFNGLDELETETEXTURESPROC_T        glDeleteTextures_          = nullptr;
-    PFNGLBINDTEXTUREPROC_T           glBindTexture_             = nullptr;
-    PFNGLTEXPARAMETERIPROC_T         glTexParameteri_           = nullptr;
-    PFNGLTEXIMAGE2DPROC_T            glTexImage2D_              = nullptr;
-    PFNGLTEXSUBIMAGE2DPROC_T         glTexSubImage2D_           = nullptr;
-    typedef void (APIENTRY *PFNGLPIXELSTOREIPROC_T)(GLenum, GLint);
-    PFNGLPIXELSTOREIPROC_T           glPixelStorei_             = nullptr;
-
-    PFNGLGENVERTEXARRAYSPROC         glGenVertexArrays_         = nullptr;
-    PFNGLBINDVERTEXARRAYPROC         glBindVertexArray_         = nullptr;
-    PFNGLDELETEVERTEXARRAYSPROC      glDeleteVertexArrays_      = nullptr;
-    PFNGLGENBUFFERSPROC              glGenBuffers_              = nullptr;
-    PFNGLDELETEBUFFERSPROC           glDeleteBuffers_           = nullptr;
-    PFNGLBINDBUFFERPROC              glBindBuffer_              = nullptr;
-    PFNGLBUFFERDATAPROC              glBufferData_              = nullptr;
-    PFNGLBUFFERSUBDATAPROC           glBufferSubData_           = nullptr;
-    PFNGLENABLEVERTEXATTRIBARRAYPROC glEnableVertexAttribArray_ = nullptr;
-    PFNGLVERTEXATTRIBPOINTERPROC     glVertexAttribPointer_     = nullptr;
-    PFNGLVERTEXATTRIBDIVISORPROC     glVertexAttribDivisor_     = nullptr;
-
-    PFNGLCREATESHADERPROC            glCreateShader_            = nullptr;
-    PFNGLSHADERSOURCEPROC            glShaderSource_            = nullptr;
-    PFNGLCOMPILESHADERPROC           glCompileShader_           = nullptr;
-    PFNGLGETSHADERIVPROC             glGetShaderiv_             = nullptr;
-    PFNGLGETSHADERINFOLOGPROC        glGetShaderInfoLog_        = nullptr;
-    PFNGLDELETESHADERPROC            glDeleteShader_            = nullptr;
-    PFNGLCREATEPROGRAMPROC           glCreateProgram_           = nullptr;
-    PFNGLATTACHSHADERPROC            glAttachShader_            = nullptr;
-    PFNGLLINKPROGRAMPROC             glLinkProgram_             = nullptr;
-    PFNGLGETPROGRAMIVPROC            glGetProgramiv_            = nullptr;
-    PFNGLGETPROGRAMINFOLOGPROC       glGetProgramInfoLog_       = nullptr;
-    PFNGLDELETEPROGRAMPROC           glDeleteProgram_           = nullptr;
-    PFNGLUSEPROGRAMPROC              glUseProgram_              = nullptr;
-    PFNGLGETUNIFORMLOCATIONPROC      glGetUniformLocation_      = nullptr;
-    PFNGLUNIFORM1IPROC               glUniform1i_               = nullptr;
-    PFNGLUNIFORM1FPROC               glUniform1f_               = nullptr;
-    PFNGLUNIFORM4FPROC               glUniform4f_               = nullptr;
-    PFNGLUNIFORM3FPROC               glUniform3f_               = nullptr;
-    PFNGLUNIFORM2FPROC               glUniform2f_               = nullptr;
-    PFNGLACTIVETEXTUREPROC           glActiveTexture_           = nullptr;
-    PFNGLDRAWARRAYSINSTANCEDPROC     glDrawArraysInstanced_     = nullptr;
-    PFNGLCHECKFRAMEBUFFERSTATUSPROC  glCheckFramebufferStatus_  = nullptr;
-    // glReadPixels может не иметь стандартного typedef в Windows-заголовках;
-    // объявляем свой, если нужно.
-    typedef void (APIENTRY *PFNGLREADPIXELSPROC_T)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*);
-    PFNGLREADPIXELSPROC_T            glReadPixels_              = nullptr;
 
     // ---- GL objects ----
     GLuint program_ = 0;

@@ -13,6 +13,60 @@
 
 #include "gfx_terrain_gl3.h"
 #include "gfx_sprite_gl3.h"
+#include "gfx_gl_static.h"
+
+namespace OpenGL3 {
+PFNGLACTIVETEXTUREPROC glActiveTexture_;
+PFNGLATTACHSHADERPROC glAttachShader_;
+PFNGLBINDBUFFERPROC glBindBuffer_;
+PFNGLBINDFRAMEBUFFERPROC glBindFramebuffer_;
+PFNGLBINDTEXTUREPROC_T glBindTexture_;
+PFNGLBINDVERTEXARRAYPROC glBindVertexArray_;
+PFNGLBLENDFUNCPROC_T glBlendFunc_;
+PFNGLBUFFERDATAPROC glBufferData_;
+PFNGLBUFFERSUBDATAPROC glBufferSubData_;
+PFNGLCHECKFRAMEBUFFERSTATUSPROC glCheckFramebufferStatus_;
+PFNGLCOMPILESHADERPROC glCompileShader_;
+PFNGLCREATEPROGRAMPROC glCreateProgram_;
+PFNGLCREATESHADERPROC glCreateShader_;
+PFNGLDELETEBUFFERSPROC glDeleteBuffers_;
+PFNGLDELETEFRAMEBUFFERSPROC glDeleteFramebuffers_;
+PFNGLDELETEPROGRAMPROC glDeleteProgram_;
+PFNGLDELETESHADERPROC glDeleteShader_;
+PFNGLDELETETEXTURESPROC_T glDeleteTextures_;
+PFNGLDELETEVERTEXARRAYSPROC glDeleteVertexArrays_;
+PFNGLDISABLEPROC_T glDisable_;
+PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T glDrawArraysInstancedBaseInstance_;
+PFNGLDRAWARRAYSINSTANCEDPROC_T glDrawArraysInstanced_;
+PFNGLDRAWARRAYSPROC_T glDrawArrays_;
+PFNGLENABLEVERTEXATTRIBARRAYPROC glEnableVertexAttribArray_;
+PFNGLENABLEPROC_T glEnable_;
+PFNGLFRAMEBUFFERTEXTURE2DPROC glFramebufferTexture2D_;
+PFNGLGENBUFFERSPROC glGenBuffers_;
+PFNGLGENFRAMEBUFFERSPROC glGenFramebuffers_;
+PFNGLGENTEXTURESPROC_T glGenTextures_;
+PFNGLGENVERTEXARRAYSPROC glGenVertexArrays_;
+PFNGLGETPROGRAMINFOLOGPROC glGetProgramInfoLog_;
+PFNGLGETPROGRAMIVPROC glGetProgramiv_;
+PFNGLGETSHADERINFOLOGPROC glGetShaderInfoLog_;
+PFNGLGETSHADERIVPROC glGetShaderiv_;
+PFNGLGETUNIFORMLOCATIONPROC glGetUniformLocation_;
+PFNGLLINKPROGRAMPROC glLinkProgram_;
+PFNGLPIXELSTOREIPROC_T glPixelStorei_;
+PFNGLREADPIXELSPROC_T glReadPixels_;
+PFNGLSHADERSOURCEPROC glShaderSource_;
+PFNGLTEXIMAGE2DPROC_T glTexImage2D_;
+PFNGLTEXPARAMETERIPROC_T glTexParameteri_;
+PFNGLTEXSUBIMAGE2DPROC_T glTexSubImage2D_;
+PFNGLUNIFORM1FPROC glUniform1f_;
+PFNGLUNIFORM1IPROC glUniform1i_;
+PFNGLUNIFORM2FPROC glUniform2f_;
+PFNGLUNIFORM3FPROC glUniform3f_;
+PFNGLUNIFORM4FPROC glUniform4f_;
+PFNGLUSEPROGRAMPROC glUseProgram_;
+PFNGLVERTEXATTRIBDIVISORPROC_T glVertexAttribDivisor_;
+PFNGLVERTEXATTRIBPOINTERPROC glVertexAttribPointer_;
+}
 
 // OpenGL 3.3 Presenter (shader-based, PBO + GPU RGB565 conversion).
 // Uses SDL to create the OpenGL 3.3 core context.
@@ -88,40 +142,6 @@ private:
     GLuint video_idx_tex_ = 0;
     GLuint video_pal_tex_ = 0;
 
-    // OpenGL 3.3 function pointers (loaded at Init time).
-    PFNGLGENBUFFERSPROC              glGenBuffers_              = nullptr;
-    PFNGLBINDBUFFERPROC              glBindBuffer_              = nullptr;
-    PFNGLBUFFERDATAPROC              glBufferData_              = nullptr;
-    PFNGLDELETEBUFFERSPROC           glDeleteBuffers_           = nullptr;
-
-    PFNGLGENVERTEXARRAYSPROC         glGenVertexArrays_         = nullptr;
-    PFNGLBINDVERTEXARRAYPROC         glBindVertexArray_         = nullptr;
-    PFNGLDELETEVERTEXARRAYSPROC      glDeleteVertexArrays_      = nullptr;
-    PFNGLENABLEVERTEXATTRIBARRAYPROC glEnableVertexAttribArray_ = nullptr;
-    PFNGLVERTEXATTRIBPOINTERPROC     glVertexAttribPointer_     = nullptr;
-
-    PFNGLCREATESHADERPROC            glCreateShader_            = nullptr;
-    PFNGLSHADERSOURCEPROC            glShaderSource_            = nullptr;
-    PFNGLCOMPILESHADERPROC           glCompileShader_           = nullptr;
-    PFNGLGETSHADERIVPROC             glGetShaderiv_             = nullptr;
-    PFNGLGETSHADERINFOLOGPROC        glGetShaderInfoLog_        = nullptr;
-    PFNGLCREATEPROGRAMPROC           glCreateProgram_           = nullptr;
-    PFNGLATTACHSHADERPROC            glAttachShader_            = nullptr;
-    PFNGLLINKPROGRAMPROC             glLinkProgram_             = nullptr;
-    PFNGLGETPROGRAMIVPROC            glGetProgramiv_            = nullptr;
-    PFNGLGETPROGRAMINFOLOGPROC       glGetProgramInfoLog_       = nullptr;
-    PFNGLUSEPROGRAMPROC              glUseProgram_              = nullptr;
-    PFNGLGETUNIFORMLOCATIONPROC      glGetUniformLocation_      = nullptr;
-    PFNGLUNIFORM1IPROC               glUniform1i_               = nullptr;
-    PFNGLUNIFORM1FPROC               glUniform1f_               = nullptr;
-    PFNGLUNIFORM4FPROC               glUniform4f_               = nullptr;
-    PFNGLDELETESHADERPROC            glDeleteShader_            = nullptr;
-    PFNGLDELETEPROGRAMPROC           glDeleteProgram_           = nullptr;
-    PFNGLACTIVETEXTUREPROC           glActiveTexture_           = nullptr;
-    PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_         = nullptr;
-    typedef void (APIENTRY *PFNGLREADPIXELSPROC_T)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*);
-    PFNGLREADPIXELSPROC_T            glReadPixels_              = nullptr;
-
 };
 
 // -------------------------------------------------------------------
@@ -191,35 +211,56 @@ bool OpenGL3Presenter::Init() {
     }
 
     // Initialize OpenGL function pointers via SDL_GL_GetProcAddress.
-    glGenBuffers_              = (PFNGLGENBUFFERSPROC)          SDL_GL_GetProcAddress("glGenBuffers");
-    glBindBuffer_              = (PFNGLBINDBUFFERPROC)          SDL_GL_GetProcAddress("glBindBuffer");
-    glBufferData_              = (PFNGLBUFFERDATAPROC)          SDL_GL_GetProcAddress("glBufferData");
-    glDeleteBuffers_           = (PFNGLDELETEBUFFERSPROC)       SDL_GL_GetProcAddress("glDeleteBuffers");
-    glGenVertexArrays_         = (PFNGLGENVERTEXARRAYSPROC)    SDL_GL_GetProcAddress("glGenVertexArrays");
-    glBindVertexArray_         = (PFNGLBINDVERTEXARRAYPROC)    SDL_GL_GetProcAddress("glBindVertexArray");
-    glDeleteVertexArrays_      = (PFNGLDELETEVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glDeleteVertexArrays");
-    glEnableVertexAttribArray_ = (PFNGLENABLEVERTEXATTRIBARRAYPROC) SDL_GL_GetProcAddress("glEnableVertexAttribArray");
-    glVertexAttribPointer_     = (PFNGLVERTEXATTRIBPOINTERPROC) SDL_GL_GetProcAddress("glVertexAttribPointer");
-    glCreateShader_            = (PFNGLCREATESHADERPROC)       SDL_GL_GetProcAddress("glCreateShader");
-    glShaderSource_            = (PFNGLSHADERSOURCEPROC)       SDL_GL_GetProcAddress("glShaderSource");
-    glCompileShader_           = (PFNGLCOMPILESHADERPROC)      SDL_GL_GetProcAddress("glCompileShader");
-    glGetShaderiv_             = (PFNGLGETSHADERIVPROC)        SDL_GL_GetProcAddress("glGetShaderiv");
-    glGetShaderInfoLog_        = (PFNGLGETSHADERINFOLOGPROC)   SDL_GL_GetProcAddress("glGetShaderInfoLog");
-    glCreateProgram_           = (PFNGLCREATEPROGRAMPROC)      SDL_GL_GetProcAddress("glCreateProgram");
-    glAttachShader_            = (PFNGLATTACHSHADERPROC)        SDL_GL_GetProcAddress("glAttachShader");
-    glLinkProgram_             = (PFNGLLINKPROGRAMPROC)        SDL_GL_GetProcAddress("glLinkProgram");
-    glGetProgramiv_            = (PFNGLGETPROGRAMIVPROC)       SDL_GL_GetProcAddress("glGetProgramiv");
-    glGetProgramInfoLog_       = (PFNGLGETPROGRAMINFOLOGPROC)  SDL_GL_GetProcAddress("glGetProgramInfoLog");
-    glUseProgram_              = (PFNGLUSEPROGRAMPROC)         SDL_GL_GetProcAddress("glUseProgram");
-    glGetUniformLocation_      = (PFNGLGETUNIFORMLOCATIONPROC) SDL_GL_GetProcAddress("glGetUniformLocation");
-    glUniform1i_               = (PFNGLUNIFORM1IPROC)           SDL_GL_GetProcAddress("glUniform1i");
-    glUniform1f_               = (PFNGLUNIFORM1FPROC)           SDL_GL_GetProcAddress("glUniform1f");
-    glUniform4f_               = (PFNGLUNIFORM4FPROC)           SDL_GL_GetProcAddress("glUniform4f");
-    glDeleteShader_            = (PFNGLDELETESHADERPROC)       SDL_GL_GetProcAddress("glDeleteShader");
-    glDeleteProgram_           = (PFNGLDELETEPROGRAMPROC)      SDL_GL_GetProcAddress("glDeleteProgram");
-    glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)      SDL_GL_GetProcAddress("glActiveTexture");
-    glBindFramebuffer_         = (PFNGLBINDFRAMEBUFFERPROC)    SDL_GL_GetProcAddress("glBindFramebuffer");
-    glReadPixels_              = (PFNGLREADPIXELSPROC_T)       SDL_GL_GetProcAddress("glReadPixels");
+    OpenGL3::glActiveTexture_ = (PFNGLACTIVETEXTUREPROC) SDL_GL_GetProcAddress("glActiveTexture");
+    OpenGL3::glAttachShader_ = (PFNGLATTACHSHADERPROC) SDL_GL_GetProcAddress("glAttachShader");
+    OpenGL3::glBindBuffer_ = (PFNGLBINDBUFFERPROC) SDL_GL_GetProcAddress("glBindBuffer");
+    OpenGL3::glBindFramebuffer_ = (PFNGLBINDFRAMEBUFFERPROC) SDL_GL_GetProcAddress("glBindFramebuffer");
+    OpenGL3::glBindTexture_ = (PFNGLBINDTEXTUREPROC_T) SDL_GL_GetProcAddress("glBindTexture");
+    OpenGL3::glBindVertexArray_ = (PFNGLBINDVERTEXARRAYPROC) SDL_GL_GetProcAddress("glBindVertexArray");
+    OpenGL3::glBlendFunc_ = (PFNGLBLENDFUNCPROC_T) SDL_GL_GetProcAddress("glBlendFunc");
+    OpenGL3::glBufferData_ = (PFNGLBUFFERDATAPROC) SDL_GL_GetProcAddress("glBufferData");
+    OpenGL3::glBufferSubData_ = (PFNGLBUFFERSUBDATAPROC) SDL_GL_GetProcAddress("glBufferSubData");
+    OpenGL3::glCheckFramebufferStatus_ = (PFNGLCHECKFRAMEBUFFERSTATUSPROC) SDL_GL_GetProcAddress("glCheckFramebufferStatus");
+    OpenGL3::glCompileShader_ = (PFNGLCOMPILESHADERPROC) SDL_GL_GetProcAddress("glCompileShader");
+    OpenGL3::glCreateProgram_ = (PFNGLCREATEPROGRAMPROC) SDL_GL_GetProcAddress("glCreateProgram");
+    OpenGL3::glCreateShader_ = (PFNGLCREATESHADERPROC) SDL_GL_GetProcAddress("glCreateShader");
+    OpenGL3::glDeleteBuffers_ = (PFNGLDELETEBUFFERSPROC) SDL_GL_GetProcAddress("glDeleteBuffers");
+    OpenGL3::glDeleteFramebuffers_ = (PFNGLDELETEFRAMEBUFFERSPROC) SDL_GL_GetProcAddress("glDeleteFramebuffers");
+    OpenGL3::glDeleteProgram_ = (PFNGLDELETEPROGRAMPROC) SDL_GL_GetProcAddress("glDeleteProgram");
+    OpenGL3::glDeleteShader_ = (PFNGLDELETESHADERPROC) SDL_GL_GetProcAddress("glDeleteShader");
+    OpenGL3::glDeleteTextures_ = (PFNGLDELETETEXTURESPROC_T) SDL_GL_GetProcAddress("glDeleteTextures");
+    OpenGL3::glDeleteVertexArrays_ = (PFNGLDELETEVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glDeleteVertexArrays");
+    OpenGL3::glDisable_ = (PFNGLDISABLEPROC_T) SDL_GL_GetProcAddress("glDisable");
+    OpenGL3::glDrawArraysInstancedBaseInstance_ = (PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T) SDL_GL_GetProcAddress("glDrawArraysInstancedBaseInstance");
+    OpenGL3::glDrawArraysInstanced_ = (PFNGLDRAWARRAYSINSTANCEDPROC_T) SDL_GL_GetProcAddress("glDrawArraysInstanced");
+    OpenGL3::glDrawArrays_ = (PFNGLDRAWARRAYSPROC_T) SDL_GL_GetProcAddress("glDrawArrays");
+    OpenGL3::glEnableVertexAttribArray_ = (PFNGLENABLEVERTEXATTRIBARRAYPROC) SDL_GL_GetProcAddress("glEnableVertexAttribArray");
+    OpenGL3::glEnable_ = (PFNGLENABLEPROC_T) SDL_GL_GetProcAddress("glEnable");
+    OpenGL3::glFramebufferTexture2D_ = (PFNGLFRAMEBUFFERTEXTURE2DPROC) SDL_GL_GetProcAddress("glFramebufferTexture2D");
+    OpenGL3::glGenBuffers_ = (PFNGLGENBUFFERSPROC) SDL_GL_GetProcAddress("glGenBuffers");
+    OpenGL3::glGenFramebuffers_ = (PFNGLGENFRAMEBUFFERSPROC) SDL_GL_GetProcAddress("glGenFramebuffers");
+    OpenGL3::glGenTextures_ = (PFNGLGENTEXTURESPROC_T) SDL_GL_GetProcAddress("glGenTextures");
+    OpenGL3::glGenVertexArrays_ = (PFNGLGENVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glGenVertexArrays");
+    OpenGL3::glGetProgramInfoLog_ = (PFNGLGETPROGRAMINFOLOGPROC) SDL_GL_GetProcAddress("glGetProgramInfoLog");
+    OpenGL3::glGetProgramiv_ = (PFNGLGETPROGRAMIVPROC) SDL_GL_GetProcAddress("glGetProgramiv");
+    OpenGL3::glGetShaderInfoLog_ = (PFNGLGETSHADERINFOLOGPROC) SDL_GL_GetProcAddress("glGetShaderInfoLog");
+    OpenGL3::glGetShaderiv_ = (PFNGLGETSHADERIVPROC) SDL_GL_GetProcAddress("glGetShaderiv");
+    OpenGL3::glGetUniformLocation_ = (PFNGLGETUNIFORMLOCATIONPROC) SDL_GL_GetProcAddress("glGetUniformLocation");
+    OpenGL3::glLinkProgram_ = (PFNGLLINKPROGRAMPROC) SDL_GL_GetProcAddress("glLinkProgram");
+    OpenGL3::glPixelStorei_ = (PFNGLPIXELSTOREIPROC_T) SDL_GL_GetProcAddress("glPixelStorei");
+    OpenGL3::glReadPixels_ = (PFNGLREADPIXELSPROC_T) SDL_GL_GetProcAddress("glReadPixels");
+    OpenGL3::glShaderSource_ = (PFNGLSHADERSOURCEPROC) SDL_GL_GetProcAddress("glShaderSource");
+    OpenGL3::glTexImage2D_ = (PFNGLTEXIMAGE2DPROC_T) SDL_GL_GetProcAddress("glTexImage2D");
+    OpenGL3::glTexParameteri_ = (PFNGLTEXPARAMETERIPROC_T) SDL_GL_GetProcAddress("glTexParameteri");
+    OpenGL3::glTexSubImage2D_ = (PFNGLTEXSUBIMAGE2DPROC_T) SDL_GL_GetProcAddress("glTexSubImage2D");
+    OpenGL3::glUniform1f_ = (PFNGLUNIFORM1FPROC) SDL_GL_GetProcAddress("glUniform1f");
+    OpenGL3::glUniform1i_ = (PFNGLUNIFORM1IPROC) SDL_GL_GetProcAddress("glUniform1i");
+    OpenGL3::glUniform2f_ = (PFNGLUNIFORM2FPROC) SDL_GL_GetProcAddress("glUniform2f");
+    OpenGL3::glUniform3f_ = (PFNGLUNIFORM3FPROC) SDL_GL_GetProcAddress("glUniform3f");
+    OpenGL3::glUniform4f_ = (PFNGLUNIFORM4FPROC) SDL_GL_GetProcAddress("glUniform4f");
+    OpenGL3::glUseProgram_ = (PFNGLUSEPROGRAMPROC) SDL_GL_GetProcAddress("glUseProgram");
+    OpenGL3::glVertexAttribDivisor_ = (PFNGLVERTEXATTRIBDIVISORPROC_T) SDL_GL_GetProcAddress("glVertexAttribDivisor");
+    OpenGL3::glVertexAttribPointer_ = (PFNGLVERTEXATTRIBPOINTERPROC) SDL_GL_GetProcAddress("glVertexAttribPointer");
 
     GLint ok = 0;
 
@@ -246,76 +287,76 @@ bool OpenGL3Presenter::Init() {
         "    fragColor = vec4(texture(tex, vec2(v_uv.x, 1.0 - v_uv.y)).rgb, 1.0);\n"
         "}\n";
 
-    GLuint tvs = glCreateShader_(GL_VERTEX_SHADER);
-    glShaderSource_(tvs, 1, &kTerrainVertexShader, nullptr);
-    glCompileShader_(tvs);
+    GLuint tvs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+    OpenGL3::glShaderSource_(tvs, 1, &kTerrainVertexShader, nullptr);
+    OpenGL3::glCompileShader_(tvs);
     ok = 0;
-    glGetShaderiv_(tvs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(tvs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(tvs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(tvs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(tvs, len > 0 ? len : 1, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(tvs, len > 0 ? len : 1, nullptr, log.data());
 #ifdef A2CLIENT
         log_format("Presenter: terrain vertex shader compile log:\n%s\n", log.data());
 #endif
-        glDeleteShader_(tvs);
+        OpenGL3::glDeleteShader_(tvs);
         Shutdown();
         return false;
     }
 
-    GLuint tfs = glCreateShader_(GL_FRAGMENT_SHADER);
-    glShaderSource_(tfs, 1, &kTerrainFragmentShader, nullptr);
-    glCompileShader_(tfs);
+    GLuint tfs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+    OpenGL3::glShaderSource_(tfs, 1, &kTerrainFragmentShader, nullptr);
+    OpenGL3::glCompileShader_(tfs);
     ok = 0;
-    glGetShaderiv_(tfs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(tfs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(tfs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(tfs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(tfs, len > 0 ? len : 1, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(tfs, len > 0 ? len : 1, nullptr, log.data());
 #ifdef A2CLIENT
         log_format("Presenter: terrain fragment shader compile log:\n%s\n", log.data());
 #endif
-        glDeleteShader_(tvs);
-        glDeleteShader_(tfs);
+        OpenGL3::glDeleteShader_(tvs);
+        OpenGL3::glDeleteShader_(tfs);
         Shutdown();
         return false;
     }
 
-    terrain_program_ = glCreateProgram_();
+    terrain_program_ = OpenGL3::glCreateProgram_();
     if (terrain_program_ == 0) {
 #ifdef A2CLIENT
         log_format("Presenter: glCreateProgram (terrain) failed\n");
 #endif
-        glDeleteShader_(tvs);
-        glDeleteShader_(tfs);
+        OpenGL3::glDeleteShader_(tvs);
+        OpenGL3::glDeleteShader_(tfs);
         Shutdown();
         return false;
     }
 
-    glAttachShader_(terrain_program_, tvs);
-    glAttachShader_(terrain_program_, tfs);
-    glLinkProgram_(terrain_program_);
+    OpenGL3::glAttachShader_(terrain_program_, tvs);
+    OpenGL3::glAttachShader_(terrain_program_, tfs);
+    OpenGL3::glLinkProgram_(terrain_program_);
     ok = 0;
-    glGetProgramiv_(terrain_program_, GL_LINK_STATUS, &ok);
-    glDeleteShader_(tvs);
-    glDeleteShader_(tfs);
+    OpenGL3::glGetProgramiv_(terrain_program_, GL_LINK_STATUS, &ok);
+    OpenGL3::glDeleteShader_(tvs);
+    OpenGL3::glDeleteShader_(tfs);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetProgramiv_(terrain_program_, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetProgramiv_(terrain_program_, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetProgramInfoLog_(terrain_program_, len > 0 ? len : 1, nullptr, log.data());
+        OpenGL3::glGetProgramInfoLog_(terrain_program_, len > 0 ? len : 1, nullptr, log.data());
 #ifdef A2CLIENT
         log_format("Presenter: terrain program link log:\n%s\n", log.data());
 #endif
-        glDeleteProgram_(terrain_program_);
+        OpenGL3::glDeleteProgram_(terrain_program_);
         terrain_program_ = 0;
         Shutdown();
         return false;
     }
 
-    terrain_tex_loc_ = glGetUniformLocation_(terrain_program_, "tex");
+    terrain_tex_loc_ = OpenGL3::glGetUniformLocation_(terrain_program_, "tex");
 
     // ----- GUI-layer shader (RGBA8, premultiplied alpha over terrain) -----
     // GUI рисуется в gui_fbo через SpriteGL3 (та же ориентация, что у terrain
@@ -340,50 +381,50 @@ bool OpenGL3Presenter::Init() {
         "    fragColor = texture(tex, vec2(v_uv.x, 1.0 - v_uv.y));\n"
         "}\n";
 
-    gui_program_ = glCreateProgram_();
+    gui_program_ = OpenGL3::glCreateProgram_();
     if (gui_program_ != 0) {
-        GLuint gvs = glCreateShader_(GL_VERTEX_SHADER);
-        glShaderSource_(gvs, 1, &kGuiVertexShader, nullptr);
-        glCompileShader_(gvs);
-        GLuint gfs = glCreateShader_(GL_FRAGMENT_SHADER);
-        glShaderSource_(gfs, 1, &kGuiFragmentShader, nullptr);
-        glCompileShader_(gfs);
+        GLuint gvs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+        OpenGL3::glShaderSource_(gvs, 1, &kGuiVertexShader, nullptr);
+        OpenGL3::glCompileShader_(gvs);
+        GLuint gfs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+        OpenGL3::glShaderSource_(gfs, 1, &kGuiFragmentShader, nullptr);
+        OpenGL3::glCompileShader_(gfs);
         GLint gvs_ok = 0, gfs_ok = 0;
-        glGetShaderiv_(gvs, GL_COMPILE_STATUS, &gvs_ok);
-        glGetShaderiv_(gfs, GL_COMPILE_STATUS, &gfs_ok);
+        OpenGL3::glGetShaderiv_(gvs, GL_COMPILE_STATUS, &gvs_ok);
+        OpenGL3::glGetShaderiv_(gfs, GL_COMPILE_STATUS, &gfs_ok);
         if (gvs_ok == GL_TRUE && gfs_ok == GL_TRUE) {
-            glAttachShader_(gui_program_, gvs);
-            glAttachShader_(gui_program_, gfs);
-            glLinkProgram_(gui_program_);
+            OpenGL3::glAttachShader_(gui_program_, gvs);
+            OpenGL3::glAttachShader_(gui_program_, gfs);
+            OpenGL3::glLinkProgram_(gui_program_);
             GLint link_ok = 0;
-            glGetProgramiv_(gui_program_, GL_LINK_STATUS, &link_ok);
+            OpenGL3::glGetProgramiv_(gui_program_, GL_LINK_STATUS, &link_ok);
             if (link_ok != GL_TRUE) {
-                glDeleteProgram_(gui_program_);
+                OpenGL3::glDeleteProgram_(gui_program_);
                 gui_program_ = 0;
             }
         } else {
-            glDeleteProgram_(gui_program_);
+            OpenGL3::glDeleteProgram_(gui_program_);
             gui_program_ = 0;
         }
-        glDeleteShader_(gvs);
-        glDeleteShader_(gfs);
+        OpenGL3::glDeleteShader_(gvs);
+        OpenGL3::glDeleteShader_(gfs);
     }
     this->gui_tex_loc_ = -1;
     if (gui_program_ != 0) {
-        this->gui_tex_loc_ = glGetUniformLocation_(gui_program_, "tex");
+        this->gui_tex_loc_ = OpenGL3::glGetUniformLocation_(gui_program_, "tex");
     }
 
     // ----- VAO for terrain fullscreen quad (a_cid at location 0) -----
     float terrain_quad_cid[] = { 0.0f, 1.0f, 2.0f, 3.0f };
-    glGenVertexArrays_(1, &terrain_vao_);
-    glBindVertexArray_(terrain_vao_);
-    glGenBuffers_(1, &terrain_vbo_);
-    glBindBuffer_(GL_ARRAY_BUFFER, terrain_vbo_);
-    glBufferData_(GL_ARRAY_BUFFER, sizeof(terrain_quad_cid), terrain_quad_cid, GL_STATIC_DRAW);
-    glEnableVertexAttribArray_(0);
-    glVertexAttribPointer_(0, 1, GL_FLOAT, GL_FALSE, sizeof(float), reinterpret_cast<void*>(0));
-    glBindVertexArray_(0);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glGenVertexArrays_(1, &terrain_vao_);
+    OpenGL3::glBindVertexArray_(terrain_vao_);
+    OpenGL3::glGenBuffers_(1, &terrain_vbo_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, terrain_vbo_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(terrain_quad_cid), terrain_quad_cid, GL_STATIC_DRAW);
+    OpenGL3::glEnableVertexAttribArray_(0);
+    OpenGL3::glVertexAttribPointer_(0, 1, GL_FLOAT, GL_FALSE, sizeof(float), reinterpret_cast<void*>(0));
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
     // ----- Cursor overlay shader (premultiplied ARGB8888 / BGRA quad) -----
     // Квад статический (unit corners 0..1), позиция/размер/UV-подпрямоугольник
@@ -411,46 +452,46 @@ bool OpenGL3Presenter::Init() {
         "    fragColor = texture(tex, v_uv);\n"
         "}\n";
 
-    this->cursor_program_ = this->glCreateProgram_();
+    this->cursor_program_ = OpenGL3::glCreateProgram_();
     if (this->cursor_program_ != 0) {
-        GLuint cvs = this->glCreateShader_(GL_VERTEX_SHADER);
-        this->glShaderSource_(cvs, 1, &kCursorVertexShader, nullptr);
-        this->glCompileShader_(cvs);
+        GLuint cvs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+        OpenGL3::glShaderSource_(cvs, 1, &kCursorVertexShader, nullptr);
+        OpenGL3::glCompileShader_(cvs);
         GLint cvs_ok = 0;
-        this->glGetShaderiv_(cvs, GL_COMPILE_STATUS, &cvs_ok);
+        OpenGL3::glGetShaderiv_(cvs, GL_COMPILE_STATUS, &cvs_ok);
 
-        GLuint cfs = this->glCreateShader_(GL_FRAGMENT_SHADER);
-        this->glShaderSource_(cfs, 1, &kCursorFragmentShader, nullptr);
-        this->glCompileShader_(cfs);
+        GLuint cfs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+        OpenGL3::glShaderSource_(cfs, 1, &kCursorFragmentShader, nullptr);
+        OpenGL3::glCompileShader_(cfs);
         GLint cfs_ok = 0;
-        this->glGetShaderiv_(cfs, GL_COMPILE_STATUS, &cfs_ok);
+        OpenGL3::glGetShaderiv_(cfs, GL_COMPILE_STATUS, &cfs_ok);
 
         if (cvs_ok == GL_TRUE && cfs_ok == GL_TRUE) {
-            this->glAttachShader_(this->cursor_program_, cvs);
-            this->glAttachShader_(this->cursor_program_, cfs);
-            this->glLinkProgram_(this->cursor_program_);
+            OpenGL3::glAttachShader_(this->cursor_program_, cvs);
+            OpenGL3::glAttachShader_(this->cursor_program_, cfs);
+            OpenGL3::glLinkProgram_(this->cursor_program_);
             GLint link_ok = 0;
-            this->glGetProgramiv_(this->cursor_program_, GL_LINK_STATUS, &link_ok);
+            OpenGL3::glGetProgramiv_(this->cursor_program_, GL_LINK_STATUS, &link_ok);
             if (link_ok != GL_TRUE) {
-                this->glDeleteProgram_(this->cursor_program_);
+                OpenGL3::glDeleteProgram_(this->cursor_program_);
                 this->cursor_program_ = 0;
             }
         } else {
-            this->glDeleteProgram_(this->cursor_program_);
+            OpenGL3::glDeleteProgram_(this->cursor_program_);
             this->cursor_program_ = 0;
         }
-        this->glDeleteShader_(cvs);
-        this->glDeleteShader_(cfs);
+        OpenGL3::glDeleteShader_(cvs);
+        OpenGL3::glDeleteShader_(cfs);
     }
     this->cursor_tex_loc_ = -1;
     this->cursor_rect_loc_ = -1;
     this->cursor_screen_loc_ = -1;
     this->cursor_uv_loc_ = -1;
     if (this->cursor_program_ != 0) {
-        this->cursor_tex_loc_ = this->glGetUniformLocation_(this->cursor_program_, "tex");
-        this->cursor_rect_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_rect");
-        this->cursor_screen_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_screen");
-        this->cursor_uv_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_uv");
+        this->cursor_tex_loc_ = OpenGL3::glGetUniformLocation_(this->cursor_program_, "tex");
+        this->cursor_rect_loc_ = OpenGL3::glGetUniformLocation_(this->cursor_program_, "u_rect");
+        this->cursor_screen_loc_ = OpenGL3::glGetUniformLocation_(this->cursor_program_, "u_screen");
+        this->cursor_uv_loc_ = OpenGL3::glGetUniformLocation_(this->cursor_program_, "u_uv");
     }
 
     // ----- Fullscreen quad: two triangles (4 vertices, triangle strip). -----
@@ -461,16 +502,16 @@ bool OpenGL3Presenter::Init() {
         -1.0f,  1.0f, 0.0f, 0.0f,
          1.0f,  1.0f, 1.0f, 0.0f,
     };
-    glGenVertexArrays_(1, &vao_);
-    glBindVertexArray_(vao_);
-    glGenBuffers_(1, &vbo_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_);
-    glBufferData_(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
-    glEnableVertexAttribArray_(0);
-    glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
-    glEnableVertexAttribArray_(1);
-    glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
-    glBindVertexArray_(0);
+    OpenGL3::glGenVertexArrays_(1, &vao_);
+    OpenGL3::glBindVertexArray_(vao_);
+    OpenGL3::glGenBuffers_(1, &vbo_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    OpenGL3::glEnableVertexAttribArray_(0);
+    OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+    OpenGL3::glEnableVertexAttribArray_(1);
+    OpenGL3::glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    OpenGL3::glBindVertexArray_(0);
 
     // Initialize the shader-based terrain renderer (rawgl3).  It shares the
     // same OpenGL 3.3 context and loads its own shaders / VAO / FBO here.
@@ -498,43 +539,43 @@ void OpenGL3Presenter::Shutdown() {
         GetSpriteGL3().Shutdown();
         GetTerrainGL3().Shutdown();
         if (this->vao_ != 0) {
-            this->glDeleteVertexArrays_(1, &this->vao_);
+            OpenGL3::glDeleteVertexArrays_(1, &this->vao_);
         }
         if (this->vbo_ != 0) {
-            this->glDeleteBuffers_(1, &this->vbo_);
+            OpenGL3::glDeleteBuffers_(1, &this->vbo_);
         }
         if (this->terrain_vao_ != 0) {
-            this->glDeleteVertexArrays_(1, &this->terrain_vao_);
+            OpenGL3::glDeleteVertexArrays_(1, &this->terrain_vao_);
         }
         if (this->terrain_vbo_ != 0) {
-            this->glDeleteBuffers_(1, &this->terrain_vbo_);
+            OpenGL3::glDeleteBuffers_(1, &this->terrain_vbo_);
         }
         if (this->cursor_atlas_tex_ != 0) {
             glDeleteTextures(1, &this->cursor_atlas_tex_);
         }
         if (this->cursor_vao_ != 0) {
-            this->glDeleteVertexArrays_(1, &this->cursor_vao_);
+            OpenGL3::glDeleteVertexArrays_(1, &this->cursor_vao_);
         }
         if (this->cursor_vbo_ != 0) {
-            this->glDeleteBuffers_(1, &this->cursor_vbo_);
+            OpenGL3::glDeleteBuffers_(1, &this->cursor_vbo_);
         }
         if (this->terrain_program_ != 0) {
-            this->glDeleteProgram_(this->terrain_program_);
+            OpenGL3::glDeleteProgram_(this->terrain_program_);
         }
         if (this->cursor_program_ != 0) {
-            this->glDeleteProgram_(this->cursor_program_);
+            OpenGL3::glDeleteProgram_(this->cursor_program_);
         }
         if (this->gui_program_ != 0) {
-            this->glDeleteProgram_(this->gui_program_);
+            OpenGL3::glDeleteProgram_(this->gui_program_);
         }
         if (this->video_program_ != 0) {
-            this->glDeleteProgram_(this->video_program_);
+            OpenGL3::glDeleteProgram_(this->video_program_);
         }
         if (this->video_vao_ != 0) {
-            this->glDeleteVertexArrays_(1, &this->video_vao_);
+            OpenGL3::glDeleteVertexArrays_(1, &this->video_vao_);
         }
         if (this->video_vbo_ != 0) {
-            this->glDeleteBuffers_(1, &this->video_vbo_);
+            OpenGL3::glDeleteBuffers_(1, &this->video_vbo_);
         }
         if (this->video_idx_tex_ != 0) {
             glDeleteTextures(1, &this->video_idx_tex_);
@@ -575,7 +616,7 @@ void OpenGL3Presenter::Shutdown() {
     this->video_vbo_ = 0;
     this->video_idx_tex_ = 0;
     this->video_pal_tex_ = 0;
-    this->glReadPixels_ = nullptr;
+    OpenGL3::glReadPixels_ = nullptr;
 
     this->initialized_ = false;
 }
@@ -634,7 +675,7 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
 }
 
 bool OpenGL3Presenter::CaptureFrame(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) {
-    if (!this->initialized_ || width <= 0 || height <= 0 || this->glReadPixels_ == nullptr) {
+    if (!this->initialized_ || width <= 0 || height <= 0 || OpenGL3::glReadPixels_ == nullptr) {
         return false;
     }
     if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
@@ -648,7 +689,7 @@ bool OpenGL3Presenter::CaptureFrame(int32_t width, int32_t height, std::vector<u
 
     std::vector<uint8_t> bottom_up(static_cast<size_t>(width) * static_cast<size_t>(height) * 4u);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    this->glReadPixels_(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, bottom_up.data());
+    OpenGL3::glReadPixels_(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, bottom_up.data());
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
 
     out_rgba.resize(bottom_up.size());
@@ -667,7 +708,7 @@ bool OpenGL3Presenter::CaptureFrame(int32_t width, int32_t height, std::vector<u
 void OpenGL3Presenter::DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOverlay* cursor) {
     // Clear the entire screen to black at the start of each frame so UI elements
     // don't leave traces when they don't cover the full screen.
-    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
@@ -675,13 +716,13 @@ void OpenGL3Presenter::DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOv
     GLuint terrain_tex = GetTerrainGL3().terrain_texture();
     bool terrain_ready = (terrain_tex != 0 && GetTerrainGL3().initialized() && this->terrain_program_ != 0);
     if (terrain_ready) {
-        this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-        this->glUseProgram_(this->terrain_program_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        OpenGL3::glUseProgram_(this->terrain_program_);
         if (this->terrain_tex_loc_ >= 0) {
-            this->glUniform1i_(this->terrain_tex_loc_, 0);
+            OpenGL3::glUniform1i_(this->terrain_tex_loc_, 0);
         }
-        this->glBindVertexArray_(this->vao_);
-        this->glActiveTexture_(GL_TEXTURE0);
+        OpenGL3::glBindVertexArray_(this->vao_);
+        OpenGL3::glActiveTexture_(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, terrain_tex);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -694,13 +735,13 @@ void OpenGL3Presenter::DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOv
     GLuint gui_tex = GetTerrainGL3().gui_texture();
     bool gui_ready = (gui_tex != 0 && this->gui_program_ != 0);
     if (gui_ready) {
-        this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-        this->glUseProgram_(this->gui_program_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+        OpenGL3::glUseProgram_(this->gui_program_);
         if (this->gui_tex_loc_ >= 0) {
-            this->glUniform1i_(this->gui_tex_loc_, 0);
+            OpenGL3::glUniform1i_(this->gui_tex_loc_, 0);
         }
-        this->glBindVertexArray_(this->vao_);
-        this->glActiveTexture_(GL_TEXTURE0);
+        OpenGL3::glBindVertexArray_(this->vao_);
+        OpenGL3::glActiveTexture_(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, gui_tex);
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -715,8 +756,8 @@ void OpenGL3Presenter::DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOv
 
     this->DrawCursorOverlay(src_w, src_h, src_w, src_h, cursor);
 
-    this->glBindVertexArray_(0);
-    this->glUseProgram_(0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glUseProgram_(0);
 }
 
 void OpenGL3Presenter::ResizeCursorAtlas(int32_t new_size) {
@@ -834,41 +875,41 @@ void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t d
             0.0f, 1.0f,
             1.0f, 1.0f,
         };
-        glGenVertexArrays_(1, &this->cursor_vao_);
-        glBindVertexArray_(this->cursor_vao_);
-        glGenBuffers_(1, &this->cursor_vbo_);
-        glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
-        glBufferData_(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
-        glEnableVertexAttribArray_(0);
-        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
-        glBindVertexArray_(0);
-        glBindBuffer_(GL_ARRAY_BUFFER, 0);
+        OpenGL3::glGenVertexArrays_(1, &this->cursor_vao_);
+        OpenGL3::glBindVertexArray_(this->cursor_vao_);
+        OpenGL3::glGenBuffers_(1, &this->cursor_vbo_);
+        OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
+        OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
+        OpenGL3::glEnableVertexAttribArray_(0);
+        OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+        OpenGL3::glBindVertexArray_(0);
+        OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
     }
 
     /* Draw on the default framebuffer (screen). */
-    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
 
-    this->glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, this->cursor_atlas_tex_);
-    glBindVertexArray_(this->cursor_vao_);
+    OpenGL3::glBindVertexArray_(this->cursor_vao_);
 
-    this->glUseProgram_(this->cursor_program_);
+    OpenGL3::glUseProgram_(this->cursor_program_);
     if (this->cursor_tex_loc_ >= 0) {
-        this->glUniform1i_(this->cursor_tex_loc_, 0);
+        OpenGL3::glUniform1i_(this->cursor_tex_loc_, 0);
     }
     if (this->cursor_rect_loc_ >= 0) {
-        this->glUniform4f_(this->cursor_rect_loc_,
+        OpenGL3::glUniform4f_(this->cursor_rect_loc_,
                            (float)cursor->draw_x, (float)cursor->draw_y,
                            (float)cursor->width, (float)cursor->height);
     }
     if (this->cursor_screen_loc_ >= 0) {
-        this->glUniform4f_(this->cursor_screen_loc_, (float)src_w, (float)src_h, 0.0f, 0.0f);
+        OpenGL3::glUniform4f_(this->cursor_screen_loc_, (float)src_w, (float)src_h, 0.0f, 0.0f);
     }
     if (this->cursor_uv_loc_ >= 0) {
         const float inv = 1.0f / (float)this->cursor_atlas_size_;
-        this->glUniform4f_(this->cursor_uv_loc_,
+        OpenGL3::glUniform4f_(this->cursor_uv_loc_,
                            (float)ax * inv, (float)ay * inv,
                            (float)(ax + cursor->width) * inv,
                            (float)(ay + cursor->height) * inv);
@@ -879,8 +920,8 @@ void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t d
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glDisable(GL_BLEND);
 
-    glBindVertexArray_(0);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 // Compile the Smacker video overlay program: samples an R8 index texture and a
@@ -921,57 +962,57 @@ GLuint OpenGL3Presenter::CompileVideoProgram() {
         "}\n";
 
     GLint ok = GL_TRUE;
-    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
-    glShaderSource_(vs, 1, &kVideoVS, nullptr);
-    glCompileShader_(vs);
-    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
+    GLuint vs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+    OpenGL3::glShaderSource_(vs, 1, &kVideoVS, nullptr);
+    OpenGL3::glCompileShader_(vs);
+    OpenGL3::glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
 #ifdef A2CLIENT
         std::vector<char> log(1);
         GLint len = 0;
-        glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
         log.resize(len > 0 ? (size_t)len : 1);
-        glGetShaderInfoLog_(vs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(vs, len, nullptr, log.data());
         log_format("Presenter: video vertex shader compile log:\n%s\n", log.data());
 #endif
-        glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(vs);
         return 0;
     }
 
-    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
-    glShaderSource_(fs, 1, &kVideoFS, nullptr);
-    glCompileShader_(fs);
-    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
+    GLuint fs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+    OpenGL3::glShaderSource_(fs, 1, &kVideoFS, nullptr);
+    OpenGL3::glCompileShader_(fs);
+    OpenGL3::glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
 #ifdef A2CLIENT
         std::vector<char> log(1);
         GLint len = 0;
-        glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
         log.resize(len > 0 ? (size_t)len : 1);
-        glGetShaderInfoLog_(fs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(fs, len, nullptr, log.data());
         log_format("Presenter: video fragment shader compile log:\n%s\n", log.data());
 #endif
-        glDeleteShader_(fs);
-        glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(fs);
+        OpenGL3::glDeleteShader_(vs);
         return 0;
     }
 
-    GLuint prog = glCreateProgram_();
-    glAttachShader_(prog, vs);
-    glAttachShader_(prog, fs);
-    glLinkProgram_(prog);
-    glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
-    glDeleteShader_(vs);
-    glDeleteShader_(fs);
+    GLuint prog = OpenGL3::glCreateProgram_();
+    OpenGL3::glAttachShader_(prog, vs);
+    OpenGL3::glAttachShader_(prog, fs);
+    OpenGL3::glLinkProgram_(prog);
+    OpenGL3::glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
+    OpenGL3::glDeleteShader_(vs);
+    OpenGL3::glDeleteShader_(fs);
     if (ok != GL_TRUE) {
 #ifdef A2CLIENT
         GLint len = 0;
-        glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? (size_t)len : 1);
-        glGetProgramInfoLog_(prog, len, nullptr, log.data());
+        OpenGL3::glGetProgramInfoLog_(prog, len, nullptr, log.data());
         log_format("Presenter: video program link log:\n%s\n", log.data());
 #endif
-        glDeleteProgram_(prog);
+        OpenGL3::glDeleteProgram_(prog);
         return 0;
     }
     return prog;
@@ -1048,59 +1089,59 @@ void OpenGL3Presenter::DrawVideoOverlay(int32_t src_w, int32_t src_h) {
         nx1, ny0, x1, y0,  // TR
     };
 
-    this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-    this->glUseProgram_(this->video_program_);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
+    OpenGL3::glUseProgram_(this->video_program_);
 
     if (this->video_vao_ == 0) {
-        this->glGenVertexArrays_(1, &this->video_vao_);
-        this->glGenBuffers_(1, &this->video_vbo_);
-        this->glBindVertexArray_(this->video_vao_);
-        this->glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
-        this->glEnableVertexAttribArray_(0);
-        this->glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
-        this->glEnableVertexAttribArray_(1);
-        this->glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
-        this->glBindVertexArray_(0);
+        OpenGL3::glGenVertexArrays_(1, &this->video_vao_);
+        OpenGL3::glGenBuffers_(1, &this->video_vbo_);
+        OpenGL3::glBindVertexArray_(this->video_vao_);
+        OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
+        OpenGL3::glEnableVertexAttribArray_(0);
+        OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+        OpenGL3::glEnableVertexAttribArray_(1);
+        OpenGL3::glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+        OpenGL3::glBindVertexArray_(0);
     }
-    this->glBindVertexArray_(this->video_vao_);
-    this->glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
-    this->glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
+    OpenGL3::glBindVertexArray_(this->video_vao_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, this->video_vbo_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
 
-    GLint loc = this->glGetUniformLocation_(this->video_program_, "idx_tex");
+    GLint loc = OpenGL3::glGetUniformLocation_(this->video_program_, "idx_tex");
     if (loc >= 0) {
-        this->glUniform1i_(loc, 0);
+        OpenGL3::glUniform1i_(loc, 0);
     }
-    loc = this->glGetUniformLocation_(this->video_program_, "pal_tex");
+    loc = OpenGL3::glGetUniformLocation_(this->video_program_, "pal_tex");
     if (loc >= 0) {
-        this->glUniform1i_(loc, 1);
+        OpenGL3::glUniform1i_(loc, 1);
     }
-    loc = this->glGetUniformLocation_(this->video_program_, "frame_size");
+    loc = OpenGL3::glGetUniformLocation_(this->video_program_, "frame_size");
     if (loc >= 0) {
-        this->glUniform4f_(loc, (float)v.frame_w, (float)v.frame_h, 0.0f, 0.0f);
+        OpenGL3::glUniform4f_(loc, (float)v.frame_w, (float)v.frame_h, 0.0f, 0.0f);
     }
-    loc = this->glGetUniformLocation_(this->video_program_, "mapping");
+    loc = OpenGL3::glGetUniformLocation_(this->video_program_, "mapping");
     if (loc >= 0) {
-        this->glUniform4f_(loc, (float)v.src_x, (float)v.src_y, (float)v.dest_x, (float)v.dest_y);
+        OpenGL3::glUniform4f_(loc, (float)v.src_x, (float)v.src_y, (float)v.dest_x, (float)v.dest_y);
     }
-    loc = this->glGetUniformLocation_(this->video_program_, "scale");
+    loc = OpenGL3::glGetUniformLocation_(this->video_program_, "scale");
     if (loc >= 0) {
-        this->glUniform1f_(loc, (float)v.scale);
+        OpenGL3::glUniform1f_(loc, (float)v.scale);
     }
 
-    this->glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, this->video_idx_tex_);
-    this->glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, this->video_pal_tex_);
 
     glDisable(GL_BLEND);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 
-    this->glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, 0);
-    this->glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
-    this->glBindVertexArray_(this->vao_);
-    this->glUseProgram_(0);
+    OpenGL3::glBindVertexArray_(this->vao_);
+    OpenGL3::glUseProgram_(0);
 }
 
 // ============================================================================

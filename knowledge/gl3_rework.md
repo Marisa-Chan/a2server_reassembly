@@ -252,3 +252,23 @@
 
 ### Build
 `cmake --build build-win` → EXIT 0, 0 errors.
+
+## D.5c: Единый набор OpenGL-функций (namespace OpenGL3) (2026-12-28)
+
+### Что сделано
+- Все OpenGL-функции, нужные `SpriteGL3`, `TerrainGL3` и `OpenGL3Presenter`,
+  собраны в один набор: новые typedef'ы и `extern`-объявления вынесены в
+  новый header `src/gfx_gl_static.h` в `namespace OpenGL3`
+  (имена переменных прежние: `glGenTextures_` и т.п.).
+- Определения размещены в `gfx_presenter_gl3.cpp` (namespace `OpenGL3`);
+  загрузка всех функций выполняется один раз в `OpenGL3Presenter::Init`
+  через `SDL_GL_GetProcAddress`.
+- Удалены дубли: членские переменные и typedef'ы из классов
+  `SpriteGL3` (`gfx_sprite_gl3.h`), `TerrainGL3` (`gfx_terrain_gl3.h`) и
+  `OpenGL3Presenter` (`gfx_presenter_gl3.cpp`); удалены
+  `SpriteGL3::LoadGLFunctions()` / `TerrainGL3::LoadGLFunctions()`.
+- Все call-сайты в `gfx_sprite_gl3.cpp`, `gfx_terrain_gl3.cpp`,
+  `gfx_presenter_gl3.cpp` переведены на `OpenGL3::glXxx_`.
+
+### Build
+`cmake --build build-win` → EXIT 0, 0 errors.

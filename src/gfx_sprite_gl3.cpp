@@ -24,57 +24,8 @@ SpriteGL3::~SpriteGL3() {
     Shutdown();
 }
 
-#define SPRITE_GL_LOAD(member, procname, ptype) \
-    member = (ptype)SDL_GL_GetProcAddress(procname);
-
-void SpriteGL3::LoadGLFunctions() {
-    SPRITE_GL_LOAD(glBindFramebuffer_,         "glBindFramebuffer",         PFNGLBINDFRAMEBUFFERPROC);
-    SPRITE_GL_LOAD(glGenVertexArrays_,         "glGenVertexArrays",         PFNGLGENVERTEXARRAYSPROC);
-    SPRITE_GL_LOAD(glBindVertexArray_,         "glBindVertexArray",         PFNGLBINDVERTEXARRAYPROC);
-    SPRITE_GL_LOAD(glDeleteVertexArrays_,      "glDeleteVertexArrays",      PFNGLDELETEVERTEXARRAYSPROC);
-    SPRITE_GL_LOAD(glGenBuffers_,              "glGenBuffers",              PFNGLGENBUFFERSPROC);
-    SPRITE_GL_LOAD(glDeleteBuffers_,           "glDeleteBuffers",           PFNGLDELETEBUFFERSPROC);
-    SPRITE_GL_LOAD(glBindBuffer_,              "glBindBuffer",              PFNGLBINDBUFFERPROC);
-    SPRITE_GL_LOAD(glBufferData_,              "glBufferData",              PFNGLBUFFERDATAPROC);
-    SPRITE_GL_LOAD(glBufferSubData_,           "glBufferSubData",           PFNGLBUFFERSUBDATAPROC);
-    SPRITE_GL_LOAD(glEnableVertexAttribArray_, "glEnableVertexAttribArray", PFNGLENABLEVERTEXATTRIBARRAYPROC);
-    SPRITE_GL_LOAD(glVertexAttribPointer_,     "glVertexAttribPointer",     PFNGLVERTEXATTRIBPOINTERPROC);
-    SPRITE_GL_LOAD(glVertexAttribDivisor_,     "glVertexAttribDivisor",     PFNGLVERTEXATTRIBDIVISORPROC_T);
-    SPRITE_GL_LOAD(glCreateShader_,            "glCreateShader",            PFNGLCREATESHADERPROC);
-    SPRITE_GL_LOAD(glShaderSource_,            "glShaderSource",            PFNGLSHADERSOURCEPROC);
-    SPRITE_GL_LOAD(glCompileShader_,           "glCompileShader",           PFNGLCOMPILESHADERPROC);
-    SPRITE_GL_LOAD(glGetShaderiv_,             "glGetShaderiv",             PFNGLGETSHADERIVPROC);
-    SPRITE_GL_LOAD(glGetShaderInfoLog_,        "glGetShaderInfoLog",        PFNGLGETSHADERINFOLOGPROC);
-    SPRITE_GL_LOAD(glDeleteShader_,            "glDeleteShader",            PFNGLDELETESHADERPROC);
-    SPRITE_GL_LOAD(glCreateProgram_,           "glCreateProgram",           PFNGLCREATEPROGRAMPROC);
-    SPRITE_GL_LOAD(glAttachShader_,            "glAttachShader",            PFNGLATTACHSHADERPROC);
-    SPRITE_GL_LOAD(glLinkProgram_,             "glLinkProgram",             PFNGLLINKPROGRAMPROC);
-    SPRITE_GL_LOAD(glGetProgramiv_,            "glGetProgramiv",            PFNGLGETPROGRAMIVPROC);
-    SPRITE_GL_LOAD(glGetProgramInfoLog_,       "glGetProgramInfoLog",       PFNGLGETPROGRAMINFOLOGPROC);
-    SPRITE_GL_LOAD(glDeleteProgram_,           "glDeleteProgram",           PFNGLDELETEPROGRAMPROC);
-    SPRITE_GL_LOAD(glUseProgram_,              "glUseProgram",              PFNGLUSEPROGRAMPROC);
-    SPRITE_GL_LOAD(glGetUniformLocation_,      "glGetUniformLocation",      PFNGLGETUNIFORMLOCATIONPROC);
-    SPRITE_GL_LOAD(glUniform1i_,               "glUniform1i",               PFNGLUNIFORM1IPROC);
-    SPRITE_GL_LOAD(glUniform1f_,               "glUniform1f",               PFNGLUNIFORM1FPROC);
-    SPRITE_GL_LOAD(glUniform4f_,               "glUniform4f",               PFNGLUNIFORM4FPROC);
-    SPRITE_GL_LOAD(glUniform2f_,               "glUniform2f",               PFNGLUNIFORM2FPROC);
-    SPRITE_GL_LOAD(glGenTextures_,             "glGenTextures",             PFNGLGENTEXTURESPROC_T);
-    SPRITE_GL_LOAD(glDeleteTextures_,          "glDeleteTextures",          PFNGLDELETETEXTURESPROC_T);
-    SPRITE_GL_LOAD(glBindTexture_,             "glBindTexture",             PFNGLBINDTEXTUREPROC_T);
-    SPRITE_GL_LOAD(glTexParameteri_,           "glTexParameteri",           PFNGLTEXPARAMETERIPROC_T);
-    SPRITE_GL_LOAD(glTexImage2D_,              "glTexImage2D",              PFNGLTEXIMAGE2DPROC_T);
-    SPRITE_GL_LOAD(glTexSubImage2D_,           "glTexSubImage2D",           PFNGLTEXSUBIMAGE2DPROC_T);
-    SPRITE_GL_LOAD(glActiveTexture_,           "glActiveTexture",           PFNGLACTIVETEXTUREPROC);
-    SPRITE_GL_LOAD(glDrawArraysInstanced_,     "glDrawArraysInstanced",     PFNGLDRAWARRAYSINSTANCEDPROC_T);
-    SPRITE_GL_LOAD(glDrawArraysInstancedBaseInstance_, "glDrawArraysInstancedBaseInstance", PFNGLDRAWARRAYSINSTANCEDBASEINSTANCEPROC_T);
-    SPRITE_GL_LOAD(glDrawArrays_,              "glDrawArrays",              PFNGLDRAWARRAYSPROC_T);
-    SPRITE_GL_LOAD(glEnable_,                  "glEnable",                  PFNGLENABLEPROC_T);
-    SPRITE_GL_LOAD(glDisable_,                 "glDisable",                 PFNGLDISABLEPROC_T);
-    SPRITE_GL_LOAD(glBlendFunc_,               "glBlendFunc",               PFNGLBLENDFUNCPROC_T);
-}
-
 GLuint SpriteGL3::CompileShaders() {
-    if (!glCreateShader_ || !glCreateProgram_) return 0;
+    if (!OpenGL3::glCreateShader_ || !OpenGL3::glCreateProgram_) return 0;
 
     // ---------- Vertex shader ----------
     static const char* kVert =
@@ -207,52 +158,52 @@ GLuint SpriteGL3::CompileShaders() {
         "    fragColor = color;\n"
         "}\n";
 
-    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
-    glShaderSource_(vs, 1, &kVert, nullptr);
-    glCompileShader_(vs);
+    GLuint vs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+    OpenGL3::glShaderSource_(vs, 1, &kVert, nullptr);
+    OpenGL3::glCompileShader_(vs);
     GLint ok = 0;
-    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(vs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(vs, len, nullptr, log.data());
         log_format("[SpriteGL3] VS compile:\n%s\n", log.data());
-        glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(vs);
         return 0;
     }
 
-    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
-    glShaderSource_(fs, 1, &kFrag, nullptr);
-    glCompileShader_(fs);
+    GLuint fs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+    OpenGL3::glShaderSource_(fs, 1, &kFrag, nullptr);
+    OpenGL3::glCompileShader_(fs);
     ok = 0;
-    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(fs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(fs, len, nullptr, log.data());
         log_format("[SpriteGL3] FS compile:\n%s\n", log.data());
-        glDeleteShader_(vs);
-        glDeleteShader_(fs);
+        OpenGL3::glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(fs);
         return 0;
     }
 
-    GLuint prog = glCreateProgram_();
-    glAttachShader_(prog, vs);
-    glAttachShader_(prog, fs);
-    glLinkProgram_(prog);
+    GLuint prog = OpenGL3::glCreateProgram_();
+    OpenGL3::glAttachShader_(prog, vs);
+    OpenGL3::glAttachShader_(prog, fs);
+    OpenGL3::glLinkProgram_(prog);
     ok = 0;
-    glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
-    glDeleteShader_(vs);
-    glDeleteShader_(fs);
+    OpenGL3::glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
+    OpenGL3::glDeleteShader_(vs);
+    OpenGL3::glDeleteShader_(fs);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetProgramInfoLog_(prog, len, nullptr, log.data());
+        OpenGL3::glGetProgramInfoLog_(prog, len, nullptr, log.data());
         log_format("[SpriteGL3] Link:\n%s\n", log.data());
-        glDeleteProgram_(prog);
+        OpenGL3::glDeleteProgram_(prog);
         return 0;
     }
     return prog;
@@ -263,7 +214,7 @@ GLuint SpriteGL3::CompileShaders() {
 // Юнит-квад задаётся углами 0..1 (a_corner), позиция/размер — униформы в
 // экранных координатах (top-down), как в основном шейдере.
 GLuint SpriteGL3::CompileRawShaders() {
-    if (!glCreateShader_ || !glCreateProgram_) return 0;
+    if (!OpenGL3::glCreateShader_ || !OpenGL3::glCreateProgram_) return 0;
 
     static const char* kRawVert =
         "#version 330 core\n"
@@ -297,106 +248,106 @@ GLuint SpriteGL3::CompileRawShaders() {
         "    }\n"
         "}\n";
 
-    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
-    glShaderSource_(vs, 1, &kRawVert, nullptr);
-    glCompileShader_(vs);
+    GLuint vs = OpenGL3::glCreateShader_(GL_VERTEX_SHADER);
+    OpenGL3::glShaderSource_(vs, 1, &kRawVert, nullptr);
+    OpenGL3::glCompileShader_(vs);
     GLint ok = 0;
-    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(vs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(vs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(vs, len, nullptr, log.data());
         log_format("[SpriteGL3] RawVS compile:\n%s\n", log.data());
-        glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(vs);
         return 0;
     }
 
-    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
-    glShaderSource_(fs, 1, &kRawFrag, nullptr);
-    glCompileShader_(fs);
+    GLuint fs = OpenGL3::glCreateShader_(GL_FRAGMENT_SHADER);
+    OpenGL3::glShaderSource_(fs, 1, &kRawFrag, nullptr);
+    OpenGL3::glCompileShader_(fs);
     ok = 0;
-    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
+    OpenGL3::glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetShaderiv_(fs, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(fs, len, nullptr, log.data());
+        OpenGL3::glGetShaderInfoLog_(fs, len, nullptr, log.data());
         log_format("[SpriteGL3] RawFS compile:\n%s\n", log.data());
-        glDeleteShader_(vs);
-        glDeleteShader_(fs);
+        OpenGL3::glDeleteShader_(vs);
+        OpenGL3::glDeleteShader_(fs);
         return 0;
     }
 
-    GLuint prog = glCreateProgram_();
-    glAttachShader_(prog, vs);
-    glAttachShader_(prog, fs);
-    glLinkProgram_(prog);
+    GLuint prog = OpenGL3::glCreateProgram_();
+    OpenGL3::glAttachShader_(prog, vs);
+    OpenGL3::glAttachShader_(prog, fs);
+    OpenGL3::glLinkProgram_(prog);
     ok = 0;
-    glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
-    glDeleteShader_(vs);
-    glDeleteShader_(fs);
+    OpenGL3::glGetProgramiv_(prog, GL_LINK_STATUS, &ok);
+    OpenGL3::glDeleteShader_(vs);
+    OpenGL3::glDeleteShader_(fs);
     if (ok != GL_TRUE) {
         GLint len = 0;
-        glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
+        OpenGL3::glGetProgramiv_(prog, GL_INFO_LOG_LENGTH, &len);
         std::vector<char> log(len > 0 ? len : 1);
-        glGetProgramInfoLog_(prog, len, nullptr, log.data());
+        OpenGL3::glGetProgramInfoLog_(prog, len, nullptr, log.data());
         log_format("[SpriteGL3] RawLink:\n%s\n", log.data());
-        glDeleteProgram_(prog);
+        OpenGL3::glDeleteProgram_(prog);
         return 0;
     }
     return prog;
 }
 
 void SpriteGL3::EnsureAtlas16() {
-    if (!glGenTextures_ || !glBindTexture_ || !glTexImage2D_ || !glTexParameteri_) return;
+    if (!OpenGL3::glGenTextures_ || !OpenGL3::glBindTexture_ || !OpenGL3::glTexImage2D_ || !OpenGL3::glTexParameteri_) return;
     if (atlas16_tex_ != 0) return;
-    glGenTextures_(1, &atlas16_tex_);
-    glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glGenTextures_(1, &atlas16_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     atlas16_w_ = MAX_ATLAS_DIM;
     atlas16_h_ = MAX_ATLAS_DIM;
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, atlas16_w_, atlas16_h_, 0,
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, atlas16_w_, atlas16_h_, 0,
                   GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 }
 
 void SpriteGL3::EnsureAtlas8() {
-    if (!glGenTextures_ || !glBindTexture_ || !glTexImage2D_ || !glTexParameteri_) return;
+    if (!OpenGL3::glGenTextures_ || !OpenGL3::glBindTexture_ || !OpenGL3::glTexImage2D_ || !OpenGL3::glTexParameteri_) return;
     if (atlas8_tex_ != 0) return;
-    glGenTextures_(1, &atlas8_tex_);
-    glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glGenTextures_(1, &atlas8_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     atlas8_w_ = MAX_ATLAS_DIM;
     atlas8_h_ = MAX_ATLAS_DIM;
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG8, atlas8_w_, atlas8_h_, 0,
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RG8, atlas8_w_, atlas8_h_, 0,
                   GL_RG, GL_UNSIGNED_BYTE, nullptr);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 }
 
 void SpriteGL3::EnsurePaletteTex() {
-    if (!glGenTextures_ || !glBindTexture_ || !glTexImage2D_ || !glTexParameteri_) return;
+    if (!OpenGL3::glGenTextures_ || !OpenGL3::glBindTexture_ || !OpenGL3::glTexImage2D_ || !OpenGL3::glTexParameteri_) return;
     if (palette_tex_ != 0) return;
-    glGenTextures_(1, &palette_tex_);
-    glBindTexture_(GL_TEXTURE_2D, palette_tex_);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glGenTextures_(1, &palette_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, palette_tex_);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     // 256 columns x SPRITE_PALETTE_ROWS rows, RGBA8
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, 256, SPRITE_PALETTE_ROWS, 0,
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, 256, SPRITE_PALETTE_ROWS, 0,
                   GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 }
 
 void SpriteGL3::UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_t count) {
-    if (!glBindTexture_ || !glTexSubImage2D_ || !glActiveTexture_) return;
+    if (!OpenGL3::glBindTexture_ || !OpenGL3::glTexSubImage2D_ || !OpenGL3::glActiveTexture_) return;
     EnsurePaletteTex();
     if (palette_id < 0 || palette_id >= SPRITE_PALETTE_ROWS) return;
     if (!rgb565 || count <= 0) return;
@@ -427,11 +378,11 @@ void SpriteGL3::UploadPalette(int32_t palette_id, const uint16_t* rgb565, int32_
         row_data[i * 4 + 3] = 0;
     }
 
-    glBindTexture_(GL_TEXTURE_2D, palette_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, palette_tex_);
     // Row = palette_id, each texel = one palette index.  y = row.
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, palette_id, 256, 1,
+    OpenGL3::glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, palette_id, 256, 1,
                      GL_RGBA, GL_UNSIGNED_BYTE, row_data);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 }
 
 static uint64_t HashPaletteRow(const uint16_t* rgb565) {
@@ -521,9 +472,8 @@ int32_t SpriteGL3::RegisterTextPalette(const uint16_t* clr16) {
 bool SpriteGL3::Init() {
     if (initialized_) return true;
 
-    LoadGLFunctions();
-    if (!glBindFramebuffer_ || !glCreateProgram_ || !glGenTextures_ ||
-        !glGenVertexArrays_ || !glGenBuffers_ || !glDrawArraysInstanced_) {
+    if (!OpenGL3::glBindFramebuffer_ || !OpenGL3::glCreateProgram_ || !OpenGL3::glGenTextures_ ||
+        !OpenGL3::glGenVertexArrays_ || !OpenGL3::glGenBuffers_ || !OpenGL3::glDrawArraysInstanced_) {
         return false;
     }
 
@@ -531,10 +481,10 @@ bool SpriteGL3::Init() {
     if (program_ == 0) return false;
 
     // Get uniform locations.
-    u_atlas16_ = glGetUniformLocation_(program_, "u_atlas16");
-    u_atlas8_  = glGetUniformLocation_(program_, "u_atlas8");
-    u_palette_ = glGetUniformLocation_(program_, "u_palette");
-    u_screen_  = glGetUniformLocation_(program_, "u_screen");
+    u_atlas16_ = OpenGL3::glGetUniformLocation_(program_, "u_atlas16");
+    u_atlas8_  = OpenGL3::glGetUniformLocation_(program_, "u_atlas8");
+    u_palette_ = OpenGL3::glGetUniformLocation_(program_, "u_palette");
+    u_screen_  = OpenGL3::glGetUniformLocation_(program_, "u_screen");
 
     // ---------- Quad VAO ----------
     float quad[] = {
@@ -544,70 +494,70 @@ bool SpriteGL3::Init() {
         -1.0f,  1.0f, 0.0f, 0.0f,
          1.0f,  1.0f, 1.0f, 0.0f,
     };
-    glGenVertexArrays_(1, &vao_);
-    glBindVertexArray_(vao_);
+    OpenGL3::glGenVertexArrays_(1, &vao_);
+    OpenGL3::glBindVertexArray_(vao_);
 
-    glGenBuffers_(1, &vbo_quad_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_quad_);
-    glBufferData_(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
-    glEnableVertexAttribArray_(0);
-    glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
-    glEnableVertexAttribArray_(1);
-    glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
-    glVertexAttribDivisor_(0, 0);
-    glVertexAttribDivisor_(1, 0);
+    OpenGL3::glGenBuffers_(1, &vbo_quad_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_quad_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(quad), quad, GL_STATIC_DRAW);
+    OpenGL3::glEnableVertexAttribArray_(0);
+    OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+    OpenGL3::glEnableVertexAttribArray_(1);
+    OpenGL3::glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+    OpenGL3::glVertexAttribDivisor_(0, 0);
+    OpenGL3::glVertexAttribDivisor_(1, 0);
 
-    glGenBuffers_(1, &vbo_inst_);
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_inst_);
-    glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(SpriteInstance), nullptr, GL_STREAM_DRAW);
+    OpenGL3::glGenBuffers_(1, &vbo_inst_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_inst_);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, 4096 * sizeof(SpriteInstance), nullptr, GL_STREAM_DRAW);
     const size_t stride = sizeof(SpriteInstance);
     // location 2: i_pos (vec2)
-    glEnableVertexAttribArray_(2);
-    glVertexAttribPointer_(2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, x)));
-    glVertexAttribDivisor_(2, 1);
+    OpenGL3::glEnableVertexAttribArray_(2);
+    OpenGL3::glVertexAttribPointer_(2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, x)));
+    OpenGL3::glVertexAttribDivisor_(2, 1);
     // location 3: i_size (vec2)
-    glEnableVertexAttribArray_(3);
-    glVertexAttribPointer_(3, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, w)));
-    glVertexAttribDivisor_(3, 1);
+    OpenGL3::glEnableVertexAttribArray_(3);
+    OpenGL3::glVertexAttribPointer_(3, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, w)));
+    OpenGL3::glVertexAttribDivisor_(3, 1);
     // location 4: i_uv (vec4)
-    glEnableVertexAttribArray_(4);
-    glVertexAttribPointer_(4, 4, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, u0)));
-    glVertexAttribDivisor_(4, 1);
+    OpenGL3::glEnableVertexAttribArray_(4);
+    OpenGL3::glVertexAttribPointer_(4, 4, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, u0)));
+    OpenGL3::glVertexAttribDivisor_(4, 1);
     // location 5: i_color (vec4)
-    glEnableVertexAttribArray_(5);
-    glVertexAttribPointer_(5, 4, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, r)));
-    glVertexAttribDivisor_(5, 1);
+    OpenGL3::glEnableVertexAttribArray_(5);
+    OpenGL3::glVertexAttribPointer_(5, 4, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, r)));
+    OpenGL3::glVertexAttribDivisor_(5, 1);
     // location 6: i_shadow
-    glEnableVertexAttribArray_(6);
-    glVertexAttribPointer_(6, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, shadow_level)));
-    glVertexAttribDivisor_(6, 1);
+    OpenGL3::glEnableVertexAttribArray_(6);
+    OpenGL3::glVertexAttribPointer_(6, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, shadow_level)));
+    OpenGL3::glVertexAttribDivisor_(6, 1);
     // location 7: i_bright
-    glEnableVertexAttribArray_(7);
-    glVertexAttribPointer_(7, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, bright_level)));
-    glVertexAttribDivisor_(7, 1);
+    OpenGL3::glEnableVertexAttribArray_(7);
+    OpenGL3::glVertexAttribPointer_(7, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, bright_level)));
+    OpenGL3::glVertexAttribDivisor_(7, 1);
     // location 8: i_mode
-    glEnableVertexAttribArray_(8);
-    glVertexAttribPointer_(8, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, mode)));
-    glVertexAttribDivisor_(8, 1);
+    OpenGL3::glEnableVertexAttribArray_(8);
+    OpenGL3::glVertexAttribPointer_(8, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, mode)));
+    OpenGL3::glVertexAttribDivisor_(8, 1);
     // location 9: i_blend
-    glEnableVertexAttribArray_(9);
-    glVertexAttribPointer_(9, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, blend_mode)));
-    glVertexAttribDivisor_(9, 1);
+    OpenGL3::glEnableVertexAttribArray_(9);
+    OpenGL3::glVertexAttribPointer_(9, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, blend_mode)));
+    OpenGL3::glVertexAttribDivisor_(9, 1);
     // location 10: i_spr_type
-    glEnableVertexAttribArray_(10);
-    glVertexAttribPointer_(10, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, sprite_type)));
-    glVertexAttribDivisor_(10, 1);
+    OpenGL3::glEnableVertexAttribArray_(10);
+    OpenGL3::glVertexAttribPointer_(10, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, sprite_type)));
+    OpenGL3::glVertexAttribDivisor_(10, 1);
     // location 11: i_pal_id
-    glEnableVertexAttribArray_(11);
-    glVertexAttribPointer_(11, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, palette_id)));
-    glVertexAttribDivisor_(11, 1);
+    OpenGL3::glEnableVertexAttribArray_(11);
+    OpenGL3::glVertexAttribPointer_(11, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, palette_id)));
+    OpenGL3::glVertexAttribDivisor_(11, 1);
     // location 12: i_tilt
-    glEnableVertexAttribArray_(12);
-    glVertexAttribPointer_(12, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, tilt)));
-    glVertexAttribDivisor_(12, 1);
+    OpenGL3::glEnableVertexAttribArray_(12);
+    OpenGL3::glVertexAttribPointer_(12, 1, GL_FLOAT, GL_FALSE, stride, reinterpret_cast<void*>(offsetof(SpriteInstance, tilt)));
+    OpenGL3::glVertexAttribDivisor_(12, 1);
 
-    glBindVertexArray_(0);
-    glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
     // Create empty atlases + palette texture (lazily, but ensure objects exist).
     EnsureAtlas16();
@@ -617,11 +567,11 @@ bool SpriteGL3::Init() {
     // ---------- Raw-RGBA8 путь (Tangar-меню) ----------
     raw_program_ = CompileRawShaders();
     if (raw_program_ != 0) {
-        u_raw_screen_   = glGetUniformLocation_(raw_program_, "u_screen");
-        u_raw_pos_      = glGetUniformLocation_(raw_program_, "u_pos");
-        u_raw_size_     = glGetUniformLocation_(raw_program_, "u_size");
-        u_raw_tex_      = glGetUniformLocation_(raw_program_, "u_tex");
-        u_raw_alpha_test_ = glGetUniformLocation_(raw_program_, "u_alpha_test");
+        u_raw_screen_   = OpenGL3::glGetUniformLocation_(raw_program_, "u_screen");
+        u_raw_pos_      = OpenGL3::glGetUniformLocation_(raw_program_, "u_pos");
+        u_raw_size_     = OpenGL3::glGetUniformLocation_(raw_program_, "u_size");
+        u_raw_tex_      = OpenGL3::glGetUniformLocation_(raw_program_, "u_tex");
+        u_raw_alpha_test_ = OpenGL3::glGetUniformLocation_(raw_program_, "u_alpha_test");
 
         // Юнит-квад: углы 0..1 (TRIANGLE_STRIP: TL, TR, BL, BR).
         static const float raw_quad[] = {
@@ -630,15 +580,15 @@ bool SpriteGL3::Init() {
             0.0f, 1.0f,
             1.0f, 1.0f,
         };
-        glGenVertexArrays_(1, &raw_vao_);
-        glBindVertexArray_(raw_vao_);
-        glGenBuffers_(1, &raw_vbo_);
-        glBindBuffer_(GL_ARRAY_BUFFER, raw_vbo_);
-        glBufferData_(GL_ARRAY_BUFFER, sizeof(raw_quad), raw_quad, GL_STATIC_DRAW);
-        glEnableVertexAttribArray_(0);
-        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
-        glBindVertexArray_(0);
-        glBindBuffer_(GL_ARRAY_BUFFER, 0);
+        OpenGL3::glGenVertexArrays_(1, &raw_vao_);
+        OpenGL3::glBindVertexArray_(raw_vao_);
+        OpenGL3::glGenBuffers_(1, &raw_vbo_);
+        OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, raw_vbo_);
+        OpenGL3::glBufferData_(GL_ARRAY_BUFFER, sizeof(raw_quad), raw_quad, GL_STATIC_DRAW);
+        OpenGL3::glEnableVertexAttribArray_(0);
+        OpenGL3::glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), reinterpret_cast<void*>(0));
+        OpenGL3::glBindVertexArray_(0);
+        OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
     }
 
     initialized_ = true;
@@ -652,25 +602,25 @@ void SpriteGL3::Shutdown() {
     next_palette_row_ = 0;
 
     if (initialized_) {
-        if (vao_) { glDeleteVertexArrays_(1, &vao_); vao_ = 0; }
-        if (vbo_quad_) { glDeleteBuffers_(1, &vbo_quad_); vbo_quad_ = 0; }
-        if (vbo_inst_) { glDeleteBuffers_(1, &vbo_inst_); vbo_inst_ = 0; }
-        if (program_) { glDeleteProgram_(program_); program_ = 0; }
-        if (atlas16_tex_) { glDeleteTextures_(1, &atlas16_tex_); atlas16_tex_ = 0; }
-        if (atlas8_tex_)  { glDeleteTextures_(1, &atlas8_tex_);  atlas8_tex_  = 0; }
-        if (palette_tex_) { glDeleteTextures_(1, &palette_tex_); palette_tex_ = 0; }
-        if (raw_vao_) { glDeleteVertexArrays_(1, &raw_vao_); raw_vao_ = 0; }
-        if (raw_vbo_) { glDeleteBuffers_(1, &raw_vbo_); raw_vbo_ = 0; }
-        if (raw_program_) { glDeleteProgram_(raw_program_); raw_program_ = 0; }
+        if (vao_) { OpenGL3::glDeleteVertexArrays_(1, &vao_); vao_ = 0; }
+        if (vbo_quad_) { OpenGL3::glDeleteBuffers_(1, &vbo_quad_); vbo_quad_ = 0; }
+        if (vbo_inst_) { OpenGL3::glDeleteBuffers_(1, &vbo_inst_); vbo_inst_ = 0; }
+        if (program_) { OpenGL3::glDeleteProgram_(program_); program_ = 0; }
+        if (atlas16_tex_) { OpenGL3::glDeleteTextures_(1, &atlas16_tex_); atlas16_tex_ = 0; }
+        if (atlas8_tex_)  { OpenGL3::glDeleteTextures_(1, &atlas8_tex_);  atlas8_tex_  = 0; }
+        if (palette_tex_) { OpenGL3::glDeleteTextures_(1, &palette_tex_); palette_tex_ = 0; }
+        if (raw_vao_) { OpenGL3::glDeleteVertexArrays_(1, &raw_vao_); raw_vao_ = 0; }
+        if (raw_vbo_) { OpenGL3::glDeleteBuffers_(1, &raw_vbo_); raw_vbo_ = 0; }
+        if (raw_program_) { OpenGL3::glDeleteProgram_(raw_program_); raw_program_ = 0; }
         for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
             if (rgba_tex_cache_[i].tex != 0) {
-                glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
+                OpenGL3::glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
             }
         }
         rgba_tex_cache_.clear();
         for (size_t i = 0; i < stream_tex_cache_.size(); i++) {
             if (stream_tex_cache_[i].tex != 0) {
-                glDeleteTextures_(1, &stream_tex_cache_[i].tex);
+                OpenGL3::glDeleteTextures_(1, &stream_tex_cache_[i].tex);
             }
         }
         stream_tex_cache_.clear();
@@ -968,12 +918,12 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
         py = atlas8_cursor_y_;
     }
 
-    glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
+    OpenGL3::glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
                      fr.width, fr.height, GL_RG, GL_UNSIGNED_BYTE, fr.idx.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 
     *out_x = px;
     *out_y = py;
@@ -1017,12 +967,12 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
         py = atlas16_cursor_y_;
     }
 
-    glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
+    OpenGL3::glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
                      fr.width, fr.height, GL_RGBA, GL_UNSIGNED_BYTE, fr.rgba.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
 
     *out_x = px;
     *out_y = py;
@@ -1591,10 +1541,10 @@ void SpriteGL3::DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
         if (refresh) {
             DecodedFrame16 fr = DecodeBmp64ToRgba(bmp, masked);
             if (fr.width > 0 && fr.height > 0 && !fr.rgba.empty()) {
-                glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
-                glTexSubImage2D_(GL_TEXTURE_2D, 0, entry->atlas_x, entry->atlas_y,
+                OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
+                OpenGL3::glTexSubImage2D_(GL_TEXTURE_2D, 0, entry->atlas_x, entry->atlas_y,
                                  fr.width, fr.height, GL_RGBA, GL_UNSIGNED_BYTE, fr.rgba.data());
-                glBindTexture_(GL_TEXTURE_2D, 0);
+                OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
             }
         }
     } else {
@@ -1756,35 +1706,35 @@ void SpriteGL3::EndFrame() {
     // через SetRenderTarget (например GUI-слой). Внешний FBO вызывающий биндит
     // и настраивает сам, поэтому здесь только вьюпорт.
     if (render_fbo_ != 0) {
-        glBindFramebuffer_(GL_FRAMEBUFFER, render_fbo_);
+        OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, render_fbo_);
         glViewport(0, 0, screen_w_, screen_h_);
     } else {
         GetTerrainGL3().BindFramebuffer();
     }
 
-    glUseProgram_(program_);
-    glBindVertexArray_(vao_);
+    OpenGL3::glUseProgram_(program_);
+    OpenGL3::glBindVertexArray_(vao_);
 
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
-    if (u_atlas16_ >= 0) glUniform1i_(u_atlas16_, 0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
+    if (u_atlas16_ >= 0) OpenGL3::glUniform1i_(u_atlas16_, 0);
 
-    glActiveTexture_(GL_TEXTURE1);
-    glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
-    if (u_atlas8_ >= 0) glUniform1i_(u_atlas8_, 1);
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
+    if (u_atlas8_ >= 0) OpenGL3::glUniform1i_(u_atlas8_, 1);
 
-    glActiveTexture_(GL_TEXTURE2);
-    glBindTexture_(GL_TEXTURE_2D, palette_tex_);
-    if (u_palette_ >= 0) glUniform1i_(u_palette_, 2);
+    OpenGL3::glActiveTexture_(GL_TEXTURE2);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, palette_tex_);
+    if (u_palette_ >= 0) OpenGL3::glUniform1i_(u_palette_, 2);
 
     if (u_screen_ >= 0) {
-        glUniform2f_(u_screen_, (float)screen_w_, (float)screen_h_);
+        OpenGL3::glUniform2f_(u_screen_, (float)screen_w_, (float)screen_h_);
     }
 
     // Загружаем буфер инстансов один раз.
-    glBindBuffer_(GL_ARRAY_BUFFER, vbo_inst_);
+    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_inst_);
     size_t inst_bytes = instances_.size() * sizeof(SpriteInstance);
-    glBufferData_(GL_ARRAY_BUFFER, inst_bytes, instances_.data(), GL_STREAM_DRAW);
+    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, inst_bytes, instances_.data(), GL_STREAM_DRAW);
 
     glViewport(0, 0, screen_w_, screen_h_);
 
@@ -1800,42 +1750,42 @@ void SpriteGL3::EndFrame() {
 
         if (cur_blend == (float)SPRITE_BLEND_ALPHA) {
             glEnable(GL_BLEND);
-            glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            OpenGL3::glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         } else if (cur_blend == (float)SPRITE_BLEND_DST_MUL) {
             glEnable(GL_BLEND);
-            glBlendFunc_(GL_DST_COLOR, GL_ZERO);
+            OpenGL3::glBlendFunc_(GL_DST_COLOR, GL_ZERO);
         } else if (cur_blend == (float)SPRITE_BLEND_SCREEN) {
             glEnable(GL_BLEND);
-            glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
+            OpenGL3::glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
         } else if (cur_blend == (float)SPRITE_BLEND_PREMULT) {
             // 16-bit BlitRle16: dst' = premult_src.rgb + dst.rgb * (1 - src.a)
             glEnable(GL_BLEND);
-            glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+            OpenGL3::glBlendFunc_(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
         } else if (cur_blend == (float)SPRITE_BLEND_ADD) {
             glEnable(GL_BLEND);
-            glBlendFunc_(GL_ONE, GL_ONE);
+            OpenGL3::glBlendFunc_(GL_ONE, GL_ONE);
         }
 
-        if (glDrawArraysInstancedBaseInstance_) {
-            glDrawArraysInstancedBaseInstance_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count, (GLuint)i);
+        if (OpenGL3::glDrawArraysInstancedBaseInstance_) {
+            OpenGL3::glDrawArraysInstancedBaseInstance_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count, (GLuint)i);
         } else {
             // GL 3.3: base-instance недоступен. Перезаливаем только текущий
             // прогон, чтобы сохранить порядок и правильный blend для теней.
-            glBufferData_(GL_ARRAY_BUFFER, count * sizeof(SpriteInstance),
+            OpenGL3::glBufferData_(GL_ARRAY_BUFFER, count * sizeof(SpriteInstance),
                           instances_.data() + i, GL_STREAM_DRAW);
-            glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count);
+            OpenGL3::glDrawArraysInstanced_(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)count);
         }
         i = j;
     }
 
     glDisable(GL_BLEND);
-    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 2 (палитры)
-    glActiveTexture_(GL_TEXTURE1);
-    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 1 (8-бит атлас)
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, 0);          // unit 0 (16-бит атлас)
-    glBindVertexArray_(0);
-    glUseProgram_(0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);          // unit 2 (палитры)
+    OpenGL3::glActiveTexture_(GL_TEXTURE1);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);          // unit 1 (8-бит атлас)
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);          // unit 0 (16-бит атлас)
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glUseProgram_(0);
 
     instances_.clear();
 }
@@ -1848,7 +1798,7 @@ void SpriteGL3::EndFrame() {
 // в back surface (src-over-dst).
 // ---------------------------------------------------------------------------
 GLuint SpriteGL3::FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h) {
-    if (!glGenTextures_ || !glTexImage2D_ || !glTexParameteri_) return 0;
+    if (!OpenGL3::glGenTextures_ || !OpenGL3::glTexImage2D_ || !OpenGL3::glTexParameteri_) return 0;
     for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
         const RgbaTexEntry& e = rgba_tex_cache_[i];
         if (e.pixels == pixels && e.w == w && e.h == h) {
@@ -1856,15 +1806,15 @@ GLuint SpriteGL3::FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h) 
         }
     }
     GLuint tex = 0;
-    glGenTextures_(1, &tex);
-    glBindTexture_(GL_TEXTURE_2D, tex);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    OpenGL3::glGenTextures_(1, &tex);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, tex);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     // dword 0xAABBGGRR в little-endian памяти = байты [R,G,B,A] => GL_RGBA.
-    glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-    glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
     rgba_tex_cache_.push_back(RgbaTexEntry{pixels, w, h, tex});
     return tex;
 }
@@ -1872,8 +1822,8 @@ GLuint SpriteGL3::FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h) 
 void SpriteGL3::InvalidateRgbaTexture(const uint32_t* pixels) {
     for (size_t i = 0; i < rgba_tex_cache_.size(); i++) {
         if (rgba_tex_cache_[i].pixels == pixels) {
-            if (rgba_tex_cache_[i].tex != 0 && glDeleteTextures_ != nullptr) {
-                glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
+            if (rgba_tex_cache_[i].tex != 0 && OpenGL3::glDeleteTextures_ != nullptr) {
+                OpenGL3::glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
             }
             rgba_tex_cache_.erase(rgba_tex_cache_.begin() + (ptrdiff_t)i);
             return;
@@ -1884,7 +1834,7 @@ void SpriteGL3::InvalidateRgbaTexture(const uint32_t* pixels) {
 void SpriteGL3::DrawStreamRgbaTexture(const void* key, const uint32_t* pixels,
                                       int32_t w, int32_t h,
                                       int32_t dst_x, int32_t dst_y, bool update) {
-    if (!initialized_ || raw_program_ == 0 || !glDrawArrays_) return;
+    if (!initialized_ || raw_program_ == 0 || !OpenGL3::glDrawArrays_) return;
     if (key == nullptr || pixels == nullptr || w <= 0 || h <= 0) return;
     const GLuint gui_fbo = GetTerrainGL3().gui_fbo_id();
     if (gui_fbo == 0) return;
@@ -1897,68 +1847,68 @@ void SpriteGL3::DrawStreamRgbaTexture(const void* key, const uint32_t* pixels,
         }
     }
     GLuint tex = 0;
-    glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
     if (idx < 0) {
-        glGenTextures_(1, &tex);
-        glBindTexture_(GL_TEXTURE_2D, tex);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-        glBindTexture_(GL_TEXTURE_2D, 0);
+        OpenGL3::glGenTextures_(1, &tex);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, tex);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
         stream_tex_cache_.push_back(StreamTexEntry{key, w, h, tex});
     } else {
         StreamTexEntry& e = stream_tex_cache_[idx];
         if (e.w != w || e.h != h) {
-            if (e.tex != 0) glDeleteTextures_(1, &e.tex);
-            glGenTextures_(1, &e.tex);
-            glBindTexture_(GL_TEXTURE_2D, e.tex);
-            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-            glBindTexture_(GL_TEXTURE_2D, 0);
+            if (e.tex != 0) OpenGL3::glDeleteTextures_(1, &e.tex);
+            OpenGL3::glGenTextures_(1, &e.tex);
+            OpenGL3::glBindTexture_(GL_TEXTURE_2D, e.tex);
+            OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            OpenGL3::glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            OpenGL3::glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
             e.w = w;
             e.h = h;
         } else if (update) {
-            glBindTexture_(GL_TEXTURE_2D, e.tex);
-            glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-            glBindTexture_(GL_TEXTURE_2D, 0);
+            OpenGL3::glBindTexture_(GL_TEXTURE_2D, e.tex);
+            OpenGL3::glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
         }
         tex = e.tex;
     }
     if (tex == 0) return;
 
-    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
     glViewport(0, 0, screen_w_, screen_h_);
-    glUseProgram_(raw_program_);
-    glBindVertexArray_(raw_vao_);
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, tex);
-    if (u_raw_tex_ >= 0) glUniform1i_(u_raw_tex_, 0);
-    if (u_raw_screen_ >= 0) glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
-    if (u_raw_pos_ >= 0) glUniform2f_(u_raw_pos_, (float)dst_x, (float)dst_y);
-    if (u_raw_size_ >= 0) glUniform2f_(u_raw_size_, (float)w, (float)h);
+    OpenGL3::glUseProgram_(raw_program_);
+    OpenGL3::glBindVertexArray_(raw_vao_);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, tex);
+    if (u_raw_tex_ >= 0) OpenGL3::glUniform1i_(u_raw_tex_, 0);
+    if (u_raw_screen_ >= 0) OpenGL3::glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
+    if (u_raw_pos_ >= 0) OpenGL3::glUniform2f_(u_raw_pos_, (float)dst_x, (float)dst_y);
+    if (u_raw_size_ >= 0) OpenGL3::glUniform2f_(u_raw_size_, (float)w, (float)h);
     // Непрозрачный блит (как 16-битный CBmp64 путь): alpha-тест + alpha=1.
-    if (u_raw_alpha_test_ >= 0) glUniform1f_(u_raw_alpha_test_, 1.0f);
+    if (u_raw_alpha_test_ >= 0) OpenGL3::glUniform1f_(u_raw_alpha_test_, 1.0f);
 
     glEnable(GL_BLEND);
-    glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
+    OpenGL3::glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    OpenGL3::glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
     glDisable(GL_BLEND);
 
-    glBindVertexArray_(0);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glUseProgram_(0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glUseProgram_(0);
 }
 
 void SpriteGL3::ReleaseStreamRgbaTexture(const void* key) {
     for (size_t i = 0; i < stream_tex_cache_.size(); i++) {
         if (stream_tex_cache_[i].key == key) {
-            if (stream_tex_cache_[i].tex != 0 && glDeleteTextures_ != nullptr) {
-                glDeleteTextures_(1, &stream_tex_cache_[i].tex);
+            if (stream_tex_cache_[i].tex != 0 && OpenGL3::glDeleteTextures_ != nullptr) {
+                OpenGL3::glDeleteTextures_(1, &stream_tex_cache_[i].tex);
             }
             stream_tex_cache_.erase(stream_tex_cache_.begin() + (ptrdiff_t)i);
             return;
@@ -1970,7 +1920,7 @@ void SpriteGL3::DrawRgbaBuffer(const uint32_t* pixels, int32_t tex_w, int32_t te
                                int32_t x, int32_t y,
                                int32_t src_x, int32_t src_y, int32_t src_w, int32_t src_h,
                                bool no_alpha) {
-    if (!initialized_ || raw_program_ == 0 || !glDrawArrays_) return;
+    if (!initialized_ || raw_program_ == 0 || !OpenGL3::glDrawArrays_) return;
     if (pixels == nullptr || tex_w <= 0 || tex_h <= 0) return;
     if (src_x < 0) src_x = 0;
     if (src_y < 0) src_y = 0;
@@ -1984,26 +1934,26 @@ void SpriteGL3::DrawRgbaBuffer(const uint32_t* pixels, int32_t tex_w, int32_t te
     GLuint tex = FindRgbaTexture(pixels, tex_w, tex_h);
     if (tex == 0) return;
 
-    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
+    OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
     glViewport(0, 0, screen_w_, screen_h_);
 
-    glUseProgram_(raw_program_);
-    glBindVertexArray_(raw_vao_);
+    OpenGL3::glUseProgram_(raw_program_);
+    OpenGL3::glBindVertexArray_(raw_vao_);
 
-    glActiveTexture_(GL_TEXTURE0);
-    glBindTexture_(GL_TEXTURE_2D, tex);
-    if (u_raw_tex_ >= 0) glUniform1i_(u_raw_tex_, 0);
-    if (u_raw_screen_ >= 0) glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
-    if (u_raw_pos_ >= 0) glUniform2f_(u_raw_pos_, (float)x, (float)y);
-    if (u_raw_size_ >= 0) glUniform2f_(u_raw_size_, (float)src_w, (float)src_h);
-    if (u_raw_alpha_test_ >= 0) glUniform1f_(u_raw_alpha_test_, no_alpha ? 1.0f : 0.0f);
+    OpenGL3::glActiveTexture_(GL_TEXTURE0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, tex);
+    if (u_raw_tex_ >= 0) OpenGL3::glUniform1i_(u_raw_tex_, 0);
+    if (u_raw_screen_ >= 0) OpenGL3::glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
+    if (u_raw_pos_ >= 0) OpenGL3::glUniform2f_(u_raw_pos_, (float)x, (float)y);
+    if (u_raw_size_ >= 0) OpenGL3::glUniform2f_(u_raw_size_, (float)src_w, (float)src_h);
+    if (u_raw_alpha_test_ >= 0) OpenGL3::glUniform1f_(u_raw_alpha_test_, no_alpha ? 1.0f : 0.0f);
 
     glEnable(GL_BLEND);
-    glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
+    OpenGL3::glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    OpenGL3::glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
     glDisable(GL_BLEND);
 
-    glBindVertexArray_(0);
-    glBindTexture_(GL_TEXTURE_2D, 0);
-    glUseProgram_(0);
+    OpenGL3::glBindVertexArray_(0);
+    OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
+    OpenGL3::glUseProgram_(0);
 }
