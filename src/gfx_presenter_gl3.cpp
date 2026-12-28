@@ -22,6 +22,9 @@ public:
     ~OpenGL3Presenter() override;
 
     const char* Name() const override {return "rawgl3";};
+    // rawgl3 composites terrain FBO + GUI FBO + video + cursor on the GPU and
+    // does not consume the CPU RGB565 compose buffer.
+    bool RequiresComposeBuffer() const override { return false; }
     bool Init() override;
     void Shutdown() override;
     bool CanPresent(MainWindow* mwnd) const override;
@@ -33,9 +36,6 @@ public:
                  const GpuCursorOverlay* cursor) override;
 
 private:
-    bool CompileAndLinkShaders();
-    void RecreateTexture(int32_t w, int32_t h);
-    void UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect);
     void DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor);
     void DrawVideoOverlay(int32_t src_w, int32_t src_h);
     bool EnsureCursorAtlasEntry(const GpuCursorOverlay* cursor, int32_t* out_x, int32_t* out_y);
@@ -45,14 +45,12 @@ private:
     SDL_GLContext sdl_gl_context_ = nullptr;
 
     bool initialized_ = false;
-    GLuint program_ = 0;
     GLuint cursor_program_ = 0;
     GLuint terrain_program_ = 0;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
     GLuint terrain_vao_ = 0;
     GLuint terrain_vbo_ = 0;
-    GLuint texture_ = 0;
     // Отдельный атлас курсоров (premultiplied RGBA8): каждый кадр курсора
     // загружается в него один раз (по image_id) и больше не перезаливается.
     GLuint cursor_atlas_tex_ = 0;
@@ -75,19 +73,9 @@ private:
     GLint cursor_rect_loc_ = -1;
     GLint cursor_screen_loc_ = -1;
     GLint cursor_uv_loc_ = -1;
-    GLuint pbos_[2] = { 0, 0 };
-    int32_t cur_pbo_ = 0;
-    size_t pbo_size_ = 0;
-    int32_t tex_w_ = 0;
-    int32_t tex_h_ = 0;
-    int32_t surf_w_ = 0;
-    int32_t surf_h_ = 0;
-    int32_t rgba_buf_w_ = 0;
-    int32_t rgba_buf_h_ = 0;
-    uint8_t* rgba_buf_ = nullptr;
 
     GLint terrain_tex_loc_ = -1;
-    GLint opacity_loc_ = -1;
+    GLint gui_tex_loc_ = -1;
     GLuint gui_program_ = 0;   // композитинг GUI-слоя (RGBA8, настоящий alpha)
 
     // Smacker video overlay (topmost opaque pass): R8 index texture + 256x1
@@ -98,15 +86,10 @@ private:
     GLuint video_idx_tex_ = 0;
     GLuint video_pal_tex_ = 0;
 
-    static const char* kVertexShader;
-    static const char* kFragmentShader;
-
     // OpenGL 3.3 function pointers (loaded at Init time).
     PFNGLGENBUFFERSPROC              glGenBuffers_              = nullptr;
     PFNGLBINDBUFFERPROC              glBindBuffer_              = nullptr;
     PFNGLBUFFERDATAPROC              glBufferData_              = nullptr;
-    PFNGLMAPBUFFERRANGEPROC          glMapBufferRange_          = nullptr;
-    PFNGLUNMAPBUFFERPROC             glUnmapBuffer_             = nullptr;
     PFNGLDELETEBUFFERSPROC           glDeleteBuffers_           = nullptr;
 
     PFNGLGENVERTEXARRAYSPROC         glGenVertexArrays_         = nullptr;
@@ -144,13 +127,10 @@ private:
 
 OpenGL3Presenter::OpenGL3Presenter()
     : IGfxPresenter()
-    , program_(0)
     , vao_(0)
     , vbo_(0)
     , terrain_vao_(0)
     , terrain_vbo_(0)
-    , texture_(0)
-    , cur_pbo_(0)
     , initialized_(false)
 {
 }
@@ -210,9 +190,7 @@ bool OpenGL3Presenter::Init() {
     glGenBuffers_              = (PFNGLGENBUFFERSPROC)          SDL_GL_GetProcAddress("glGenBuffers");
     glBindBuffer_              = (PFNGLBINDBUFFERPROC)          SDL_GL_GetProcAddress("glBindBuffer");
     glBufferData_              = (PFNGLBUFFERDATAPROC)          SDL_GL_GetProcAddress("glBufferData");
-    glMapBufferRange_          = (PFNGLMAPBUFFERRANGEPROC)      SDL_GL_GetProcAddress("glMapBufferRange");
-    glUnmapBuffer_             = (PFNGLUNMAPBUFFERPROC)         SDL_GL_GetProcAddress("glUnmapBuffer");
-    glDeleteBuffers_           = (PFNGLDELETEBUFFERSPROC)      SDL_GL_GetProcAddress("glDeleteBuffers");
+    glDeleteBuffers_           = (PFNGLDELETEBUFFERSPROC)       SDL_GL_GetProcAddress("glDeleteBuffers");
     glGenVertexArrays_         = (PFNGLGENVERTEXARRAYSPROC)    SDL_GL_GetProcAddress("glGenVertexArrays");
     glBindVertexArray_         = (PFNGLBINDVERTEXARRAYPROC)    SDL_GL_GetProcAddress("glBindVertexArray");
     glDeleteVertexArrays_      = (PFNGLDELETEVERTEXARRAYSPROC) SDL_GL_GetProcAddress("glDeleteVertexArrays");
@@ -238,108 +216,7 @@ bool OpenGL3Presenter::Init() {
     glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)      SDL_GL_GetProcAddress("glActiveTexture");
     glBindFramebuffer_         = (PFNGLBINDFRAMEBUFFERPROC)    SDL_GL_GetProcAddress("glBindFramebuffer");
 
-    // ----- Vertex shader source (fullscreen quad) -----
-    static const char* kVertexShader =
-        "#version 330 core\n"
-        "layout(location = 0) in vec2 pos;\n"
-        "layout(location = 1) in vec2 uv;\n"
-        "out vec2 v_uv;\n"
-        "void main() {\n"
-        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
-        "    v_uv = uv;\n"
-        "}\n";
-
-    // ----- Fragment shader source (RGB565 -> 8-bit per channel) -----
-    static const char* kFragmentShader =
-        "#version 330 core\n"
-        "in vec2 v_uv;\n"
-        "out vec4 fragColor;\n"
-        "uniform sampler2D tex;\n"
-        "uniform float u_opacity;\n"
-        "void main() {\n"
-        "    float raw = texture(tex, v_uv).r * 65535.0;\n"
-        "    int p = int(raw + 0.5);\n"
-        "    int r = (p >> 11) & 31;\n"
-        "    int g = (p >> 5)  & 63;\n"
-        "    int b = p         & 31;\n"
-        "    vec3 c = vec3(float(r) / 31.0, float(g) / 63.0, float(b) / 31.0);\n"
-        // Key-color transparency: pure black = empty background -> transparent,
-        // so the GPU terrain below shows through. Units/UI stay opaque.
-        "    float a = (r == 0 && g == 0 && b == 0) ? 0.0 : 1.0;\n"
-        "    fragColor = vec4(c, a);\n"
-        "}\n";
-
-    // ----- Compile and link shaders -----
-    program_ = glCreateProgram_();
-    if (program_ == 0) {
-#ifdef A2CLIENT
-        log_format("Presenter: glCreateProgram failed\n");
-#endif
-        Shutdown();
-        return false;
-    }
-
-    GLuint vs = glCreateShader_(GL_VERTEX_SHADER);
-    glShaderSource_(vs, 1, &kVertexShader, nullptr);
-    glCompileShader_(vs);
     GLint ok = 0;
-    glGetShaderiv_(vs, GL_COMPILE_STATUS, &ok);
-    if (ok != GL_TRUE) {
-        GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(vs, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
-        log_format("Presenter: vertex shader compile log:\n%s\n", log.data());
-#endif
-        glDeleteShader_(vs);
-        glDeleteProgram_(program_);
-        program_ = 0;
-        Shutdown();
-        return false;
-    }
-
-    GLuint fs = glCreateShader_(GL_FRAGMENT_SHADER);
-    glShaderSource_(fs, 1, &kFragmentShader, nullptr);
-    glCompileShader_(fs);
-    ok = 0;
-    glGetShaderiv_(fs, GL_COMPILE_STATUS, &ok);
-    if (ok != GL_TRUE) {
-        GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetShaderInfoLog_(fs, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
-        log_format("Presenter: fragment shader compile log:\n%s\n", log.data());
-#endif
-        glDeleteShader_(vs);
-        glDeleteShader_(fs);
-        glDeleteProgram_(program_);
-        program_ = 0;
-        Shutdown();
-        return false;
-    }
-
-    glAttachShader_(program_, vs);
-    glAttachShader_(program_, fs);
-    glLinkProgram_(program_);
-    ok = 0;
-    glGetProgramiv_(program_, GL_LINK_STATUS, &ok);
-    glDeleteShader_(vs);
-    glDeleteShader_(fs);
-    if (ok != GL_TRUE) {
-        GLint len = 0;
-        std::vector<char> log(len > 0 ? len : 1);
-        glGetProgramInfoLog_(program_, len > 0 ? len : 1, nullptr, log.data());
-#ifdef A2CLIENT
-        log_format("Presenter: program link log:\n%s\n", log.data());
-#endif
-        glDeleteProgram_(program_);
-        program_ = 0;
-        Shutdown();
-        return false;
-    }
-
-    // ----- Get uniform locations for program_ -----
-    opacity_loc_ = glGetUniformLocation_(program_, "u_opacity");
 
     // ----- Terrain background shader (RGBA8 -> RGB) -----
     static const char* kTerrainVertexShader =
@@ -486,6 +363,10 @@ bool OpenGL3Presenter::Init() {
         glDeleteShader_(gvs);
         glDeleteShader_(gfs);
     }
+    this->gui_tex_loc_ = -1;
+    if (gui_program_ != 0) {
+        this->gui_tex_loc_ = glGetUniformLocation_(gui_program_, "tex");
+    }
 
     // ----- VAO for terrain fullscreen quad (a_cid at location 0) -----
     float terrain_quad_cid[] = { 0.0f, 1.0f, 2.0f, 3.0f };
@@ -586,27 +467,6 @@ bool OpenGL3Presenter::Init() {
     glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
     glBindVertexArray_(0);
 
-    // ----- Single persistent NPOT texture storing raw RGB565 (16-bit per pixel).
-    // Color conversion happens in the fragment shader.
-    glGenTextures(1, &texture_);
-    glBindTexture(GL_TEXTURE_2D, texture_);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R16, 1, 1, 0, GL_RED, GL_UNSIGNED_SHORT, nullptr);
-    glBindTexture(GL_TEXTURE_2D, 0);
-
-    // ----- Double PBOs for async upload (CPU fills one while GPU reads the other). -----
-    glGenBuffers_(2, pbos_);
-    cur_pbo_ = 0;
-    pbo_size_ = 0;
-
-    // Allocate RGBA conversion buffer.
-    rgba_buf_w_ = 0;
-    rgba_buf_h_ = 0;
-    rgba_buf_ = nullptr;
-
     // Initialize the shader-based terrain renderer (rawgl3).  It shares the
     // same OpenGL 3.3 context and loads its own shaders / VAO / FBO here.
     if (!GetTerrainGL3().Init()) {
@@ -644,9 +504,6 @@ void OpenGL3Presenter::Shutdown() {
         if (this->terrain_vbo_ != 0) {
             this->glDeleteBuffers_(1, &this->terrain_vbo_);
         }
-        if (this->texture_ != 0) {
-            glDeleteTextures(1, &this->texture_);
-        }
         if (this->cursor_atlas_tex_ != 0) {
             glDeleteTextures(1, &this->cursor_atlas_tex_);
         }
@@ -655,12 +512,6 @@ void OpenGL3Presenter::Shutdown() {
         }
         if (this->cursor_vbo_ != 0) {
             this->glDeleteBuffers_(1, &this->cursor_vbo_);
-        }
-        if (this->pbos_[0] != 0 || this->pbos_[1] != 0) {
-            this->glDeleteBuffers_(2, this->pbos_);
-        }
-        if (this->program_ != 0) {
-            this->glDeleteProgram_(this->program_);
         }
         if (this->terrain_program_ != 0) {
             this->glDeleteProgram_(this->terrain_program_);
@@ -693,16 +544,10 @@ void OpenGL3Presenter::Shutdown() {
     SDL_GL_DestroyContext(this->sdl_gl_context_);
     this->sdl_gl_context_ = nullptr;
 
-    if (this->rgba_buf_ != nullptr) {
-        delete[] this->rgba_buf_;
-        this->rgba_buf_ = nullptr;
-    }
-
     this->vao_ = 0;
     this->vbo_ = 0;
     this->terrain_vao_ = 0;
     this->terrain_vbo_ = 0;
-    this->texture_ = 0;
     this->cursor_atlas_tex_ = 0;
     this->cursor_atlas_size_ = 0;
     this->cursor_atlas_x_ = 0;
@@ -715,8 +560,8 @@ void OpenGL3Presenter::Shutdown() {
     this->cursor_rect_loc_ = -1;
     this->cursor_screen_loc_ = -1;
     this->cursor_uv_loc_ = -1;
-    this->pbos_[0] = this->pbos_[1] = 0;
-    this->program_ = 0;
+    this->terrain_tex_loc_ = -1;
+    this->gui_tex_loc_ = -1;
     this->terrain_program_ = 0;
     this->cursor_program_ = 0;
     this->gui_program_ = 0;
@@ -726,11 +571,6 @@ void OpenGL3Presenter::Shutdown() {
     this->video_idx_tex_ = 0;
     this->video_pal_tex_ = 0;
 
-    this->tex_w_ = 0;
-    this->tex_h_ = 0;
-    this->surf_w_ = 0;
-    this->surf_h_ = 0;
-    this->pbo_size_ = 0;
     this->initialized_ = false;
 }
 
@@ -747,7 +587,10 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
                                const Rect& dirty_rect,
                                bool upload_frame,
                                const GpuCursorOverlay* cursor) {
-    if (!this->initialized_ || compose_buf.IsNull()) {
+    (void)compose_buf;
+    (void)dirty_rect;
+    (void)upload_frame;
+    if (!this->initialized_) {
         return;
     }
 
@@ -762,22 +605,7 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
         return;
     }
 
-    // Recreate texture if the screen size changed.
-    bool force_upload = false;
-    if (this->surf_w_ != src_w || this->surf_h_ != src_h || this->texture_ == 0) {
-        this->RecreateTexture(src_w, src_h);
-        force_upload = true;
-    }
-
-    if (upload_frame || force_upload) {
-        Rect r;
-        const Rect src_rect = force_upload ? screen_size : dirty_rect;
-        if (r.IntersectRect(&src_rect, &screen_size) && r.Width() > 0 && r.Height() > 0) {
-            this->UploadDirtyRect(compose_buf, r);
-            // Flip PBO: next frame CPU fills the other PBO while GPU may still consume the previous upload.
-            this->cur_pbo_ = 1 - this->cur_pbo_;
-        }
-    }
+    // No CPU compose-buffer upload here: rawgl3 presents GPU layers directly.
 
     // Set up the viewport.
     int32_t dst_w = (display_size.right > 0 && display_size.bottom > 0) ? display_size.right : src_w;
@@ -806,9 +634,8 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     if (terrain_ready) {
         this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
         this->glUseProgram_(this->terrain_program_);
-        GLint t_tex_loc = this->glGetUniformLocation_(this->terrain_program_, "tex");
-        if (t_tex_loc >= 0) {
-            this->glUniform1i_(t_tex_loc, 0);
+        if (this->terrain_tex_loc_ >= 0) {
+            this->glUniform1i_(this->terrain_tex_loc_, 0);
         }
         this->glBindVertexArray_(this->vao_);
         this->glActiveTexture_(GL_TEXTURE0);
@@ -826,9 +653,8 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     if (gui_ready) {
         this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
         this->glUseProgram_(this->gui_program_);
-        GLint g_tex_loc = this->glGetUniformLocation_(this->gui_program_, "tex");
-        if (g_tex_loc >= 0) {
-            this->glUniform1i_(g_tex_loc, 0);
+        if (this->gui_tex_loc_ >= 0) {
+            this->glUniform1i_(this->gui_tex_loc_, 0);
         }
         this->glBindVertexArray_(this->vao_);
         this->glActiveTexture_(GL_TEXTURE0);
@@ -1235,87 +1061,6 @@ void OpenGL3Presenter::DrawVideoOverlay(int32_t src_w, int32_t src_h) {
     glBindTexture(GL_TEXTURE_2D, 0);
     this->glBindVertexArray_(this->vao_);
     this->glUseProgram_(0);
-}
-
-bool OpenGL3Presenter::CompileAndLinkShaders() {
-    // This is now handled in Init(), kept for compatibility.
-    return program_ != 0;
-}
-
-void OpenGL3Presenter::RecreateTexture(int32_t w, int32_t h) {
-    if (texture_ != 0) {
-        glDeleteTextures(1, &texture_);
-    }
-    glGenTextures(1, &texture_);
-    glBindTexture(GL_TEXTURE_2D, texture_);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // NPOT texture storing raw RGB565 (16-bit per pixel).
-    // Color conversion happens in the fragment shader.
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R16, w, h, 0, GL_RED, GL_UNSIGNED_SHORT, nullptr);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    tex_w_ = w;
-    tex_h_ = h;
-    surf_w_ = w;
-    surf_h_ = h;
-}
-
-// Upload RGB565 dirty rect via PBO. Raw 16-bit RGB565 is stored in the texture
-// (GL_R16); color conversion happens in the fragment shader.
-void OpenGL3Presenter::UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect) {
-    const int32_t up_w = rect.Width();
-    const int32_t up_h = rect.Height();
-    if (up_w <= 0 || up_h <= 0) {
-        return;
-    }
-
-    const size_t dirty_bytes =
-        static_cast<size_t>(up_w) * static_cast<size_t>(up_h) * sizeof(uint16_t);
-
-    if (this->pbos_[0] == 0) {
-        this->glGenBuffers_(2, this->pbos_);
-    }
-
-    const int32_t cur_pbo = this->cur_pbo_;
-    this->glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, this->pbos_[cur_pbo]);
-
-    // Orphan only the dirty rect size so partial updates don't allocate/map a full-screen buffer.
-    this->glBufferData_(GL_PIXEL_UNPACK_BUFFER, dirty_bytes, nullptr, GL_STREAM_DRAW);
-
-    uint8_t* pbo_ptr = static_cast<uint8_t*>(this->glMapBufferRange_(
-        GL_PIXEL_UNPACK_BUFFER, 0, dirty_bytes,
-        GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
-    if (pbo_ptr != nullptr) {
-        const int32_t src_pitch = this->surf_w_;
-        const uint16_t* src_row = &compose_buf.At(rect.left, rect.top);
-        uint16_t* dst_row = reinterpret_cast<uint16_t*>(pbo_ptr);
-        if (up_w == src_pitch) {
-            std::memcpy(dst_row, src_row, dirty_bytes);
-        } else {
-            const size_t row_bytes = static_cast<size_t>(up_w) * sizeof(uint16_t);
-            for (int32_t y = 0; y < up_h; ++y) {
-                std::memcpy(dst_row, src_row, row_bytes);
-                src_row += src_pitch;
-                dst_row += up_w;
-            }
-        }
-        this->glUnmapBuffer_(GL_PIXEL_UNPACK_BUFFER);
-    }
-
-    // Tightly packed dirty rect starting at offset 0 of the PBO, uploaded to (rect.left, rect.top).
-    glBindTexture(GL_TEXTURE_2D, this->texture_);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 2);
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-    glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-    glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, rect.left, rect.top, up_w, up_h,
-                    GL_RED, GL_UNSIGNED_SHORT, nullptr);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glBindTexture(GL_TEXTURE_2D, 0);
-
-    this->glBindBuffer_(GL_PIXEL_UNPACK_BUFFER, 0);
 }
 
 // ============================================================================

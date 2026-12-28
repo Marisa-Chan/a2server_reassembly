@@ -319,6 +319,8 @@ void PresentFrameIfDirty(bool force) {
         }
     }
 
+    const bool needs_compose = g_active_presenter->RequiresComposeBuffer();
+
     MouseRenderSnapshot mouse_snap;
     const bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
     const bool need_software_cursor = mouse_snap.cursor_visible && !mouse_snap.gpu_cursor.visible;
@@ -333,7 +335,7 @@ void PresentFrameIfDirty(bool force) {
         return;
     }
 
-    if (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size()) {
+    if (needs_compose && (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size())) {
         return;
     }
 
@@ -437,7 +439,11 @@ void PresentFrameIfDirty(bool force) {
 #endif
         }
 
-        ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
+        // rawgl3 composits GPU layers directly: skip the CPU compose pass
+        // (back-surface copy, software cursor, overlays, build version).
+        if (needs_compose) {
+            ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
+        }
         g_compose_buf_valid = true;
         g_last_cursor_rect = new_cursor_rect;
         g_had_cursor = need_software_cursor;
@@ -3352,7 +3358,10 @@ int32_t SetLogicalCursorPos(int32_t x, int32_t y) {
 }
 
 void PresentPrimarySurfaceRect(const Rect& rect, bool upload_frame, const GpuCursorOverlay* cursor) {
-    if (g_IsServer != 0 || g_compose_buf.IsNull() || g_active_presenter == nullptr) {
+    if (g_IsServer != 0 || g_active_presenter == nullptr) {
+        return;
+    }
+    if (g_active_presenter->RequiresComposeBuffer() && g_compose_buf.IsNull()) {
         return;
     }
 

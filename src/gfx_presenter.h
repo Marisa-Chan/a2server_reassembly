@@ -70,6 +70,11 @@ public:
     // Whether the presenter should render this frame given the current window state.
     virtual bool CanPresent(MainWindow* mwnd) const = 0;
 
+    // Whether Present consumes the CPU RGB565 compose buffer. Presenters that
+    // composite GPU layers directly (rawgl3) return false so PresentFrameIfDirty
+    // can skip ComposePresentBuffer entirely. CPU presenters keep the old path.
+    virtual bool RequiresComposeBuffer() const { return true; }
+
     // Present compose_buf (logical screen_size, 16-bit RGB565), optionally skipping the screen
     // texture upload when only the GPU cursor overlay changed.
     virtual void Present(const Vector2D<uint16_t>& compose_buf,
