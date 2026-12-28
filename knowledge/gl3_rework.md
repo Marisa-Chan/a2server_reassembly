@@ -278,3 +278,34 @@
 - В `SpriteGL3::EndFrame` было два `glViewport(0, 0, screen_w_, screen_h_)`:
   один в ветке `render_fbo_ != 0` и один безусловный после загрузки
   инстанс-буфера. Убран первый (поведение не меняется: значение то же).
+
+## D.5e-2: Fix sprite UV coordinate corruption from free-slot atlas reuse (2026-12-28)
+
+### Problem
+After the D.5b atlas redistribution commit (`3023b1ef`), some sprites began behaving strangely: they would suddenly be replaced by other sprites, or exhibit corrupted UV coordinates. This was most visible when many sprites were on screen.
+
+### Root Cause
+In `SpriteGL3::UploadFrame8ToAtlas()` and `SpriteGL3::UploadFrame16ToAtlas()`, when a free slot from the frame cache was reused (`by_free = true`), the atlas cursor (`atlas8_cursor_x_`/`atlas8_row_h_` or `atlas16_cursor_x_`/`atlas16_row_h_`) was **not** advanced. 
+
+This caused subsequent sprites in the same frame to be positioned at the same atlas coordinates as the reused free slot, resulting in:
+- Overlapping texture data in the atlas
+- Sprites visually replacing earlier ones
+- Incorrect UV mapping (visible as stretched/wrong portions of sprites)
+
+### Fix
+Modified both `UploadFrame8ToAtlas` and `UploadFrame16ToAtlas` to always advance the atlas cursor after uploading, even when a free slot was reused:
+
+```cpp
+// Always advance cursor after uploading, to prevent overlap with subsequent sprites.
+// (Even if a free slot was used, the cursor must advance so the next sprite
+//  doesn't land on the same position.)
+atlas8_cursor_x_ = px + fr.width;
+atlas8_row_h_ = std::max(atlas8_row_h_, fr.height);
+```
+
+Same applied for the 16-bit atlas variant.
+
+### Result
+- Sprites no longer overwrite each other in the atlas
+- UV coordinates are correct per-frame
+- Visual artifacts (sprite replacement, UV corruption) eliminated
