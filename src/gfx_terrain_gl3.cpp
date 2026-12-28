@@ -57,8 +57,6 @@ static const char* kTerrainVertexShader =
     "layout(location = 4) in vec4 i_dyn_light;       // (l0, l1, l2, l3)\n"
     "layout(location = 5) in vec4 i_static_duv;      // UV грязи (scorched) в dirt-атласе\n"
     "uniform vec2 u_screen;                          // (w, h)\n"
-    "uniform vec2 u_sun_dir;                         // направление солнца в экранном пространстве (нормализовано)\n"
-    "uniform float u_sun_elev;                       // возвышение солнца 0..1 (0 = горизонт, 1 = зенит)\n"
     "flat out vec4  f_h;\n"
     "flat out vec4  f_l;\n"
     "flat out vec4  f_uv;\n"
@@ -66,7 +64,6 @@ static const char* kTerrainVertexShader =
     "flat out float f_mode;\n"
     "flat out float f_dirt;\n"
     "flat out float f_x0, f_x1;\n"
-    "flat out float f_shadow;                        // коэфф. самозатенения ландшафта 0..1\n"
     "void main()\n"
     "{\n"
     "    float x0 = i_static_x_h01.x;\n"
@@ -99,14 +96,6 @@ static const char* kTerrainVertexShader =
     "    f_mode = i_static_uv1_md.z;\n"
     "    f_dirt = i_static_uv1_md.w;\n"
     "    f_x0 = x0; f_x1 = x1;\n"
-    "\n"
-    "    // --- самозатенение ландшафта (gradient-based) ---\n"
-    "    // Градиент высоты по тайлу (константный на всем тале, так как h — flat)\n"
-    "    float dh_dx = ((h1 - h0) + (h3 - h2)) / 64.0;   // средний уклон по X (на 32 пикселя тайла)\n"
-    "    float dh_dy = ((h2 - h0) + (h3 - h1)) / 64.0;   // средний уклон по Y\n"
-    "    vec3 normal = normalize(vec3(-dh_dx, -dh_dy, 1.0));\n"
-    "    vec3 sun  = normalize(vec3(u_sun_dir, u_sun_elev));\n"
-    "    f_shadow = clamp(dot(normal, sun), 0.15, 1.0);  // минимум 0.15 чтобы не было абсолютно чёрным\n"
     "}\n";
 
 // Параметрическое затемнение: точный перенос CPU-математики по каналам.
@@ -133,14 +122,12 @@ static const char* kTerrainFragmentShader =
     "flat in float f_mode;\n"
     "flat in float f_dirt;\n"
     "flat in float f_x0, f_x1;\n"
-    "flat in float f_shadow;\n"
     "out vec4 fragColor;\n"
     "uniform sampler2D u_atlas;      // RGB = исходный цвет пикселя, A = valid-флаг\n"
     "uniform sampler2D u_dirt_atlas; // RGB = грязь, A = idx != 0\n"
     "uniform vec2  u_screen;\n"
     "uniform vec4  u_clip;\n"
     "uniform vec3  u_delta;          // g_DeltaCLR r/g/b (0..255) — тонировка\n"
-    "uniform float u_shadow_strength; // сила самозатенения 0..1\n"
     "uniform float u_fow_pass;        // 1 = проход затемнения FOW поверх мира\n"
     "void main()\n"
     "{\n"
@@ -213,9 +200,6 @@ static const char* kTerrainFragmentShader =
     "    float lt = mix(l0, l1, t);\n"
     "    float lb = mix(l2, l3, t);\n"
     "    float L  = mix(lt, lb, vt);\n"
-    "\n"
-    "    // --- самозатенение ландшафта: тень от самого рельефа ---\n"
-    "    L += (1.0 - f_shadow) * u_shadow_strength * 32.0;\n"
     "    L = clamp(L, 0.0, 95.0);\n"
     "\n"
     "    // --- формула затемнения CPU (SetPalette mode 3), по каналам ---\n"
@@ -342,9 +326,6 @@ void TerrainGL3::Shutdown() {
     u_screen_loc_ = -1;
     u_clip_loc_ = -1;
     u_delta_loc_ = -1;
-    u_sun_dir_loc_ = -1;
-    u_sun_elev_loc_ = -1;
-    u_shadow_strength_loc_ = -1;
     u_fow_pass_loc_ = -1;
     u_grid_screen_loc_ = -1;
     u_grid_color_loc_ = -1;
@@ -520,9 +501,6 @@ void TerrainGL3::CompileShaders() {
         u_screen_loc_          = OpenGL3::glGetUniformLocation_(program_, "u_screen");
         u_clip_loc_            = OpenGL3::glGetUniformLocation_(program_, "u_clip");
         u_delta_loc_           = OpenGL3::glGetUniformLocation_(program_, "u_delta");
-        u_sun_dir_loc_         = OpenGL3::glGetUniformLocation_(program_, "u_sun_dir");
-        u_sun_elev_loc_        = OpenGL3::glGetUniformLocation_(program_, "u_sun_elev");
-        u_shadow_strength_loc_ = OpenGL3::glGetUniformLocation_(program_, "u_shadow_strength");
         u_fow_pass_loc_        = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
     }
     if (grid_program_ != 0) {
@@ -807,10 +785,6 @@ void TerrainGL3::Flush() {
                      (float)g_DeltaCLR.g,
                      (float)g_DeltaCLR.b);
     }
-    // Параметры солнца и самозатенение ландшафта.
-    if (u_sun_dir_loc_ >= 0) OpenGL3::glUniform2f_(u_sun_dir_loc_, sun_dir_x_, sun_dir_y_);
-    if (u_sun_elev_loc_ >= 0) OpenGL3::glUniform1f_(u_sun_elev_loc_, sun_elev_);
-    if (u_shadow_strength_loc_ >= 0) OpenGL3::glUniform1f_(u_shadow_strength_loc_, shadow_strength_);
     if (u_fow_pass_loc_ >= 0) OpenGL3::glUniform1f_(u_fow_pass_loc_, 0.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
@@ -1043,13 +1017,6 @@ void TerrainGL3::BindGuiFramebuffer() {
         OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo_);
         glViewport(0, 0, screen_w_, screen_h_);
     }
-}
-
-void TerrainGL3::SetSunParams(float sun_dir_x, float sun_dir_y, float sun_elev, float shadow_strength) {
-    sun_dir_x_ = sun_dir_x;
-    sun_dir_y_ = sun_dir_y;
-    sun_elev_ = sun_elev;
-    shadow_strength_ = shadow_strength;
 }
 
 TerrainGL3& GetTerrainGL3() {

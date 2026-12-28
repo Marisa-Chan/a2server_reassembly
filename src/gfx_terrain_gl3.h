@@ -136,12 +136,6 @@ public:
     void QueueDistort(int32_t x, int32_t y, const Rect& clip);
     void ApplyDistortRequests();
 
-    // Параметры солнца для самозатенения ландшафта.
-    // sun_dir — направление солнца в экранном пространстве (нормализованный 2D-вектор).
-    // sun_elev — возвышение солнца 0..1 (0 = горизонт, 1 = зенит).
-    // shadow_strength — сила эффекта самозатенения 0..1.
-    void SetSunParams(float sun_dir_x, float sun_dir_y, float sun_elev, float shadow_strength);
-
     // Закончить кадр: инстансед прорисовка во внутренний FBO (compose_buf
     // больше не читается — презентер показывает terrain_texture() как фон).
     Rect EndFrame(uint16_t* compose_buf, int32_t screen_w, int32_t screen_h);
@@ -186,9 +180,6 @@ private:
     GLint  u_screen_loc_ = -1;
     GLint  u_clip_loc_ = -1;
     GLint  u_delta_loc_ = -1;
-    GLint  u_sun_dir_loc_ = -1;
-    GLint  u_sun_elev_loc_ = -1;
-    GLint  u_shadow_strength_loc_ = -1;
     GLint  u_fow_pass_loc_ = -1;
 
     GLuint grid_program_ = 0;      // простой шейдер для линий сетки/отладки
@@ -237,11 +228,6 @@ private:
     int32_t static_tw_ = 0;
     int32_t static_th_ = 0;
     int32_t static_count_ = 0;
-
-    // Параметры солнца (устанавливаются каждый кадр перед Flush).
-    float sun_dir_x_ = 1.0f, sun_dir_y_ = 0.0f; // направление солнца (экранное пространство)
-    float sun_elev_ = 0.5f;                     // возвышение 0..1
-    float shadow_strength_ = 0.5f;              // сила самозатенения 0..1
 
     // Статические данные тайла (копируются в per-frame инстанс-буфер в порядке отрисовки).
     // Раскладка важна: loc3 читает (u1,v1,mode,dirt) начиная с offsetof(u1),
