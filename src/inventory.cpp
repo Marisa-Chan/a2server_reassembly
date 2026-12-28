@@ -23,6 +23,16 @@ Inventory::~Inventory() {
     this->items.clear();
 }
 
+uint16_t MergeStackCount(uint16_t* count, uint16_t add) {
+    uint32_t merged = static_cast<uint32_t>(*count) + add;
+    if (merged <= 0xFFFFu) {
+        *count = static_cast<uint16_t>(merged);
+        return 0;
+    }
+    *count = 0xFFFF;
+    return static_cast<uint16_t>(merged - 0xFFFFu);
+}
+
 // 551fa3 (client: 5337e4)
 void Inventory::PutItemIntoBagAtDefault(Item* item) {
     this->PutItemIntoBag(this->default_position, item);
@@ -41,12 +51,18 @@ void Inventory::PutItemIntoBag(int32_t pos, Item* item) {
         // Try to find an existing stackable item with the same item_id
         for (Item* existing : this->items) {
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0) {
-                // Stack them together
-                this->total_weight += item->weight * item->count;
-                existing->count += item->count;
-                existing->TokenID |= item->TokenID;
-                delete item;
-                return;
+                // Deviation from vanilla: cap the stack to 65535 items and carry the rest to a new stack.
+                uint16_t leftover = MergeStackCount(&existing->count, item->count);
+                uint16_t moved = item->count - leftover;
+                this->total_weight += item->weight * moved;
+                if (moved != 0) {
+                    existing->TokenID |= item->TokenID;
+                }
+                if (leftover == 0) {
+                    delete item;
+                    return;
+                }
+                item->count = leftover;
             }
         }
     }
@@ -84,12 +100,17 @@ void Inventory::AddItem(int32_t amount, Item* item) {
         // Try to find an existing stackable item with the same item_id and shelf id
         for (Item* existing : this->items) {
             if (existing->item_id == item->item_id && existing->IsSimpleItem() != 0 && existing->shelf_id == item->shelf_id) {
-                // Stack them together
-                this->total_weight += item->weight * item->count;
-                existing->count += item->count;
-                existing->TokenID |= item->TokenID;
-                delete item;
-                return;
+                uint16_t leftover = MergeStackCount(&existing->count, item->count);
+                uint16_t moved = item->count - leftover;
+                this->total_weight += item->weight * moved;
+                if (moved != 0) {
+                    existing->TokenID |= item->TokenID;
+                }
+                if (leftover == 0) {
+                    delete item;
+                    return;
+                }
+                item->count = leftover;
             }
         }
     }
@@ -126,7 +147,12 @@ void Inventory::TransferFrom(Inventory* src) {
     }
 
     while (true) {
-        Item* item = src->TakeItemAt(0, 1);
+        Item* next = src->PeekItemAt(0);
+        if (next == nullptr) {
+            break;
+        }
+        int32_t count = next->IsSimpleItem() ? 0xFFFF : 1;
+        Item* item = src->TakeItemAt(0, count);
         if (!item) {
             break;
         }

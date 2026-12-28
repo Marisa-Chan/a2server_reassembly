@@ -22,9 +22,13 @@ static const uint16_t mage_spells[] = { spell::fire_arrow, spell::lightning, spe
 void __cdecl StackItemInArray(std::vector<Item*>* arr, Item* item) {
     for (int32_t i = 0; i < IntSize(*arr); i++) {
         if (item->IsSimpleItem() != 0 && (*arr)[i]->IsSimilar(item)) {
-            (*arr)[i]->count += item->count;
-            delete item;
-            return;
+            // Deviation from vanilla: cap the stack to 65535 items and carry the rest to a new stack.
+            uint16_t leftover = MergeStackCount(&(*arr)[i]->count, item->count);
+            if (leftover == 0) {
+                delete item;
+                return;
+            }
+            item->count = leftover;
         }
     }
     arr->push_back(item);

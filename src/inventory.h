@@ -6,6 +6,10 @@
 #include "core/list_util.h"
 #include "item.h"
 
+// Merges `add` items into a stack `count`. Item counts are 16-bit in Item, in
+// saves and on the wire, so a stack holds at most 0xFFFF units. Returns the
+// number of items that did not fit.
+uint16_t MergeStackCount(uint16_t* count, uint16_t add);
 
 struct Inventory {
 public:

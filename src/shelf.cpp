@@ -79,10 +79,14 @@ int32_t CMultiShopShelf::AddItem(Item** item_ptr) {
 
     for (Item* existing : this->items) {
         if ((item->IsSimpleItem() && existing->IsSimilar(item)) || (!item->IsSimpleItem() && existing->count == 0 && existing->IsSimilar(item))) {
-            existing->count += item->count;
-            delete item;
-            *item_ptr = existing;
-            return 1;
+            // Deviation from vanilla: cap the stack to 65535 items and carry the rest to a new stack.
+            uint16_t leftover = MergeStackCount(&existing->count, item->count);
+            if (leftover == 0) {
+                delete item;
+                *item_ptr = existing;
+                return 1;
+            }
+            item->count = leftover;
         }
     }
 
