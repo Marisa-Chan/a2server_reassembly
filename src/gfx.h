@@ -1,6 +1,8 @@
 #pragma once
 
 #include <windows.h>
+#include <vector>
+#include <cstdint>
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -252,6 +254,9 @@ void UnloadGraphics(); // 47961c (client: 47d439)
 void FreeFontData(); // 460d7f (client: 464991)
 void FreeDDraw(); // 454219 (client: 457e59)
 void SaveScreenshot(); // 453d33 (client: 457973)
+// Capture current frame as top-down RGBA8 via the active GPU presenter. Returns
+// false for CPU presenters (callers fall back to CPU surfaces/compose buffer).
+bool GfxCaptureFrameRGBA(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba);
 void UnloadUnitGfxFiles(); // 47c6cd (client: 480587)
 void FlushRect(int32_t l, int32_t t, int32_t r, int32_t b); // 454a1e (client: 45865e)
 

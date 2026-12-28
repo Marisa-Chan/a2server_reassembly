@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 #include "core/geom.h"
 #include "2darray.h"
 
@@ -74,6 +75,16 @@ public:
     // composite GPU layers directly (rawgl3) return false so PresentFrameIfDirty
     // can skip ComposePresentBuffer entirely. CPU presenters keep the old path.
     virtual bool RequiresComposeBuffer() const { return true; }
+
+    // Capture the current frame as top-down RGBA8 (width*height*4 bytes). GPU
+    // presenters read back their composed scene; CPU presenters return false and
+    // callers keep using the CPU surfaces.
+    virtual bool CaptureFrame(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) {
+        (void)width;
+        (void)height;
+        (void)out_rgba;
+        return false;
+    }
 
     // Present compose_buf (logical screen_size, 16-bit RGB565), optionally skipping the screen
     // texture upload when only the GPU cursor overlay changed.

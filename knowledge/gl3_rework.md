@@ -137,3 +137,19 @@
 - `gfxFlushRect`: rawgl3 presenters (no compose buffer required) only union the
   dirty rect and mark the frame dirty; no CPU back→primary copy / lock.
 - Build: `cmake --build build-win` → EXIT 0, 0 errors. Runtime: Windows verification.
+
+## D.4: GPU screenshots (rawgl3) (2026-12-28)
+- `IGfxPresenter::CaptureFrame(width, height, std::vector<uint8_t>& rgba)` returns
+  top-down RGBA8; default returns false (CPU presenters keep old paths).
+- `OpenGL3Presenter::CaptureFrame`: renders the current terrain+GUI+video scene
+  into the default back buffer at logical resolution (no swap, no cursor —
+  parity with CPU screenshot `draw_cursor=false`), reads back via `glReadPixels`
+  (loaded at Init), flips to top-down and forces alpha 255.
+- `GfxCaptureFrameRGBA()` in `gfx.cpp` dispatches through the active presenter.
+- `SaveScreenshot`: uses GPU RGBA directly for PNG (A2CLIENT) or converts to
+  bottom-up BGR for BMP (non-client); CPU compose/surface conversion unchanged
+  when capture is unavailable.
+- `UnlockPrimarySurface` is skipped on rawgl3 flush; `gfxFlushRect` rawgl3 branch
+  now triggers `ProcLastScreenshot()`. `ProcLastScreenshot` converts GPU RGBA
+  to RGB565 for the HAT upload thread, falling back to CPU surface copy.
+- Build: `cmake --build build-win` → EXIT 0, 0 errors. Runtime: Windows verification.

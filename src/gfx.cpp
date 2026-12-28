@@ -3397,9 +3397,16 @@ void __cdecl gfxFlushRect(const Rect& rect) {
         // rawgl3 presenters composite GPU layers directly: no CPU back→primary
         // surface copy is needed, only dirty tracking/frame wakeup.
         if (g_active_presenter != nullptr && !g_active_presenter->RequiresComposeBuffer()) {
-            std::lock_guard<std::mutex> dlock(g_dirty_mutex);
-            UnionDirtyRect(g_dirty_rect, r);
+            {
+                std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+                UnionDirtyRect(g_dirty_rect, r);
+            }
             MarkFrameDirty();
+#ifdef A2CLIENT
+            // CPU path triggers ProcLastScreenshot from UnlockPrimarySurface;
+            // the rawgl3 flush skips primary-surface copies, so trigger it here.
+            tangar_client::ProcLastScreenshot();
+#endif
             return;
         }
 
@@ -5783,6 +5790,13 @@ void FreeDDraw() {
 }
 
 
+bool GfxCaptureFrameRGBA(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) {
+    if (g_IsServer != 0 || g_active_presenter == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    return g_active_presenter->CaptureFrame(width, height, out_rgba);
+}
+
 #ifdef A2CLIENT
 // Tangar SCREENSHOT_take (entry takeover of client 457973): save the frame as a
 // timestamped PNG (lodepng) instead of the retail numbered BMP. The surface is
@@ -5795,31 +5809,42 @@ void SaveScreenshot() {
     uint32_t* ndata = new uint32_t[si_width * si_height];
     uint32_t* ndatap = ndata;
 
-    uint8_t* sdata = (uint8_t*)g_selDrawBitmap.lpSurface;
-    uint32_t spitch = g_selDrawBitmap.lPitch;
-    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
-        MouseRenderSnapshot mouse_snap;
-        g_mousept.SnapshotRenderState(mouse_snap);
-        ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
-        g_compose_buf_valid = false;
-        sdata = (uint8_t*)g_compose_buf.data();
-        spitch = g_compose_buf.Width() * 2;
-    } else if (g_surf1_buf.IsNotNull()) {
-        sdata = (uint8_t*)g_surf1_buf.data();
-        spitch = g_surf1_buf.Width() * 2;
-    }
+    std::vector<uint8_t> gpu_rgba;
+    if (si_width > 0 && si_height > 0 &&
+        GfxCaptureFrameRGBA(si_width, si_height, gpu_rgba)) {
+        const uint8_t* px = gpu_rgba.data();
+        const size_t count = static_cast<size_t>(si_width) * static_cast<size_t>(si_height);
+        for (size_t i = 0; i < count; i++, px += 4) {
+            *ndatap++ = 0xFF000000 | (static_cast<uint32_t>(px[2]) << 16) |
+                        (static_cast<uint32_t>(px[1]) << 8) | static_cast<uint32_t>(px[0]);
+        }
+    } else {
+        uint8_t* sdata = (uint8_t*)g_selDrawBitmap.lpSurface;
+        uint32_t spitch = g_selDrawBitmap.lPitch;
+        if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
+            MouseRenderSnapshot mouse_snap;
+            g_mousept.SnapshotRenderState(mouse_snap);
+            ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
+            g_compose_buf_valid = false;
+            sdata = (uint8_t*)g_compose_buf.data();
+            spitch = g_compose_buf.Width() * 2;
+        } else if (g_surf1_buf.IsNotNull()) {
+            sdata = (uint8_t*)g_surf1_buf.data();
+            spitch = g_surf1_buf.Width() * 2;
+        }
 
-    for (int32_t y = 0; y < si_height; y++) {
-        uint16_t* row = (uint16_t*)(sdata + y * spitch);
-        for (int32_t x = 0; x < si_width; x++) {
-            uint16_t clr = *row++;
-            uint32_t r = (clr & 0xF800) >> 11;
-            uint32_t g = (clr & 0x07E0) >> 5;
-            uint32_t b = clr & 0x001F;
-            r = r * 255 / 31;
-            g = g * 255 / 63;
-            b = b * 255 / 31;
-            *ndatap++ = 0xFF000000 | (b << 16) | (g << 8) | r;
+        for (int32_t y = 0; y < si_height; y++) {
+            uint16_t* row = (uint16_t*)(sdata + y * spitch);
+            for (int32_t x = 0; x < si_width; x++) {
+                uint16_t clr = *row++;
+                uint32_t r = (clr & 0xF800) >> 11;
+                uint32_t g = (clr & 0x07E0) >> 5;
+                uint32_t b = clr & 0x001F;
+                r = r * 255 / 31;
+                g = g * 255 / 63;
+                b = b * 255 / 31;
+                *ndatap++ = 0xFF000000 | (b << 16) | (g << 8) | r;
+            }
         }
     }
 
@@ -5868,7 +5893,19 @@ void SaveScreenshot() {
     uint8_t* data = new uint8_t[pixnum * 3];
 
     uint8_t* dst = data;
-    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
+    std::vector<uint8_t> gpu_rgba;
+    if (GfxCaptureFrameRGBA(g_ScreenSize.right, g_ScreenSize.bottom, gpu_rgba)) {
+        const size_t row_bytes = static_cast<size_t>(g_ScreenSize.right) * 4u;
+        for (int32_t y = g_ScreenSize.bottom - 1; y >= 0; y--) {
+            const uint8_t* row = gpu_rgba.data() + static_cast<size_t>(y) * row_bytes;
+            for (int32_t x = 0; x < g_ScreenSize.right; x++) {
+                dst[0] = row[static_cast<size_t>(x) * 4u + 2u];
+                dst[1] = row[static_cast<size_t>(x) * 4u + 1u];
+                dst[2] = row[static_cast<size_t>(x) * 4u + 0u];
+                dst += 3;
+            }
+        }
+    } else if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
         MouseRenderSnapshot mouse_snap;
         g_mousept.SnapshotRenderState(mouse_snap);
         ComposePresentBuffer(g_ScreenSize, mouse_snap, true);

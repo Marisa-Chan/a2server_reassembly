@@ -34,8 +34,10 @@ public:
                  const Rect& dirty_rect,
                  bool upload_frame,
                  const GpuCursorOverlay* cursor) override;
+    bool CaptureFrame(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) override;
 
 private:
+    void DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOverlay* cursor);
     void DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor);
     void DrawVideoOverlay(int32_t src_w, int32_t src_h);
     bool EnsureCursorAtlasEntry(const GpuCursorOverlay* cursor, int32_t* out_x, int32_t* out_y);
@@ -117,6 +119,8 @@ private:
     PFNGLDELETEPROGRAMPROC           glDeleteProgram_           = nullptr;
     PFNGLACTIVETEXTUREPROC           glActiveTexture_           = nullptr;
     PFNGLBINDFRAMEBUFFERPROC         glBindFramebuffer_         = nullptr;
+    typedef void (APIENTRY *PFNGLREADPIXELSPROC_T)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*);
+    PFNGLREADPIXELSPROC_T            glReadPixels_              = nullptr;
 
 };
 
@@ -215,6 +219,7 @@ bool OpenGL3Presenter::Init() {
     glDeleteProgram_           = (PFNGLDELETEPROGRAMPROC)      SDL_GL_GetProcAddress("glDeleteProgram");
     glActiveTexture_           = (PFNGLACTIVETEXTUREPROC)      SDL_GL_GetProcAddress("glActiveTexture");
     glBindFramebuffer_         = (PFNGLBINDFRAMEBUFFERPROC)    SDL_GL_GetProcAddress("glBindFramebuffer");
+    glReadPixels_              = (PFNGLREADPIXELSPROC_T)       SDL_GL_GetProcAddress("glReadPixels");
 
     GLint ok = 0;
 
@@ -570,6 +575,7 @@ void OpenGL3Presenter::Shutdown() {
     this->video_vbo_ = 0;
     this->video_idx_tex_ = 0;
     this->video_pal_tex_ = 0;
+    this->glReadPixels_ = nullptr;
 
     this->initialized_ = false;
 }
@@ -621,7 +627,44 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     }
 
     glViewport(0, 0, dst_w, dst_h);
+    this->DrawScene(src_w, src_h, cursor);
 
+    // Swap buffers to present.
+    SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(g_sdl_window));
+}
+
+bool OpenGL3Presenter::CaptureFrame(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) {
+    if (!this->initialized_ || width <= 0 || height <= 0 || this->glReadPixels_ == nullptr) {
+        return false;
+    }
+    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+        return false;
+    }
+    // Composite the current GPU layers into the back buffer at the logical
+    // screen resolution (no window swap) and read it back. Cursor is omitted,
+    // matching the CPU screenshot path (ComposePresentBuffer draw_cursor=false).
+    glViewport(0, 0, width, height);
+    this->DrawScene(width, height, nullptr);
+
+    std::vector<uint8_t> bottom_up(static_cast<size_t>(width) * static_cast<size_t>(height) * 4u);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    this->glReadPixels_(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, bottom_up.data());
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+
+    out_rgba.resize(bottom_up.size());
+    const size_t row_bytes = static_cast<size_t>(width) * 4u;
+    for (int32_t y = 0; y < height; y++) {
+        const uint8_t* src = bottom_up.data() + static_cast<size_t>(height - 1 - y) * row_bytes;
+        uint8_t* dst = out_rgba.data() + static_cast<size_t>(y) * row_bytes;
+        std::memcpy(dst, src, row_bytes);
+        for (int32_t x = 0; x < width; x++) {
+            dst[static_cast<size_t>(x) * 4u + 3u] = 255u;
+        }
+    }
+    return true;
+}
+
+void OpenGL3Presenter::DrawScene(int32_t src_w, int32_t src_h, const GpuCursorOverlay* cursor) {
     // Clear the entire screen to black at the start of each frame so UI elements
     // don't leave traces when they don't cover the full screen.
     this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
@@ -670,13 +713,10 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     // SmackerPlayer::RenderFrame each video frame; a no-op when no video runs.
     this->DrawVideoOverlay(src_w, src_h);
 
-    this->DrawCursorOverlay(src_w, src_h, dst_w, dst_h, cursor);
+    this->DrawCursorOverlay(src_w, src_h, src_w, src_h, cursor);
 
     this->glBindVertexArray_(0);
     this->glUseProgram_(0);
-
-    // Swap buffers to present.
-    SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(g_sdl_window));
 }
 
 void OpenGL3Presenter::ResizeCursorAtlas(int32_t new_size) {
