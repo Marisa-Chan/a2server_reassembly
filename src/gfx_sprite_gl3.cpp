@@ -1707,7 +1707,6 @@ void SpriteGL3::EndFrame() {
     // и настраивает сам, поэтому здесь только вьюпорт.
     if (render_fbo_ != 0) {
         OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, render_fbo_);
-        glViewport(0, 0, screen_w_, screen_h_);
     } else {
         GetTerrainGL3().BindFramebuffer();
     }

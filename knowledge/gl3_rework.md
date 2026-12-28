@@ -272,3 +272,9 @@
 
 ### Build
 `cmake --build build-win` → EXIT 0, 0 errors.
+
+## D.5d: Убран дублирующийся glViewport в SpriteGL3::EndFrame (2026-12-28)
+
+- В `SpriteGL3::EndFrame` было два `glViewport(0, 0, screen_w_, screen_h_)`:
+  один в ветке `render_fbo_ != 0` и один безусловный после загрузки
+  инстанс-буфера. Убран первый (поведение не меняется: значение то же).
