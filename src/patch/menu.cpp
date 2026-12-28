@@ -126,25 +126,17 @@ void Draw() {
     int32_t xMin = pRect.right / 2 - 320;
     int32_t yMin = pRect.bottom / 2 - 240;
 
-    // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
-    // всё меню рисуется в GUI-FBO (RenderScope(Gui) + полный клип, иначе
-    // текст инстансится в пустой клип-рект); на CPU — в back surface как прежде.
-    if (GetTerrainGL3().initialized()) {
-        Rect saved_clip;
-        GetClipRect(&saved_clip);
-        Rect full_clip(0, 0, pRect.right, pRect.bottom);
-        SetClipRect(full_clip);
-        {
-            RenderScope scope(RenderLayer::Gui);
-            DrawMenuContent(xMin, yMin);
-        }
-        SetClipRect(saved_clip);
-        return;
+    // Всё меню рисуется через общий render-пайплайн: GPU — в GUI-FBO с полным
+    // клипом, CPU — в back surface.
+    Rect saved_clip;
+    GetClipRect(&saved_clip);
+    Rect full_clip(0, 0, pRect.right, pRect.bottom);
+    SetClipRect(full_clip);
+    {
+        RenderScope scope(RenderLayer::Gui);
+        DrawMenuContent(xMin, yMin);
     }
-
-    LockBackSurface();
-    DrawMenuContent(xMin, yMin);
-    UnlockBackSurface();
+    SetClipRect(saved_clip);
 }
 
 void Reset() {

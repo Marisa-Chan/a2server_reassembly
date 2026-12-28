@@ -9,7 +9,7 @@
 
 #include "../game_app.h"
 #include "../gfx.h"
-#include "../gfx_terrain_gl3.h"
+#include "../gfx_render_pipeline.h"
 #include "../gfx_sprite_gl3.h"
 #include "../lib/lodepng.h"
 #include "../sdl_platform.h"
@@ -152,7 +152,7 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
     // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
     // сырые RGBA-пиксели рисуются текстурой в GUI-FBO (альфа-блендинг); на CPU —
     // как прежде: альфа-блендинг в back surface.
-    if (GetTerrainGL3().initialized()) {
+    if (GetRenderPipeline()->IsGpu()) {
         GetSpriteGL3().DrawRgbaBuffer(this->myPixels, (int32_t)this->myWidth, (int32_t)this->myHeight,
                                       x, y, inX, inY, w, h, no_alpha);
         return;

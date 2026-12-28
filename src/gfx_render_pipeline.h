@@ -196,6 +196,11 @@ private:
     RenderLayer layer_ = RenderLayer::Terrain;
 };
 
+// True, когда активен GPU-рендерер (rawgl3): выбран GPU-пайплайн. В местах,
+// где поведение (логика перерисовки, специальные GPU-пути) должно отличаться,
+// используется эта функция, а не прямая проверка GetTerrainGL3().initialized().
+bool GfxGpuRenderingEnabled();
+
 // Активный пайплайн (по умолчанию CPU).
 extern RenderPipeline* g_RenderPipeline;
 RenderPipeline* GetRenderPipeline();
@@ -246,22 +251,6 @@ public:
 private:
     RenderCpuScope cpu_;
     DrawSurfaceDesc prev_target_{};
-};
-
-// RAII: явный GPU-рисунок (переключает только активный пайплайн, без слоёв).
-// Нужен там, где кадр SpriteGL3 открыт вручную (BeginFrame/EndFrame), но
-// текст/примитивы обязаны идти через GPU-пайплайн, а не в CPU back surface.
-class RenderGpuScope {
-public:
-    explicit RenderGpuScope(bool enabled = true);
-    ~RenderGpuScope();
-
-    RenderGpuScope(const RenderGpuScope&) = delete;
-    RenderGpuScope& operator=(const RenderGpuScope&) = delete;
-
-private:
-    RenderPipeline* prev_ = nullptr;
-    bool active_ = false;
 };
 
 // --- CPU-реализации старых примитивов (для CpuRenderPipeline и *Cpu-методов) ---

@@ -686,6 +686,7 @@ void SpriteGL3::ClearDecodedCache() {
     decoded_cache_8_.clear();
     decoded_cache_16_.clear();
     decoded_cache_font8_.clear();
+    decoded_cache_bmp256_.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -1334,6 +1335,11 @@ void SpriteGL3::DrawBmpSubRect(CBmp64* bmp, int32_t x, int32_t y,
     DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, false);
 }
 
+void SpriteGL3::DrawBmpSubRectAdd(CBmp64* bmp, int32_t x, int32_t y,
+                                  int32_t l, int32_t t, int32_t r, int32_t b) {
+    DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, false, false, true);
+}
+
 void SpriteGL3::DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
                                         int32_t l, int32_t t, int32_t r, int32_t b) {
     DrawBmpSubRectInternal(bmp, x, y, l, t, r, b, false, true);
@@ -1364,6 +1370,90 @@ void SpriteGL3::InvalidateSprite(CGameBitmap* spr) {
             ++it;
         }
     }
+    if (CBmp256* bmp256 = dynamic_cast<CBmp256*>(spr)) {
+        decoded_cache_bmp256_.erase(bmp256);
+    }
+}
+
+SpriteGL3::DecodedFrame8 SpriteGL3::DecodeBmp256ToIndex(CBmp256* bmp) {
+    DecodedFrame8 out;
+    if (!bmp || !bmp->pdata) return out;
+    const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
+    const int32_t bw = (int32_t)frm->width;
+    const int32_t bh = (int32_t)frm->height;
+    if (bw <= 0 || bh <= 0) return out;
+    out.width = bw;
+    out.height = bh;
+    out.idx.assign((size_t)bw * (size_t)bh * 2u, 0);
+    // CBmp256 после FlipVertical в конструкторе хранит строки top-down.
+    const uint8_t* src = frm->data;
+    for (int32_t yy = 0; yy < bh; yy++) {
+        for (int32_t xx = 0; xx < bw; xx++) {
+            const size_t off = ((size_t)yy * (size_t)bw + (size_t)xx) * 2u;
+            out.idx[off + 0] = src[(size_t)yy * (size_t)bw + (size_t)xx];
+            out.idx[off + 1] = 255;
+        }
+    }
+    return out;
+}
+
+void SpriteGL3::DrawBmp256(CBmp256* bmp, int32_t x, int32_t y,
+                           int32_t l, int32_t t, int32_t r, int32_t b,
+                           int32_t light, bool additive) {
+    if (!bmp || !bmp->pdata) return;
+    const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
+    const int32_t bw = (int32_t)frm->width;
+    const int32_t bh = (int32_t)frm->height;
+    if (bw <= 0 || bh <= 0) return;
+    if (l < 0) l = 0;
+    if (t < 0) t = 0;
+    if (r > bw) r = bw;
+    if (b > bh) b = bh;
+    const int32_t sw = r - l;
+    const int32_t sh = b - t;
+    if (sw <= 0 || sh <= 0) return;
+
+    const int32_t pal_row = RegisterPalette(&bmp->palette, light);
+    if (pal_row < 0) return;
+
+    auto it = decoded_cache_bmp256_.find(bmp);
+    DecodedEntry8* entry = nullptr;
+    if (it == decoded_cache_bmp256_.end()) {
+        DecodedFrame8 fr = DecodeBmp256ToIndex(bmp);
+        if (fr.width <= 0 || fr.height <= 0) return;
+        int32_t ax, ay, aw, ah;
+        UploadFrame8ToAtlas(fr, &ax, &ay, &aw, &ah);
+        if (aw <= 0) return;
+        auto [it2, inserted] = decoded_cache_bmp256_.emplace(bmp, DecodedEntry8{ax, ay, aw, ah});
+        entry = &it2->second;
+    } else {
+        entry = &it->second;
+    }
+
+    const float u0 = (float)(entry->atlas_x + l) / (float)atlas8_w_;
+    const float u1 = (float)(entry->atlas_x + l + sw) / (float)atlas8_w_;
+    float v0, v1;
+    if (!additive) {
+        v0 = (float)(entry->atlas_y + t) / (float)atlas8_h_;
+        v1 = (float)(entry->atlas_y + t + sh) / (float)atlas8_h_;
+    } else {
+        // CPU BlitFlipPalettedAdd: аддитивный блит с вертикальным переворотом.
+        v0 = (float)(entry->atlas_y + (bh - t)) / (float)atlas8_h_;
+        v1 = (float)(entry->atlas_y + (bh - b)) / (float)atlas8_h_;
+    }
+
+    SpriteInstance inst;
+    inst.x = (float)x; inst.y = (float)y;
+    inst.w = (float)sw; inst.h = (float)sh;
+    inst.u0 = u0; inst.v0 = v0; inst.u1 = u1; inst.v1 = v1;
+    inst.r = 1.0f; inst.g = 1.0f; inst.b = 1.0f; inst.a = 1.0f;
+    inst.shadow_level = 1.0f; inst.bright_level = 1.0f;
+    inst.mode = (float)SPRITE_MODE_NORMAL;
+    inst.blend_mode = (float)(additive ? SPRITE_BLEND_ADD : SPRITE_BLEND_ALPHA);
+    inst.sprite_type = (float)SPRITE_8BIT_INDEXED;
+    inst.palette_id = (float)pal_row;
+    inst.tilt = 0.0f;
+    PushInstance(inst);
 }
 
 SpriteGL3::DecodedFrame16 SpriteGL3::DecodeBmp64ToRgba(CBmp64* bmp, bool masked) {
@@ -1397,7 +1487,7 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeBmp64ToRgba(CBmp64* bmp, bool masked)
 
 void SpriteGL3::DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
                                        int32_t l, int32_t t, int32_t r, int32_t b,
-                                       bool masked, bool refresh) {
+                                       bool masked, bool refresh, bool additive) {
     if (!bmp || !bmp->pdata) return;
     const BmpFrame* frm = reinterpret_cast<const BmpFrame*>(bmp->pdata);
     const int32_t bw = (int32_t)frm->width;
@@ -1447,7 +1537,7 @@ void SpriteGL3::DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
     inst.shadow_level = 1.0f;
     inst.bright_level = 1.0f;
     inst.mode = (float)SPRITE_MODE_NORMAL;
-    inst.blend_mode = (float)SPRITE_BLEND_PREMULT;
+    inst.blend_mode = (float)(additive ? SPRITE_BLEND_ADD : SPRITE_BLEND_PREMULT);
     inst.sprite_type = (float)SPRITE_16BIT_RGBA;
     inst.palette_id = 0.0f;
     inst.tilt = 0.0f;

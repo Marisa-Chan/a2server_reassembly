@@ -44,6 +44,10 @@ int32_t g_ddsurf_lock3 = 0; //659bf8
 
 static IGfxPresenter* g_active_presenter = nullptr;
 
+bool GfxUsesComposeBuffer() {
+    return g_active_presenter == nullptr || g_active_presenter->RequiresComposeBuffer();
+}
+
 // GPU video overlay descriptor (see gfx_presenter.h). Written by
 // SmackerPlayer::RenderFrame, read by OpenGL3Presenter::Present.
 GpuVideoOverlay g_gpu_video_overlay;
@@ -106,7 +110,7 @@ static Rect GetCachedBuildVersionRect() {
 // compose-буфер, поэтому версия сборки (в CPU-пути рисуемая в ComposePresentBuffer)
 // должна быть добавлена поверх GUI-слоя.
 static void DrawBuildVersionGpuOverlay() {
-    if (!GetTerrainGL3().initialized()) {
+    if (!GfxGpuRenderingEnabled()) {
         return;
     }
     if (g_font2 == nullptr || g_BuildVersion == nullptr || g_BuildVersion[0] == '\0') {
@@ -473,7 +477,7 @@ void PresentFrameIfDirty(bool force) {
     // GUI-элементов (правая панель, side status, char info, миникарта и т.д.),
     // иначе он оказывается под ними. Фон hint'а opaque (SpriteGL3::DrawRect),
     // поэтому повторная отрисовка при cursor-only present безопасна.
-    if (GetTerrainGL3().initialized() && mouse_snap.hint_state) {
+    if (GfxGpuRenderingEnabled() && mouse_snap.hint_state) {
         Rect hint_saved_clip;
         GetClipRect(&hint_saved_clip);
         Rect hint_full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
@@ -4659,6 +4663,8 @@ CBmp256::CBmp256(uint32_t w, uint32_t h) {
 
 // 428a40 (client: 42aba0)
 CBmp256::~CBmp256() {
+    // rawgl3: убрать декодированный кадр из кэша (адрес может быть переиспользован).
+    GetSpriteGL3().InvalidateSprite(this);
 }
 
 // 4263df (client: 42830d)

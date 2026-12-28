@@ -518,7 +518,7 @@ void Draw(int32_t left, int32_t top) {
     // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
     // картинки медальонов рисуются текстурой в GUI-FBO (альфа-блендинг); на CPU —
     // как прежде: альфа-блендинг в back surface.
-    if (GetTerrainGL3().initialized()) {
+    if (GetRenderPipeline()->IsGpu()) {
         SpriteGL3& spr = GetSpriteGL3();
         for (int32_t i = 0; i < kMedallionCount; i++) {
             const bool lit = i == g_highlighted && g_pictures[i][1] != nullptr;

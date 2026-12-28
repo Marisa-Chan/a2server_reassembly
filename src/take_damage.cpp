@@ -111,32 +111,10 @@ void __cdecl TakeDamage::DrawDamages(std::vector<TakeDamage>* arr) {
         return;
     }
 
-    if (GetTerrainGL3().initialized()) {
-        // rawgl3: метки урона → terrain FBO (gameplay-слой): поверх юнитов, но
-        // под GUI (паритет с CPU — метки рисуются на поверхности мира, а не
-        // поверх панелей). g_font2 (CSpriteFont16) → GPU-ветка шрифта:
-        // DrawTextWithShadow рисует тень (+shadow_dxy) и затем
-        // основной текст, оба через DrawGlyph8 в текущий render target.
-        // RenderGpuScope обязателен: без него GetRenderPipeline() остаётся
-        // CPU-пайплайном и текст уходит в CPU back surface (невидим на GPU).
-        RenderGpuScope gpu_pipe(true);
-        GetSpriteGL3().SetRenderTarget(0); // terrain FBO
-        GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-        
-        
-        for (int i = 0; i < IntSize(*arr); i++) {
-            if ((*arr)[i].Draw() == 0) {
-                VecRemoveAt(*arr, i);
-                i--;
-            }
-        }
-        
-        GetSpriteGL3().EndFrame();
-        return;
-    }
-
+    // Метки урона — слой мира (terrain FBO на GPU, back surface на CPU):
+    // поверх юнитов, но под GUI.
     {
-    RenderScope scope(RenderLayer::Gui);
+    RenderScope scope(RenderLayer::Terrain);
     for (int i = 0; i < IntSize(*arr); i++) {
         if ((*arr)[i].Draw() == 0) {
             VecRemoveAt(*arr, i);

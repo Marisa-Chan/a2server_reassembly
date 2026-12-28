@@ -5874,7 +5874,7 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     g_mousept.Update();
     // --- Игровая область: единственная точка диспетча CPU vs GPU.
-    if (GetTerrainGL3().initialized()) {
+    if (GfxGpuRenderingEnabled()) {
         this->RenderGameAreaGPU(anim_redraw);
     } else {
         this->RenderGameAreaCPU(anim_redraw);
@@ -5888,7 +5888,7 @@ void VisPlayingArea::RenderWorldFrame() {
     // клип = local_rect (всегда покрывает 16px-колонку грани у правого края
     // игровой области). CPU-путь не меняется: back surface persistent, клип=
     // dirty_rect (грань доживается с предыдущего кадра).
-    const bool gpu_panel_ui = GetTerrainGL3().initialized() != 0;
+    const bool gpu_panel_ui = GfxGpuRenderingEnabled();
     if (!gpu_panel_ui) {
         LockBackSurface();
     }

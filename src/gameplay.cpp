@@ -323,32 +323,19 @@ void VisSideStatus::Draw() {
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     VisPlayingArea* map = main_wnd->vis_map_context;
-    const bool gpu = GetTerrainGL3().initialized();
-    RenderGpuScope gpu_pipe(gpu);
     Rect saved_clip;
-    if (gpu) {
-        GetClipRect(&saved_clip);
-        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
-        SetClipRect(full_clip);
-        SpriteGL3& spr = GetSpriteGL3();
-        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-    } else {
-        // CPU: рисунки идут в back surface (g_surf2_buf) — нужен явный лок
-        // (паритет с исходным VisSideStatus::Draw до GPU-миграции).
-        LockBackSurface();
-    }
+    GetClipRect(&saved_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope(RenderLayer::Gui);
     auto draw_bmp = [&](CBmp64* bmp, int32_t x, int32_t y) {
-        if (gpu) {
-            GetSpriteGL3().DrawBmpSubRect(bmp, x, y, 0, 0, bmp->GetWidth(0), bmp->GetHeight(0));
-        } else {
-            bmp->Draw(x, y, 0, 0, 0);
-        }
+        bmp->Draw(x, y, 0, 0, 0);
     };
     auto fill_black = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
         // В GUI-слое чёрная заливка соответствовала бы непрозрачному чёрному,
         // а в CPU-пути key-color чёрный прозрачен при композитинге — пропускаем.
-        if (!gpu) {
+        if (!GetRenderPipeline()->IsGpu()) {
             FillRectColorSimple(l, t, r, b, 0);
         }
     };
@@ -422,14 +409,8 @@ void VisSideStatus::Draw() {
         draw_bmp(g_bmp_extra800r, screen_rect.left, screen_rect.top);
     }
 #endif
-    if (gpu) {
-        GetSpriteGL3().EndFrame();
-        GetSpriteGL3().SetRenderTarget(0);
-        GetTerrainGL3().EndGuiFrame();
-        SetClipRect(saved_clip);
-    } else {
-        UnlockBackSurface();
     }
+    SetClipRect(saved_clip);
     this->dirty = 0;
 }
 
@@ -449,7 +430,7 @@ int32_t VisSideStatus::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             // панель перерисовывается каждый кадр (на CPU back surface сохранялся
             // между кадрами и панель рисовалась только по dirty).
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME &&
-                (GetTerrainGL3().initialized() || (moved_up != 0 && this->dirty != 0))) {
+                (GfxGpuRenderingEnabled() || (moved_up != 0 && this->dirty != 0))) {
                 this->Redraw();
             }
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
@@ -938,7 +919,7 @@ void VisMiniMap::Draw() {
     }
     // GPU-слой (gui_fbo) очищается каждый кадр, поэтому миникарта в GPU-режиме
     // должна перерисовываться каждый кадр, а не только при смене anim_tick.
-    if (!GetTerrainGL3().initialized() && abs((int)(this->viewer - mc->anim_tick)) <= 10) {
+    if (!GfxGpuRenderingEnabled() && abs((int)(this->viewer - mc->anim_tick)) <= 10) {
         return;
     }
     this->viewer = mc->anim_tick;
@@ -948,7 +929,7 @@ void VisMiniMap::Draw() {
     if (scen == nullptr) {
         return;
     }
-    if (GetTerrainGL3().initialized()) {
+    if (GfxGpuRenderingEnabled()) {
         // GPU-путь: кристалл и скомпонованная bitmap2 кэшируются в отдельной
         // стриминговой RGBA-текстуре (160x158), которая перезаливается только
         // при minimap_dirty. Каждый кадр в GUI-FBO рисуется один квад текстуры
@@ -1769,64 +1750,32 @@ void VisOrderToolbar::Draw() {
     MainWindow* main_wnd = GetMainWindow();
 
     if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
-        if (GetTerrainGL3().initialized()) {
-            RenderGpuScope gpu_pipe(true);
-            Rect saved_clip;
-            GetClipRect(&saved_clip);
-            Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
-            SetClipRect(full_clip);
-            SpriteGL3& spr = GetSpriteGL3();
-            spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-            spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-            if (this->enabled == 0) {
-                spr.DrawBmpSubRect(g_bmp_headsr, screen_rect.left, screen_rect.top,
-                    0, 0, g_bmp_headsr->GetWidth(0), g_bmp_headsr->GetHeight(0));
-            } else {
-                spr.DrawBmpSubRect(g_bmp_cmdbarr, screen_rect.left, screen_rect.top,
-                    0, 0, g_bmp_cmdbarr->GetWidth(0), g_bmp_cmdbarr->GetHeight(0));
-                for (int32_t i = 0; i < 8; i++) {
-                    if ((this->avail_orders_mask & (1 << i)) == 0) {
-                        int32_t x = (i & 3) * 0x22 + 8;
-                        int32_t y = (i >> 2) * 0x22 + 7;
-                        spr.DrawBmpSubRect(g_bmp_cmdempr, screen_rect.left + x, screen_rect.top + y,
-                            x, y, x + 0x22, y + 0x22);
-                    }
-                }
-                int32_t sel = (int32_t)this->selected_order;
-                if (sel >= 0) {
-                    int32_t x = (sel & 3) * 0x22 + 8;
-                    int32_t y = (sel >> 2) * 0x22 + 7;
-                    spr.DrawBmpSubRect(g_bmp_cmddnr, screen_rect.left + x, screen_rect.top + y,
-                        x, y, x + 0x22, y + 0x22);
-                }
-            }
-            spr.EndFrame();
-            spr.SetRenderTarget(0);
-            GetTerrainGL3().EndGuiFrame();
-            SetClipRect(saved_clip);
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+        RenderScope scope(RenderLayer::Gui);
+        if (this->enabled == 0) {
+            g_bmp_headsr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
         } else {
-            {
-            RenderScope scope(RenderLayer::Gui);
-            if (this->enabled == 0) {
-                g_bmp_headsr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-            } else {
-                g_bmp_cmdbarr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
-                for (int32_t i = 0; i < 8; i++) {
-                    if ((this->avail_orders_mask & (1 << i)) == 0) {
-                        int32_t x = (i & 3) * 0x22 + 8;
-                        int32_t y = (i >> 2) * 0x22 + 7;
-                        g_bmp_cmdempr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
-                    }
-                }
-                int32_t sel = (int32_t)this->selected_order;
-                if (sel >= 0) {
-                    int32_t x = (sel & 3) * 0x22 + 8;
-                    int32_t y = (sel >> 2) * 0x22 + 7;
-                    g_bmp_cmddnr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
+            g_bmp_cmdbarr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+            for (int32_t i = 0; i < 8; i++) {
+                if ((this->avail_orders_mask & (1 << i)) == 0) {
+                    int32_t x = (i & 3) * 0x22 + 8;
+                    int32_t y = (i >> 2) * 0x22 + 7;
+                    g_bmp_cmdempr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
                 }
             }
+            int32_t sel = (int32_t)this->selected_order;
+            if (sel >= 0) {
+                int32_t x = (sel & 3) * 0x22 + 8;
+                int32_t y = (sel >> 2) * 0x22 + 7;
+                g_bmp_cmddnr->DrawSubRect(screen_rect.left + x, screen_rect.top + y, x, y, x + 0x22, y + 0x22);
             }
         }
+        }
+        SetClipRect(saved_clip);
         this->dirty = 0;
     }
 }
@@ -1878,7 +1827,7 @@ int32_t VisOrderToolbar::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam)
         switch (msg) {
         case VIS_MSG_FRAME_TICK:
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                if (this->dirty != 0 || GetTerrainGL3().initialized()) {
+                if (this->dirty != 0 || GfxGpuRenderingEnabled()) {
                     this->Redraw();
                 }
                 this->UpdateCursor();

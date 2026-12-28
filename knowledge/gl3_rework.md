@@ -153,3 +153,73 @@
   now triggers `ProcLastScreenshot()`. `ProcLastScreenshot` converts GPU RGBA
   to RGB565 for the HAT upload thread, falling back to CPU surface copy.
 - Build: `cmake --build build-win` → EXIT 0, 0 errors. Runtime: Windows verification.
+
+## D.5: CBmp256 / CBmp64 additive + унификация ручных флагов (2026-12-28)
+
+### CBmp256 (8-битный BMP с палитрой) — GPU-путь
+- `SpriteGL3::DrawBmp256(bmp, x, y, l, t, r, b, light, additive)`:
+  - `DecodeBmp256ToIndex` превращает индексы BMP (после `FlipVertical` в
+    конструкторе — top-down) в RG8-фрейм (`idx`, alpha=255) и грузит его в
+    `atlas8`.
+  - Кэш `decoded_cache_bmp256_` keyed by `const CBmp256*`; инвалидация в
+    `ClearDecodedCache`, `InvalidateSprite` и `CBmp256::~CBmp256`.
+  - Палитра регистрируется через `RegisterPalette(&bmp->palette, light)`; при
+    отсутствии палитры (`RegisterPalette` → -1) рисунок пропускается (как
+    null-палитра на CPU).
+  - UVs: не-аддитивно — top-down (`v0 = atlas_y + t`, `v1 = atlas_y + t + sh`);
+    аддитивно (`BlitFlipPalettedAdd` parity) — вертикально перевёрнутый
+    срез: `v0 = atlas_y + (bh - t)`, `v1 = atlas_y + (bh - b)`.
+- `GpuRenderPipeline::DrawBitmap` (CBmp256), `DrawBmp256SubRect`,
+  `DrawBmp256SubRectAdd` больше не делегируют CPU-fallback (`DrawSubRectCpu` /
+  `DrawSubRectAddCpu`).
+- `CBmp256` из `vis_menu` (splash-логотипы) теперь отрисовываются в GUI-FBO.
+
+### CBmp64 аддитивный блит (`Blit16Add` parity)
+- Новый `SpriteGL3::DrawBmpSubRectAdd(bmp, x, y, l, t, r, b)`:
+  декод `DecodeBmp64ToRgba(masked=false)` (opaque, `alpha_level=15` → a=1)
+  + инстанс с `SPRITE_BLEND_ADD` (`GL_ONE, GL_ONE`), что соответствует
+  CPU `Blit16Add` (`dst += src` по каналам).
+- `GpuRenderPipeline::DrawBmpSubRectAdd` теперь маршрутизирует через
+  `SpriteGL3::DrawBmpSubRectAdd` вместо CPU-fallback.
+
+### Унификация ручных флагов (D.5 stage 2)
+- `gameplay.cpp`: `VisSideStatus::Draw` и `VisOrderToolbar::Draw` — один
+  `RenderScope(RenderLayer::Gui)` + полный клип, вызовы через `bmp->Draw` /
+  `DrawSubRect` (пайплайн dispatch); убраны ручные `RenderGpuScope`,
+  `BeginFrame`/`EndFrame`, `SetRenderTarget(gui_fbo)`.
+- `vis_hat.cpp`: панель через `RenderScope(RenderLayer::Gui)`.
+- `take_damage.cpp`: метки урона через `RenderScope(RenderLayer::Terrain)`
+  (terrain FBO на GPU, back surface на CPU).
+- `vis_char.cpp`: все бывшие `LockBackSurface/UnlockBackSurface` в Draw-путях
+  заменены на `RenderScope(RenderLayer::Gui)`.
+- `patch/menu.cpp`, `patch/image.cpp`, `patch/menu_avatars.cpp`, `mouse.cpp`:
+  dispatch по `GetRenderPipeline()->IsGpu()` / `GfxUsesComposeBuffer()`
+  заменён на единый `RenderScope`/`SpriteGL3` GPU-путь; CPU-пути сохранены.
+- `smacker_player.cpp`: ветка GPU-оверлея выбирается по `!GfxUsesComposeBuffer()`
+  (CPU-пиксельный fallback сохранён).
+- `RenderGpuScope` удалён (не использовался после миграции).
+- `GetTerrainGL3().initialized()` остался только в:
+  `gfx_render_pipeline.cpp` (`GfxGpuRenderingEnabled`) и
+  `gfx_presenter_gl3.cpp` (проверка готовности terrain при capture/init).
+
+### Остаточные явные CPU-fallback (осознанные)
+- `CA16` с `palid != 0` — CPU-fallback (`ca->DrawCpu`); все текущие вызовы
+  передают `palid == 0`.
+- `DrawSpriteIndexMask` — CPU-fallback (`DrawIndexMaskCpu`); вызывающие места
+  (портреты юнитов в gameobj.cpp, PatchPngSprite) рисуются в явном CPU
+  offscreen scope.
+- `VisMiniMap` CPU-ветка пишет напрямую в back surface; GPU-ветка использует
+  стриминговую RGBA-текстуру (CPU-путь сохранён).
+- Оставшиеся пары `LockBackSurface/UnlockBackSurface` — CPU-only: CPU
+  presenter/offscreen/копирование путей.
+
+## Phase E: финализация (2026-12-28)
+- `grep GetTerrainGL3().initialized()`: 0 в местах рисования; остались только
+  реализация `GfxGpuRenderingEnabled` и проверка terrain в capture-пути
+  презентера.
+- `g_GpuText`/`RenderGpuScope` удалены из рисования.
+- Сводка: все экраны UI (меню, сторанки, HUD, панели, hat-диалог, damage
+  labels, patch-меню, медальоны) рисуются через единый `RenderScope`/пайплайн;
+  GPU и CPU композитят один и тот же набор слоёв.
+- Build: `cmake --build build-win` → EXIT 0, 0 errors (pre-existing warnings).
+  Runtime: Windows (`rea2cp.exe -presenter rawgl3`) — проверка пользователем.

@@ -61,6 +61,7 @@
 class CGameBitmap;
 class CGamePalette;
 class CBmp64;
+class CBmp256;
 class CA16;
 class CSprite16;
 class CSprite256;
@@ -199,6 +200,17 @@ public:
     void DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
                                  int32_t l, int32_t t, int32_t r, int32_t b);
 
+    // 16-битный CBmp64 аддитивно (CPU Blit16Add).
+    void DrawBmpSubRectAdd(CBmp64* bmp, int32_t x, int32_t y,
+                           int32_t l, int32_t t, int32_t r, int32_t b);
+
+    // 8-битный CBmp256 (BMP с палитрой), подпрямоугольник с palid (блок
+    // палитры). additive=true повторяет CPU BlitFlipPalettedAdd (вертикально
+    // перевёрнутый аддитивный блит).
+    void DrawBmp256(CBmp256* bmp, int32_t x, int32_t y,
+                    int32_t l, int32_t t, int32_t r, int32_t b,
+                    int32_t light, bool additive = false);
+
     // Удалить из кэша записи для данного CBmp64 (после delete/пересоздания).
     void InvalidateBmp(CBmp64* bmp);
 
@@ -298,8 +310,10 @@ private:
 
     void DrawBmpSubRectInternal(CBmp64* bmp, int32_t x, int32_t y,
                                 int32_t l, int32_t t, int32_t r, int32_t b,
-                                bool masked, bool refresh = false);
+                                bool masked, bool refresh = false,
+                                bool additive = false);
     DecodedFrame16 DecodeBmp64ToRgba(CBmp64* bmp, bool masked);
+    DecodedFrame8 DecodeBmp256ToIndex(CBmp256* bmp);
 
     bool initialized_ = false;
 
@@ -488,6 +502,8 @@ private:
         }
     };
     std::unordered_map<DecodedKeyFont8, DecodedEntry8, DecodedKeyFont8Hash> decoded_cache_font8_;
+    // Кэш 8-битных BMP (CBmp256): один кадр на битмап.
+    std::unordered_map<const CBmp256*, DecodedEntry8> decoded_cache_bmp256_;
 
     // Карта (palette_ptr, light_idx, hash цвета строки) -> строка palette_tex.
     // Хеш цвета ловит in-place изменения палитры (ReloadPalettes, временные

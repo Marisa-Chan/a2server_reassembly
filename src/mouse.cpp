@@ -4,6 +4,7 @@
 #include "mouse.h"
 #include "gfx.h"
 #include "gfx_sprite_gl3.h"
+#include "gfx_render_pipeline.h"
 #include "gfx_terrain_gl3.h"
 #include "game_app.h"
 #include "main_window.h"
@@ -399,7 +400,7 @@ void CMousePointer::DrawOverlays(const MouseRenderSnapshot& snap, bool draw_curs
     // (рамка — в terrain FBO поверх мира, hint — в gui_fbo через DrawHintGPU).
     // В CPU-режиме они рисуются здесь (паритет с прежним CPU-путём), иначе при
     // переключении на CPU пропадают рамка выделения и подсказка.
-    if (!GetTerrainGL3().initialized()) {
+    if (!GfxGpuRenderingEnabled()) {
         if (snap.select_frame_state && snap.select_frame_rect.Width() && snap.select_frame_rect.Height()) {
             Rect r = snap.select_frame_rect;
             r.NormalizeRect();

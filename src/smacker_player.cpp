@@ -352,7 +352,7 @@ void SmackerPlayer::RenderFrame() {
     // (индексы R8 + палитра 256x1, поиск цвета в фрагментном шейдере) — CPU
     // пиксельный цикл не выполняется. Дескриптор потребляется синхронно в
     // OpenGL3Presenter::Present и инвалидируется в Close().
-    if (GetTerrainGL3().initialized()) {
+    if (!GfxUsesComposeBuffer()) {
         g_gpu_video_overlay.frame = frame;
         g_gpu_video_overlay.frame_w = this->video_w;
         g_gpu_video_overlay.frame_h = this->video_h;

@@ -162,7 +162,7 @@ void VisCharSelectButtons::UpdateMouseOverBox(uint32_t wparam, Point pos) {
 void VisCharSelectButtons::Draw() {
     Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_area->Draw(top_left.x + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
         for (int32_t i = 0; i < 4; i++) {
             uint16_t* pal;
@@ -183,7 +183,6 @@ void VisCharSelectButtons::Draw() {
                                  this->captions[i].c_str(), CGameFont::ALIGN_CENTER, pal);
             }
         }
-        UnlockBackSurface();
     }
 }
 
@@ -294,7 +293,8 @@ void VisCharSelectList::Draw() {
         if (visible_end > this->parent_screen->session->GetCharacterRosterCount()) {
             visible_end = this->parent_screen->session->GetCharacterRosterCount();
         }
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_center_area->Draw(top_left.x + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
         if (this->bmp_arrow_up != nullptr) {
             this->bmp_arrow_up->Draw(top_left.x + 0x78 + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
@@ -322,7 +322,7 @@ void VisCharSelectList::Draw() {
                                             this->parent_screen->session->characterRosterNames[i].c_str(), CGameFont::ALIGN_HCENTER, pal, 1);
             }
         }
-        UnlockBackSurface();
+        }
         this->CVisualObject::Draw();
     }
 }
@@ -634,11 +634,10 @@ void VisCharSelectStats::ReadUnitStats() {
 void VisCharSelectStats::Draw() {
     Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_left_up->Draw(top_left.x, top_left.y, 0, 0, 0);
         this->bmp_full_stats->Draw(top_left.x, top_left.y + 0xEE, 0, 0, 0);
         if (this->parent_screen->roster_list->selected_row == this->parent_screen->session->GetCharacterRosterCount() - 1) {
-            UnlockBackSurface();
             return;
         }
         std::string str;
@@ -670,7 +669,6 @@ void VisCharSelectStats::Draw() {
         rc.top = top_left.y + 0xEE;
         rc.bottom = top_left.y + 0x1E0;
         this->parent_screen->selected_unit->DrawStatsPanel(&rc);
-        UnlockBackSurface();
     }
 }
 
@@ -1416,7 +1414,7 @@ void VisCharGenStats::Draw() {
     if (this->parent_screen->active_flag == 0) {
         return;
     }
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     for (int32_t i = 0; i < 4; i++) {
         str = StrFormat("%d", (&this->stat_body)[i]);
@@ -1440,7 +1438,6 @@ void VisCharGenStats::Draw() {
             screen_rect.top + this->points_rect.top + this->points_rect.Height() / 2 + 2,
             str.c_str(), CGameFont::ALIGN_CENTER, pal, 1);
     }
-    UnlockBackSurface();
 }
 
 // 42a02a (client: 42bf42)
@@ -1649,13 +1646,12 @@ VisCharGenStats::VisCharGenStats(int32_t _id, int32_t l, int32_t t, int32_t r, i
 void VisCharGenFullStats::Draw() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     Rect unit_rect = screen_rect;
     unit_rect.left += 0xC;
     unit_rect.right += 0xC;
     this->parent_screen->current_char->DrawStatsPanel(&unit_rect);
-    UnlockBackSurface();
 }
 
 // 42ab18 (client: 42ca2e)
@@ -1703,7 +1699,7 @@ void VisCharGenAction::Draw() {
     if (this->parent_screen->active_flag == 0) {
         return;
     }
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->area_bmp->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     for (int32_t i = 0; i < 3; i++) {
         uint16_t* pal;
@@ -1724,7 +1720,6 @@ void VisCharGenAction::Draw() {
                              this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         }
     }
-    UnlockBackSurface();
 }
 
 // 42b57e (client: 42d494)
@@ -2023,7 +2018,8 @@ void VisCharGenSkills::Draw() {
     this->ClientRectToScreen(&screen_rect, this->rect);
     this->slot_states[4] |= 1;
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_column->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
         for (int32_t i = 0; i < 4; i++) {
             int32_t state = this->slot_states[i];
@@ -2039,7 +2035,7 @@ void VisCharGenSkills::Draw() {
             }
         }
         this->DrawBlinkSlot();
-        UnlockBackSurface();
+        }
     }
     CVisualObject::Draw();
 }
@@ -3006,7 +3002,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uint32_t wparam, uint32_t lparam) {
             break;
         case VIS_MSG_FRAME_TICK:
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP) || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_TAVERN)) {
-                if (this->dirty != 0 || GetTerrainGL3().initialized()) {
+                if (this->dirty != 0 || GfxGpuRenderingEnabled()) {
                     this->Redraw();
                 }
             }

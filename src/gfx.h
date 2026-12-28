@@ -30,6 +30,10 @@ class CGamePalette;
 
 extern Rect g_ScreenSize; //65fb78
 
+// True, когда активный презентер потребляет CPU compose-буфер (CPU-пути);
+// rawgl3 композитит GPU-слои сам и возвращает false.
+bool GfxUsesComposeBuffer();
+
 // rawgl3: если != 0, CGameFont::DrawTxt использует GPU-путь (SpriteGL3
 // DrawGlyph8/16) вместо CPU-блита в back surface. Включается только вокруг
 // world-space текста (health-bar) ВНУТРИ окна SpriteGL3 BeginFrame/EndFrame;

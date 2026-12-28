@@ -14,6 +14,10 @@ static GpuRenderPipeline g_gpu_render_pipeline;
 
 RenderPipeline* g_RenderPipeline = &g_cpu_render_pipeline;
 
+bool GfxGpuRenderingEnabled() {
+    return GetTerrainGL3().initialized();
+}
+
 RenderPipeline* GetRenderPipeline() {
     return g_RenderPipeline;
 }
@@ -28,7 +32,7 @@ GpuRenderPipeline& GetGpuRenderPipeline() {
 
 RenderScope::RenderScope(RenderLayer layer, bool force_cpu)
     : layer_(layer) {
-    const bool gpu = !force_cpu && GetTerrainGL3().initialized();
+    const bool gpu = !force_cpu && GfxGpuRenderingEnabled();
     active_ = gpu ? static_cast<RenderPipeline*>(&g_gpu_render_pipeline)
                   : static_cast<RenderPipeline*>(&g_cpu_render_pipeline);
     prev_ = g_RenderPipeline;
@@ -59,20 +63,6 @@ RenderCpuOffscreenScope::RenderCpuOffscreenScope()
 
 RenderCpuOffscreenScope::~RenderCpuOffscreenScope() {
     g_selDrawBitmap = prev_target_;
-}
-
-RenderGpuScope::RenderGpuScope(bool enabled)
-    : prev_(g_RenderPipeline)
-    , active_(enabled) {
-    if (active_) {
-        g_RenderPipeline = &g_gpu_render_pipeline;
-    }
-}
-
-RenderGpuScope::~RenderGpuScope() {
-    if (active_) {
-        g_RenderPipeline = prev_;
-    }
 }
 
 // ============================================================================
@@ -265,7 +255,8 @@ void GpuRenderPipeline::DrawBitmap(CGameBitmap* bmp, int32_t x, int32_t y, int32
         return;
     }
     if (CBmp256* bm = dynamic_cast<CBmp256*>(bmp)) {
-        bm->DrawCpu(x, y, frame, palid, mode);
+        GetSpriteGL3().DrawBmp256(bm, x, y, 0, 0,
+                                  bm->GetWidth(frame), bm->GetHeight(frame), palid, false);
         return;
     }
 }
@@ -303,8 +294,7 @@ void GpuRenderPipeline::DrawBmpSubRectMasked(CBmp64* bmp, int32_t x, int32_t y,
 
 void GpuRenderPipeline::DrawBmpSubRectAdd(CBmp64* bmp, int32_t x, int32_t y,
                                           int32_t l, int32_t t, int32_t r, int32_t b) {
-    // Аналога в SpriteGL3 нет — явный CPU-fallback (как в прежнем GPU-пути).
-    if (bmp != nullptr) bmp->DrawSubRectAddCpu(x, y, l, t, r, b);
+    if (bmp != nullptr) GetSpriteGL3().DrawBmpSubRectAdd(bmp, x, y, l, t, r, b);
 }
 
 void GpuRenderPipeline::DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
@@ -315,13 +305,13 @@ void GpuRenderPipeline::DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t 
 void GpuRenderPipeline::DrawBmp256SubRect(CBmp256* bmp, int32_t x, int32_t y,
                                           int32_t l, int32_t t, int32_t r, int32_t b,
                                           int32_t palid) {
-    if (bmp != nullptr) bmp->DrawSubRectCpu(x, y, l, t, r, b, palid);
+    if (bmp != nullptr) GetSpriteGL3().DrawBmp256(bmp, x, y, l, t, r, b, palid, false);
 }
 
 void GpuRenderPipeline::DrawBmp256SubRectAdd(CBmp256* bmp, int32_t x, int32_t y,
                                              int32_t l, int32_t t, int32_t r, int32_t b,
                                              int32_t palid) {
-    if (bmp != nullptr) bmp->DrawSubRectAddCpu(x, y, l, t, r, b, palid);
+    if (bmp != nullptr) GetSpriteGL3().DrawBmp256(bmp, x, y, l, t, r, b, palid, true);
 }
 
 void GpuRenderPipeline::DrawSpriteBlend(CSprite256* spr, int32_t x, int32_t y, int32_t frame,
