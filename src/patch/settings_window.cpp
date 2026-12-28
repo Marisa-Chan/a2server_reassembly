@@ -122,7 +122,6 @@ static const char* const kPresenters[] = {
     "d3d12",
     "vulkan",
     "software",
-    "rawgl12",
     "rawgl3",
 };
 static constexpr int32_t kPresenterCount = static_cast<int32_t>(sizeof(kPresenters) / sizeof(kPresenters[0]));

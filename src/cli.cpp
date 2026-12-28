@@ -643,7 +643,7 @@ void PrintCliUsage(FILE* stream) {
         "  -window                    Run in windowed mode\n"
         "  -640 | -800 | -1024        Set screen resolution preset\n"
         "  --res:<W>x<H>              Set custom screen resolution (also --res=<W>x<H>)\n"
-        "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl12, rawgl3)\n"
+        "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl3)\n"
         "  -original_menu             Use the original retail main menu\n"
         "  -a1_style                  Enable all Allods 1 look-and-feel options (global preset)\n"
         "  -a1_cursors[=true|false]   Use Allods 1 mouse pointers\n"
