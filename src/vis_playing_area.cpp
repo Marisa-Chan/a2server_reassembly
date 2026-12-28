@@ -6339,14 +6339,6 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetClipRect(&clip_rect);
     // --- rawgl3: begin shader terrain frame (one per RenderWorldFrame).
     GetTerrainGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom, clip_rect);
-    // Параметры солнца для самозатенения ландшафта (тень от самого рельефа).
-    double sa = g_DeltaCLR.sun_angle;
-    float sdx = (float)cos(sa);
-    float sdy = (float)sin(sa);
-    float elev = (float)((sa + 0.78539815) / 1.5707963); // приближённое возвышение 0..1
-    if (elev < 0.0f) elev = 0.0f;
-    if (elev > 1.0f) elev = 1.0f;
-    GetTerrainGL3().SetSunParams(sdx, sdy, elev, 0.5f);
 
     // Force terrain draw every frame when GPU renderer is active, so the
     // terrain FBO is always populated even on static frames.
