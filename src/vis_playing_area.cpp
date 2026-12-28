@@ -5303,13 +5303,11 @@ static void MapTerTypeToEdgeKinds(int32_t ter_type, int32_t water_frame, EdgeTer
 #endif
 
 // Returns true when the map-edge tiles & 8-tile overscroll feature is active.
-bool VisPlayingArea::IsMapEdgeEnabled() const {
 #ifndef A2TANGAR_HAT
+bool VisPlayingArea::IsMapEdgeEnabled() const {
     return tangar_cfg::map_edge && this->map_width > 16 && this->map_height > 16;
-#else
-    return false;
-#endif
 }
+#endif
 
 static void SyncEdgeTerrainTiles(bool load_enabled) {
 #ifndef A2TANGAR_HAT

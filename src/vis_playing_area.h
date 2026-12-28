@@ -226,7 +226,11 @@ public:
 
     int32_t MapMaxX() const { return (this->map_width - 8) - this->view_tiles_x; } // 41f690 (client: 4202f0)
 
+#ifndef A2TANGAR_HAT
     bool IsMapEdgeEnabled() const;
+#else
+    static constexpr bool IsMapEdgeEnabled() { return false; }
+#endif
     void OnMapEdgeSettingChanged();
     int32_t ScrollMinX() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinX(); }
     int32_t ScrollMinY() const { return this->IsMapEdgeEnabled() ? 0 : this->MapMinY(); }
