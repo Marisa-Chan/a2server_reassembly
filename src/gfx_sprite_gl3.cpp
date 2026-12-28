@@ -668,6 +668,12 @@ void SpriteGL3::Shutdown() {
             }
         }
         rgba_tex_cache_.clear();
+        for (size_t i = 0; i < stream_tex_cache_.size(); i++) {
+            if (stream_tex_cache_[i].tex != 0) {
+                glDeleteTextures_(1, &stream_tex_cache_[i].tex);
+            }
+        }
+        stream_tex_cache_.clear();
         initialized_ = false;
     }
     atlas16_w_ = atlas16_h_ = 0;
@@ -1698,6 +1704,91 @@ void SpriteGL3::InvalidateRgbaTexture(const uint32_t* pixels) {
                 glDeleteTextures_(1, &rgba_tex_cache_[i].tex);
             }
             rgba_tex_cache_.erase(rgba_tex_cache_.begin() + (ptrdiff_t)i);
+            return;
+        }
+    }
+}
+
+void SpriteGL3::DrawStreamRgbaTexture(const void* key, const uint32_t* pixels,
+                                      int32_t w, int32_t h,
+                                      int32_t dst_x, int32_t dst_y, bool update) {
+    if (!initialized_ || raw_program_ == 0 || !glDrawArrays_) return;
+    if (key == nullptr || pixels == nullptr || w <= 0 || h <= 0) return;
+    const GLuint gui_fbo = GetTerrainGL3().gui_fbo_id();
+    if (gui_fbo == 0) return;
+
+    int idx = -1;
+    for (size_t i = 0; i < stream_tex_cache_.size(); i++) {
+        if (stream_tex_cache_[i].key == key) {
+            idx = (int)i;
+            break;
+        }
+    }
+    GLuint tex = 0;
+    glActiveTexture_(GL_TEXTURE0);
+    if (idx < 0) {
+        glGenTextures_(1, &tex);
+        glBindTexture_(GL_TEXTURE_2D, tex);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        glBindTexture_(GL_TEXTURE_2D, 0);
+        stream_tex_cache_.push_back(StreamTexEntry{key, w, h, tex});
+    } else {
+        StreamTexEntry& e = stream_tex_cache_[idx];
+        if (e.w != w || e.h != h) {
+            if (e.tex != 0) glDeleteTextures_(1, &e.tex);
+            glGenTextures_(1, &e.tex);
+            glBindTexture_(GL_TEXTURE_2D, e.tex);
+            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri_(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D_(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            glBindTexture_(GL_TEXTURE_2D, 0);
+            e.w = w;
+            e.h = h;
+        } else if (update) {
+            glBindTexture_(GL_TEXTURE_2D, e.tex);
+            glTexSubImage2D_(GL_TEXTURE_2D, 0, 0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+            glBindTexture_(GL_TEXTURE_2D, 0);
+        }
+        tex = e.tex;
+    }
+    if (tex == 0) return;
+
+    glBindFramebuffer_(GL_FRAMEBUFFER, gui_fbo);
+    glViewport(0, 0, screen_w_, screen_h_);
+    glUseProgram_(raw_program_);
+    glBindVertexArray_(raw_vao_);
+    glActiveTexture_(GL_TEXTURE0);
+    glBindTexture_(GL_TEXTURE_2D, tex);
+    if (u_raw_tex_ >= 0) glUniform1i_(u_raw_tex_, 0);
+    if (u_raw_screen_ >= 0) glUniform2f_(u_raw_screen_, (float)screen_w_, (float)screen_h_);
+    if (u_raw_pos_ >= 0) glUniform2f_(u_raw_pos_, (float)dst_x, (float)dst_y);
+    if (u_raw_size_ >= 0) glUniform2f_(u_raw_size_, (float)w, (float)h);
+    // Непрозрачный блит (как 16-битный CBmp64 путь): alpha-тест + alpha=1.
+    if (u_raw_alpha_test_ >= 0) glUniform1f_(u_raw_alpha_test_, 1.0f);
+
+    glEnable(GL_BLEND);
+    glBlendFunc_(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDrawArrays_(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_BLEND);
+
+    glBindVertexArray_(0);
+    glBindTexture_(GL_TEXTURE_2D, 0);
+    glUseProgram_(0);
+}
+
+void SpriteGL3::ReleaseStreamRgbaTexture(const void* key) {
+    for (size_t i = 0; i < stream_tex_cache_.size(); i++) {
+        if (stream_tex_cache_[i].key == key) {
+            if (stream_tex_cache_[i].tex != 0 && glDeleteTextures_ != nullptr) {
+                glDeleteTextures_(1, &stream_tex_cache_[i].tex);
+            }
+            stream_tex_cache_.erase(stream_tex_cache_.begin() + (ptrdiff_t)i);
             return;
         }
     }

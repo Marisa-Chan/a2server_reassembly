@@ -224,6 +224,15 @@ public:
     // delete[]/пересозданием буфера (иначе ключ-указатель станет висячим).
     void InvalidateRgbaTexture(const uint32_t* pixels);
 
+    // Стриминговая RGBA8-текстура (0xAABBGGRR, top-down) с ключом `key`:
+    // создаётся при первом вызове/смене размера, при update=true
+    // перезаливается целиком через glTexSubImage2D, затем рисуется одним
+    // непрозрачным квадом в GUI-FBO в (dst_x, dst_y). Не использует атлас.
+    void DrawStreamRgbaTexture(const void* key, const uint32_t* pixels,
+                               int32_t w, int32_t h,
+                               int32_t dst_x, int32_t dst_y, bool update);
+    void ReleaseStreamRgbaTexture(const void* key);
+
     // Аналог FillRectBrightness (CPU): затемнение на (16-level)/16 и аддитивная
     // добавка (level*16-1), — две последовательные заливки в 8-битном канале.
     void DrawBrightnessRect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t level);
@@ -403,6 +412,14 @@ private:
         GLuint  tex;
     };
     std::vector<RgbaTexEntry> rgba_tex_cache_;
+
+    struct StreamTexEntry {
+        const void* key;
+        int32_t w;
+        int32_t h;
+        GLuint  tex;
+    };
+    std::vector<StreamTexEntry> stream_tex_cache_;
 
     GLuint FindRgbaTexture(const uint32_t* pixels, int32_t w, int32_t h);
     GLuint CompileRawShaders();

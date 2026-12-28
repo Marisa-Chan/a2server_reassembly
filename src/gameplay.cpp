@@ -785,6 +785,7 @@ void VisMiniMap::RebuildMap() {
         GetSpriteGL3().InvalidateBmp(this->bitmap2);
         delete this->bitmap2;
     }
+    this->minimap_full_refresh = true;
     CBmp64* full = new CBmp64(scen->GetWidth() - 0x10, scen->GetHeight() - 0x10);
     uint16_t* full_data = (uint16_t*)full->GetData();
     uint16_t* landscape = scen->GetLandscape();
@@ -912,6 +913,19 @@ void VisMiniMap::RebuildMap() {
 }
 
 
+// RGB565 -> RGBA8 (0xAABBGGRR), в точности как 565->8-бит в шейдере
+// SpriteGL3 (r5*8+r5/4 и т.д.), чтобы GPU-миникарта совпадала с прежним
+// атласным путём пиксель-в-пиксель.
+static inline uint32_t MinimapRgb565ToRgba(uint16_t px) {
+    uint32_t r5 = (px >> 11) & 0x1Fu;
+    uint32_t g6 = (px >> 5) & 0x3Fu;
+    uint32_t b5 = px & 0x1Fu;
+    uint32_t r8 = (r5 << 3) | (r5 >> 2);
+    uint32_t g8 = (g6 << 2) | (g6 >> 4);
+    uint32_t b8 = (b5 << 3) | (b5 >> 2);
+    return 0xFF000000u | (b8 << 16) | (g8 << 8) | r8;
+}
+
 // 4afb8e (client: 4b44c4)
 void VisMiniMap::Draw() {
     VisPlayingArea* mc = this->map_context;
@@ -935,9 +949,11 @@ void VisMiniMap::Draw() {
         return;
     }
     if (GetTerrainGL3().initialized()) {
-        // В ручном GPU-проходе FillRectColorSimple (точки юнитов) должен идти
-        // через GPU-пайплайн и не резаться чужим clip из игрового слоя.
-        RenderGpuScope gpu_pipe(true);
+        // GPU-путь: кристалл и скомпонованная bitmap2 кэшируются в отдельной
+        // стриминговой RGBA-текстуре (160x158), которая перезаливается только
+        // при minimap_dirty. Каждый кадр в GUI-FBO рисуется один квад текстуры
+        // + маркеры объектов + рамка вьюпорта (GUI-FBO чистится каждый кадр).
+        RenderScope scope(RenderLayer::Gui);
         Rect saved_clip;
         GetClipRect(&saved_clip);
         Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
@@ -963,76 +979,120 @@ void VisMiniMap::Draw() {
         oy = 0x52 - oy;
         ox = 0x48 - ox;
         const bool updated = (mc->minimap_dirty != 0);
-        if (updated) {
-            // CPU-обновление кэша bitmap2 (без записи в back surface):
-            // база — bitmap1, поверх — кристалл/FOW по тем же правилам, что
-            // и прямой CPU-цикл в back surface + копирование в bitmap2.
-            const int32_t W = scen->GetWidth();
-            const int32_t H = scen->GetHeight();
-            CBmp64* mm = this->bitmap2;
-            const int32_t bw = mm->GetWidth(0);
-            const int32_t bh = mm->GetHeight(0);
-            uint16_t* mm_data = (uint16_t*)mm->GetData();
-            const int32_t b1w = this->bitmap1->GetWidth(0);
-            const int32_t b1h = this->bitmap1->GetHeight(0);
-            if (b1w == bw && b1h == bh) {
-                memcpy(mm_data, this->bitmap1->GetData(), (size_t)bw * (size_t)bh * 2u);
+        const int32_t mm_w = rc.Width();
+        const int32_t mm_h = rc.Height();
+        if (mm_w > 0 && mm_h > 0) {
+            const bool size_changed = (this->minimap_rgba_w != mm_w || this->minimap_rgba_h != mm_h)
+                || (int32_t)this->minimap_rgba.size() != mm_w * mm_h;
+            if (size_changed) {
+                this->minimap_rgba.assign((size_t)mm_w * (size_t)mm_h, 0xFF000000u);
+                this->minimap_rgba_w = mm_w;
+                this->minimap_rgba_h = mm_h;
+                this->minimap_full_refresh = true;
             }
-            uint16_t* landscape = scen->GetLandscape();
-            const uint16_t* cryst = (const uint16_t*)g_bmp_crystalr->GetData();
-            const int32_t cw = g_bmp_crystalr->GetWidth(0);
-            const int32_t ch = g_bmp_crystalr->GetHeight(0);
-            int32_t i_sy = 0;
-            for (int32_t sy = 8; sy < H - 8; sy += mode, i_sy++) {
-                int32_t y_local = i_sy * step;
-                int32_t i_sx = 0;
-                for (int32_t sx = 8; sx < W - 8; sx += mode, i_sx++) {
-                    int32_t x_local = i_sx * step;
-                    int32_t lidx = sx + sy * W;
-                    uint16_t flags = (landscape[lidx] & LandscapeTile::FOW_MASK)
-                        | (landscape[lidx + 1] & LandscapeTile::FOW_MASK)
-                        | (landscape[lidx + W] & LandscapeTile::FOW_MASK)
-                        | (landscape[lidx + W + 1] & LandscapeTile::FOW_MASK);
-                    if (flags != 0 && flags != LandscapeTile::FOW_EXPLORED) {
-                        continue;
-                    }
-                    for (int32_t j = 0; j < step; j++) {
-                        int32_t yy = y_local + j;
-                        int32_t cry = ch - 1 - (oy + yy);
-                        int32_t drow = (bh - 1) - yy;
-                        if (yy < 0 || yy >= bh || cry < 0 || cry >= ch) {
+            if (updated && this->bitmap2 != nullptr) {
+                // CPU-обновление кэша bitmap2 (без записи в back surface):
+                // база — bitmap1, поверх — кристалл/FOW по тем же правилам, что
+                // и прямой CPU-цикл в back surface + копирование в bitmap2.
+                const int32_t W = scen->GetWidth();
+                const int32_t H = scen->GetHeight();
+                CBmp64* mm = this->bitmap2;
+                const int32_t bw = mm->GetWidth(0);
+                const int32_t bh = mm->GetHeight(0);
+                uint16_t* mm_data = (uint16_t*)mm->GetData();
+                const int32_t b1w = this->bitmap1->GetWidth(0);
+                const int32_t b1h = this->bitmap1->GetHeight(0);
+                if (b1w == bw && b1h == bh) {
+                    memcpy(mm_data, this->bitmap1->GetData(), (size_t)bw * (size_t)bh * 2u);
+                }
+                uint16_t* landscape = scen->GetLandscape();
+                const uint16_t* cryst = (const uint16_t*)g_bmp_crystalr->GetData();
+                const int32_t cw = g_bmp_crystalr->GetWidth(0);
+                const int32_t ch = g_bmp_crystalr->GetHeight(0);
+                int32_t i_sy = 0;
+                for (int32_t sy = 8; sy < H - 8; sy += mode, i_sy++) {
+                    int32_t y_local = i_sy * step;
+                    int32_t i_sx = 0;
+                    for (int32_t sx = 8; sx < W - 8; sx += mode, i_sx++) {
+                        int32_t x_local = i_sx * step;
+                        int32_t lidx = sx + sy * W;
+                        uint16_t flags = (landscape[lidx] & LandscapeTile::FOW_MASK)
+                            | (landscape[lidx + 1] & LandscapeTile::FOW_MASK)
+                            | (landscape[lidx + W] & LandscapeTile::FOW_MASK)
+                            | (landscape[lidx + W + 1] & LandscapeTile::FOW_MASK);
+                        if (flags != 0 && flags != LandscapeTile::FOW_EXPLORED) {
                             continue;
                         }
-                        for (int32_t i = 0; i < step; i++) {
-                            int32_t xx = x_local + i;
-                            int32_t ccol = ox + xx;
-                            if (xx < 0 || xx >= bw || ccol < 0 || ccol >= cw) {
+                        for (int32_t j = 0; j < step; j++) {
+                            int32_t yy = y_local + j;
+                            int32_t cry = ch - 1 - (oy + yy);
+                            int32_t drow = (bh - 1) - yy;
+                            if (yy < 0 || yy >= bh || cry < 0 || cry >= ch) {
                                 continue;
                             }
-                            uint16_t s = cryst[cry * cw + ccol];
-                            uint16_t* dst = &mm_data[drow * bw + xx];
-                            if (flags == 0) {
-                                *dst = s;
-                            } else {
-                                *dst = (uint16_t)(((s >> 1) & half_mask) + ((*dst >> 1) & half_mask));
+                            for (int32_t i = 0; i < step; i++) {
+                                int32_t xx = x_local + i;
+                                int32_t ccol = ox + xx;
+                                if (xx < 0 || xx >= bw || ccol < 0 || ccol >= cw) {
+                                    continue;
+                                }
+                                uint16_t s = cryst[cry * cw + ccol];
+                                uint16_t* dst = &mm_data[drow * bw + xx];
+                                if (flags == 0) {
+                                    *dst = s;
+                                } else {
+                                    *dst = (uint16_t)(((s >> 1) & half_mask) + ((*dst >> 1) & half_mask));
+                                }
                             }
                         }
                     }
                 }
+                mc->minimap_dirty = 0;
             }
-            mc->minimap_dirty = 0;
-        }
-        SpriteGL3& spr = GetSpriteGL3();
-        spr.SetRenderTarget(GetTerrainGL3().gui_fbo_id());
-        spr.BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
-        spr.DrawBmpSubRect(g_bmp_crystalr, rc.left, rc.top,
-            0, 0, g_bmp_crystalr->GetWidth(0), g_bmp_crystalr->GetHeight(0));
-        if (updated) {
-            spr.DrawBmpSubRectRefreshed(this->bitmap2, rc.left + ox, rc.top + oy,
-                0, 0, this->bitmap2->GetWidth(0), this->bitmap2->GetHeight(0));
-        } else {
-            spr.DrawBmpSubRect(this->bitmap2, rc.left + ox, rc.top + oy,
-                0, 0, this->bitmap2->GetWidth(0), this->bitmap2->GetHeight(0));
+            const bool refresh = this->minimap_full_refresh;
+            if (refresh || updated) {
+                if (refresh) {
+                    // База виджета — кристалл (BMP bottom-up -> top-down RGBA).
+                    const int32_t cw = g_bmp_crystalr ? g_bmp_crystalr->GetWidth(0) : 0;
+                    const int32_t ch = g_bmp_crystalr ? g_bmp_crystalr->GetHeight(0) : 0;
+                    const uint16_t* cryst = g_bmp_crystalr ? (const uint16_t*)g_bmp_crystalr->GetData() : nullptr;
+                    uint32_t* wdst = this->minimap_rgba.data();
+                    for (int32_t y = 0; y < mm_h; y++) {
+                        uint32_t* row = wdst + (size_t)y * (size_t)mm_w;
+                        for (int32_t x = 0; x < mm_w; x++) {
+                            uint32_t px = 0xFF000000u;
+                            if (cryst != nullptr && x < cw && y < ch) {
+                                px = MinimapRgb565ToRgba(cryst[(ch - 1 - y) * cw + x]);
+                            }
+                            row[x] = px;
+                        }
+                    }
+                }
+                if (this->bitmap2 != nullptr) {
+                    // Наложение bitmap2 поверх кристалла (top-down).
+                    const int32_t bw = this->bitmap2->GetWidth(0);
+                    const int32_t bh = this->bitmap2->GetHeight(0);
+                    const uint16_t* bm = (const uint16_t*)this->bitmap2->GetData();
+                    for (int32_t sy = 0; sy < bh; sy++) {
+                        int32_t wy = oy + sy;
+                        if (wy < 0 || wy >= mm_h) {
+                            continue;
+                        }
+                        const uint16_t* srow = bm + (size_t)(bh - 1 - sy) * (size_t)bw;
+                        uint32_t* drow = this->minimap_rgba.data() + (size_t)wy * (size_t)mm_w;
+                        for (int32_t sx = 0; sx < bw; sx++) {
+                            int32_t wx = ox + sx;
+                            if (wx < 0 || wx >= mm_w) {
+                                continue;
+                            }
+                            drow[wx] = MinimapRgb565ToRgba(srow[sx]);
+                        }
+                    }
+                }
+                this->minimap_full_refresh = false;
+            }
+            GetSpriteGL3().DrawStreamRgbaTexture(this, this->minimap_rgba.data(),
+                mm_w, mm_h, rc.left, rc.top, updated || refresh);
         }
         auto pos = mc->objects.begin();
         while (pos != mc->objects.end()) {
@@ -1056,13 +1116,11 @@ void VisMiniMap::Draw() {
             fr = fl - 1 + mc->view_tiles_x / 2;
             fb = ft - 1 + mc->view_tiles_y / 2;
         }
+        SpriteGL3& spr = GetSpriteGL3();
         spr.DrawRect(fl, ft, fr - fl + 1, 1, frame_clr);
         spr.DrawRect(fl, fb, fr - fl + 1, 1, frame_clr);
         spr.DrawRect(fr, ft, 1, fb - ft + 1, frame_clr);
         spr.DrawRect(fl, ft, 1, fb - ft + 1, frame_clr);
-        spr.EndFrame();
-        spr.SetRenderTarget(0);
-        GetTerrainGL3().EndGuiFrame();
         SetClipRect(saved_clip);
         return;
     }
@@ -1203,11 +1261,15 @@ VisMiniMap::VisMiniMap(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 #endif
     this->bitmap1 = nullptr;
     this->bitmap2 = nullptr;
+    this->minimap_rgba_w = 0;
+    this->minimap_rgba_h = 0;
+    this->minimap_full_refresh = false;
 }
 
 
 // 4aef4d (client: 4b388d) - (scalar deleting dtor ??_G at 4B4730)
 VisMiniMap::~VisMiniMap() {
+    GetSpriteGL3().ReleaseStreamRgbaTexture(this);
     if (this->bitmap1 != nullptr) {
         GetSpriteGL3().InvalidateBmp(this->bitmap1);
         delete this->bitmap1;
