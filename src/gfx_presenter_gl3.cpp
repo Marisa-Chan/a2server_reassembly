@@ -4,6 +4,7 @@
 #include <SDL3/SDL_opengl.h>
 #include <SDL3/SDL_opengl_glext.h>
 
+#include "patch/client_config.h"
 #include "patch/tangar_log.h"
 
 #include <cstring>
@@ -191,6 +192,12 @@ bool OpenGL3Presenter::Init() {
         Shutdown();
         return false;
     }
+
+    // Match SDL presenter vsync policy: enable vsync only when max_fps is
+    // explicitly capped at <= 60; otherwise disable it so WGL/driver default
+    // swap interval (1) doesn't cap rawgl3 to the monitor refresh rate.
+    const bool want_vsync = (tangar_cfg::max_fps > 0 && tangar_cfg::max_fps <= 60);
+    SDL_GL_SetSwapInterval(want_vsync ? 1 : 0);
 
     // Check OpenGL version >= 3.3.
     int gl_major = 0, gl_minor = 0;
@@ -637,9 +644,12 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
         return;
     }
 
-    // Make sure the context is current on the presenting thread.
-    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
-        return;
+    // Make sure the context is current on the presenting thread (skip redundant
+    // wglMakeCurrent overhead when it is already bound).
+    if (SDL_GL_GetCurrentContext() != this->sdl_gl_context_) {
+        if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+            return;
+        }
     }
 
     // No CPU compose-buffer upload here: rawgl3 presents GPU layers directly.
@@ -668,8 +678,10 @@ bool OpenGL3Presenter::CaptureFrame(int32_t width, int32_t height, std::vector<u
     if (!this->initialized_ || width <= 0 || height <= 0 || OpenGL3::glReadPixels_ == nullptr) {
         return false;
     }
-    if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
-        return false;
+    if (SDL_GL_GetCurrentContext() != this->sdl_gl_context_) {
+        if (!SDL_GL_MakeCurrent(reinterpret_cast<SDL_Window*>(g_sdl_window), this->sdl_gl_context_)) {
+            return false;
+        }
     }
     // Composite the current GPU layers into the back buffer at the logical
     // screen resolution (no window swap) and read it back. Cursor is omitted,

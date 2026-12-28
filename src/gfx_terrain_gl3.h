@@ -181,10 +181,30 @@ private:
 
     // ---- GL objects ----
     GLuint program_ = 0;
+    GLint  u_atlas_loc_ = -1;
+    GLint  u_dirt_atlas_loc_ = -1;
+    GLint  u_screen_loc_ = -1;
+    GLint  u_clip_loc_ = -1;
+    GLint  u_delta_loc_ = -1;
+    GLint  u_sun_dir_loc_ = -1;
+    GLint  u_sun_elev_loc_ = -1;
+    GLint  u_shadow_strength_loc_ = -1;
+    GLint  u_fow_pass_loc_ = -1;
+
     GLuint grid_program_ = 0;      // простой шейдер для линий сетки/отладки
+    GLint  u_grid_screen_loc_ = -1;
+    GLint  u_grid_color_loc_ = -1;
     GLuint grid_vao_ = 0;
     GLuint grid_vbo_ = 0;
+
     GLuint distort_program_ = 0;   // шейдер DistortMap-постэффекта
+    GLint  u_distort_src_loc_ = -1;
+    GLint  u_distort_offsets_loc_ = -1;
+    GLint  u_distort_screen_loc_ = -1;
+    GLint  u_distort_radius_loc_ = -1;
+    GLint  u_distort_center_loc_ = -1;
+    GLint  u_distort_clip_loc_ = -1;
+    GLint  u_distort_rect_loc_ = -1;
     GLuint distort_vao_ = 0;
     GLuint distort_fbo_ = 0;
     GLuint distort_tex_ = 0;       // копия текущего FBO для сэмплинга

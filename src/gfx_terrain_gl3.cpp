@@ -337,6 +337,24 @@ void TerrainGL3::Shutdown() {
     if (program_)         { OpenGL3::glDeleteProgram_(program_);                  program_ = 0; }
     if (grid_program_)    { OpenGL3::glDeleteProgram_(grid_program_);             grid_program_ = 0; }
     if (distort_program_) { OpenGL3::glDeleteProgram_(distort_program_);          distort_program_ = 0; }
+    u_atlas_loc_ = -1;
+    u_dirt_atlas_loc_ = -1;
+    u_screen_loc_ = -1;
+    u_clip_loc_ = -1;
+    u_delta_loc_ = -1;
+    u_sun_dir_loc_ = -1;
+    u_sun_elev_loc_ = -1;
+    u_shadow_strength_loc_ = -1;
+    u_fow_pass_loc_ = -1;
+    u_grid_screen_loc_ = -1;
+    u_grid_color_loc_ = -1;
+    u_distort_src_loc_ = -1;
+    u_distort_offsets_loc_ = -1;
+    u_distort_screen_loc_ = -1;
+    u_distort_radius_loc_ = -1;
+    u_distort_center_loc_ = -1;
+    u_distort_clip_loc_ = -1;
+    u_distort_rect_loc_ = -1;
     if (fbo_)             { OpenGL3::glDeleteFramebuffers_(1, &fbo_);             fbo_ = 0; }
     if (distort_fbo_)     { OpenGL3::glDeleteFramebuffers_(1, &distort_fbo_);     distort_fbo_ = 0; }
     if (gui_fbo_)         { OpenGL3::glDeleteFramebuffers_(1, &gui_fbo_);         gui_fbo_ = 0; }
@@ -495,6 +513,31 @@ void TerrainGL3::CompileShaders() {
                                    OpenGL3::glCreateProgram_, OpenGL3::glAttachShader_, OpenGL3::glLinkProgram_,
                                    OpenGL3::glGetProgramiv_, OpenGL3::glGetProgramInfoLog_,
                                    OpenGL3::glDeleteShader_, OpenGL3::glDeleteProgram_);
+
+    if (program_ != 0) {
+        u_atlas_loc_           = OpenGL3::glGetUniformLocation_(program_, "u_atlas");
+        u_dirt_atlas_loc_      = OpenGL3::glGetUniformLocation_(program_, "u_dirt_atlas");
+        u_screen_loc_          = OpenGL3::glGetUniformLocation_(program_, "u_screen");
+        u_clip_loc_            = OpenGL3::glGetUniformLocation_(program_, "u_clip");
+        u_delta_loc_           = OpenGL3::glGetUniformLocation_(program_, "u_delta");
+        u_sun_dir_loc_         = OpenGL3::glGetUniformLocation_(program_, "u_sun_dir");
+        u_sun_elev_loc_        = OpenGL3::glGetUniformLocation_(program_, "u_sun_elev");
+        u_shadow_strength_loc_ = OpenGL3::glGetUniformLocation_(program_, "u_shadow_strength");
+        u_fow_pass_loc_        = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
+    }
+    if (grid_program_ != 0) {
+        u_grid_screen_loc_ = OpenGL3::glGetUniformLocation_(grid_program_, "u_screen");
+        u_grid_color_loc_  = OpenGL3::glGetUniformLocation_(grid_program_, "u_color");
+    }
+    if (distort_program_ != 0) {
+        u_distort_src_loc_     = OpenGL3::glGetUniformLocation_(distort_program_, "u_src");
+        u_distort_offsets_loc_ = OpenGL3::glGetUniformLocation_(distort_program_, "u_offsets");
+        u_distort_screen_loc_  = OpenGL3::glGetUniformLocation_(distort_program_, "u_screen");
+        u_distort_radius_loc_  = OpenGL3::glGetUniformLocation_(distort_program_, "u_radius");
+        u_distort_center_loc_  = OpenGL3::glGetUniformLocation_(distort_program_, "u_center");
+        u_distort_clip_loc_    = OpenGL3::glGetUniformLocation_(distort_program_, "u_clip");
+        u_distort_rect_loc_    = OpenGL3::glGetUniformLocation_(distort_program_, "u_rect");
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -511,14 +554,6 @@ void TerrainGL3::BuildStaticBuffer(int32_t tw, int32_t th) {
         static_count_ = count;
         static_tiles_.assign(static_cast<size_t>(count), StaticTile{});
     }
-
-    // Заполняем статические данные.  Вначале всё нулевое (пустые тайлы).
-    // Конкретные тайлы заполняются через UpdateStaticTile при отрисовке.
-    // Здесь мы просто гарантируем размер буфера.
-    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
-    size_t buf_bytes = static_cast<size_t>(count) * sizeof(StaticTile);
-    OpenGL3::glBufferData_(GL_ARRAY_BUFFER, buf_bytes, static_tiles_.data(), GL_STREAM_DRAW);
-    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 }
 
 void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& tt) {
@@ -570,11 +605,6 @@ void TerrainGL3::UpdateStaticTile(int32_t tx, int32_t ty, const GfxTerrainTile& 
     }
 
     static_tiles_[idx] = st;
-
-    // Загружаем изменённую строку в GPU.
-    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
-    OpenGL3::glBufferSubData_(GL_ARRAY_BUFFER, idx * sizeof(StaticTile), sizeof(StaticTile), &st);
-    OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -619,8 +649,7 @@ void TerrainGL3::FlushFowOverlay() {
     OpenGL3::glBindVertexArray_(vao_);
     OpenGL3::glActiveTexture_(GL_TEXTURE0);
     OpenGL3::glBindTexture_(GL_TEXTURE_2D, atlas_tex_);
-    GLint atlas_loc = OpenGL3::glGetUniformLocation_(program_, "u_atlas");
-    if (atlas_loc >= 0) OpenGL3::glUniform1i_(atlas_loc, 0);
+    if (u_atlas_loc_ >= 0) OpenGL3::glUniform1i_(u_atlas_loc_, 0);
 
     OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     OpenGL3::glBufferData_(GL_ARRAY_BUFFER, fow_static_.size() * sizeof(StaticTile),
@@ -629,15 +658,12 @@ void TerrainGL3::FlushFowOverlay() {
     OpenGL3::glBufferData_(GL_ARRAY_BUFFER, fow_dyn_.size() * sizeof(DynTile),
                   fow_dyn_.data(), GL_STREAM_DRAW);
 
-    GLint screen_loc = OpenGL3::glGetUniformLocation_(program_, "u_screen");
-    GLint clip_loc   = OpenGL3::glGetUniformLocation_(program_, "u_clip");
-    GLint fow_loc    = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
-    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
-    if (clip_loc >= 0) {
-        OpenGL3::glUniform4f_(clip_loc, (float)clip_.left, (float)clip_.top,
+    if (u_screen_loc_ >= 0) OpenGL3::glUniform2f_(u_screen_loc_, (float)screen_w_, (float)screen_h_);
+    if (u_clip_loc_ >= 0) {
+        OpenGL3::glUniform4f_(u_clip_loc_, (float)clip_.left, (float)clip_.top,
                      (float)clip_.right, (float)clip_.bottom);
     }
-    if (fow_loc >= 0) OpenGL3::glUniform1f_(fow_loc, 1.0f);
+    if (u_fow_pass_loc_ >= 0) OpenGL3::glUniform1f_(u_fow_pass_loc_, 1.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
@@ -653,7 +679,6 @@ void TerrainGL3::FlushFowOverlay() {
     OpenGL3::glUseProgram_(0);
     OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);
-    glFlush();
     fow_static_.clear();
     fow_dyn_.clear();
 }
@@ -748,15 +773,13 @@ void TerrainGL3::Flush() {
     OpenGL3::glBindVertexArray_(vao_);
     OpenGL3::glActiveTexture_(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, atlas_tex_);
-    GLint atlas_loc = OpenGL3::glGetUniformLocation_(program_, "u_atlas");
-    if (atlas_loc >= 0) OpenGL3::glUniform1i_(atlas_loc, 0);
+    if (u_atlas_loc_ >= 0) OpenGL3::glUniform1i_(u_atlas_loc_, 0);
 
     OpenGL3::glActiveTexture_(GL_TEXTURE2);
     if (dirt_atlas_tex_ != 0) {
         OpenGL3::glBindTexture_(GL_TEXTURE_2D, dirt_atlas_tex_);
     }
-    GLint dirt_loc = OpenGL3::glGetUniformLocation_(program_, "u_dirt_atlas");
-    if (dirt_loc >= 0) OpenGL3::glUniform1i_(dirt_loc, 2);
+    if (u_dirt_atlas_loc_ >= 0) OpenGL3::glUniform1i_(u_dirt_atlas_loc_, 2);
     // Привязываем статический буфер тайлов (divisor=1, в порядке отрисовки).
     OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, vbo_static_);
     size_t static_bytes = frame_static_.size() * sizeof(StaticTile);
@@ -767,35 +790,28 @@ void TerrainGL3::Flush() {
     size_t dyn_bytes = dyn_tiles_.size() * sizeof(DynTile);
     OpenGL3::glBufferData_(GL_ARRAY_BUFFER, dyn_bytes, dyn_tiles_.data(), GL_STREAM_DRAW);
 
-    GLint screen_loc = OpenGL3::glGetUniformLocation_(program_, "u_screen");
-    GLint clip_loc   = OpenGL3::glGetUniformLocation_(program_, "u_clip");
-    GLint delta_loc  = OpenGL3::glGetUniformLocation_(program_, "u_delta");
-    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
-    if (clip_loc >= 0) {
+    if (u_screen_loc_ >= 0) OpenGL3::glUniform2f_(u_screen_loc_, (float)screen_w_, (float)screen_h_);
+    if (u_clip_loc_ >= 0) {
         // sy в шейдере уже top-down (u_screen.y - gl_FragCoord.y),
         // поэтому clip передаётся в тех же top-down координатах.
-        OpenGL3::glUniform4f_(clip_loc,
+        OpenGL3::glUniform4f_(u_clip_loc_,
                      (float)clip_.left,
                      (float)clip_.top,
                      (float)clip_.right,
                      (float)clip_.bottom);
     }
     // Тонировка CPU (g_DeltaCLR) — каждый кадр, перестроение не нужно.
-    if (delta_loc >= 0) {
-        OpenGL3::glUniform3f_(delta_loc,
+    if (u_delta_loc_ >= 0) {
+        OpenGL3::glUniform3f_(u_delta_loc_,
                      (float)g_DeltaCLR.r,
                      (float)g_DeltaCLR.g,
                      (float)g_DeltaCLR.b);
     }
     // Параметры солнца и самозатенение ландшафта.
-    GLint sun_dir_loc = OpenGL3::glGetUniformLocation_(program_, "u_sun_dir");
-    GLint sun_elev_loc = OpenGL3::glGetUniformLocation_(program_, "u_sun_elev");
-    GLint shadow_strength_loc = OpenGL3::glGetUniformLocation_(program_, "u_shadow_strength");
-    GLint fow_loc = OpenGL3::glGetUniformLocation_(program_, "u_fow_pass");
-    if (sun_dir_loc >= 0) OpenGL3::glUniform2f_(sun_dir_loc, sun_dir_x_, sun_dir_y_);
-    if (sun_elev_loc >= 0) OpenGL3::glUniform1f_(sun_elev_loc, sun_elev_);
-    if (shadow_strength_loc >= 0) OpenGL3::glUniform1f_(shadow_strength_loc, shadow_strength_);
-    if (fow_loc >= 0) OpenGL3::glUniform1f_(fow_loc, 0.0f);
+    if (u_sun_dir_loc_ >= 0) OpenGL3::glUniform2f_(u_sun_dir_loc_, sun_dir_x_, sun_dir_y_);
+    if (u_sun_elev_loc_ >= 0) OpenGL3::glUniform1f_(u_sun_elev_loc_, sun_elev_);
+    if (u_shadow_strength_loc_ >= 0) OpenGL3::glUniform1f_(u_shadow_strength_loc_, shadow_strength_);
+    if (u_fow_pass_loc_ >= 0) OpenGL3::glUniform1f_(u_fow_pass_loc_, 0.0f);
 
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
@@ -820,7 +836,6 @@ void TerrainGL3::Flush() {
     OpenGL3::glUseProgram_(0);
     OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);   // ВАЖНО: иначе presenter не сможет нарисовать compose_buf на весь экран
-    glFlush();                    // Синхронизировать CPU и GPU перед возвратом в presenter
     dyn_tiles_.clear();
     grid_verts_.clear();
 }
@@ -834,10 +849,8 @@ void TerrainGL3::DrawGrid() {
     OpenGL3::glBindBuffer_(GL_ARRAY_BUFFER, grid_vbo_);
     OpenGL3::glBufferData_(GL_ARRAY_BUFFER, (GLsizeiptr)(grid_verts_.size() * sizeof(float)),
                   grid_verts_.data(), GL_STREAM_DRAW);
-    GLint screen_loc = OpenGL3::glGetUniformLocation_(grid_program_, "u_screen");
-    if (screen_loc >= 0) OpenGL3::glUniform2f_(screen_loc, (float)screen_w_, (float)screen_h_);
-    GLint color_loc = OpenGL3::glGetUniformLocation_(grid_program_, "u_color");
-    if (color_loc >= 0) OpenGL3::glUniform3f_(color_loc, grid_r_, grid_g_, grid_b_);
+    if (u_grid_screen_loc_ >= 0) OpenGL3::glUniform2f_(u_grid_screen_loc_, (float)screen_w_, (float)screen_h_);
+    if (u_grid_color_loc_ >= 0) OpenGL3::glUniform3f_(u_grid_color_loc_, grid_r_, grid_g_, grid_b_);
     glViewport(0, 0, screen_w_, screen_h_);
     glScissor(clip_.left, screen_h_ - clip_.bottom, clip_.Width(), clip_.Height());
     glEnable(GL_SCISSOR_TEST);
@@ -920,31 +933,24 @@ void TerrainGL3::ApplyDistortRequests() {
 
     OpenGL3::glActiveTexture_(GL_TEXTURE0);
     OpenGL3::glBindTexture_(GL_TEXTURE_2D, distort_tex_);
-    GLint src_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_src");
-    if (src_loc >= 0) OpenGL3::glUniform1i_(src_loc, 0);
+    if (u_distort_src_loc_ >= 0) OpenGL3::glUniform1i_(u_distort_src_loc_, 0);
     OpenGL3::glActiveTexture_(GL_TEXTURE1);
     OpenGL3::glBindTexture_(GL_TEXTURE_2D, offsets_tex_);
-    GLint off_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_offsets");
-    if (off_loc >= 0) OpenGL3::glUniform1i_(off_loc, 1);
-    GLint scr_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_screen");
-    if (scr_loc >= 0) OpenGL3::glUniform2f_(scr_loc, (float)screen_w_, (float)screen_h_);
-    GLint rad_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_radius");
-    if (rad_loc >= 0) OpenGL3::glUniform1i_(rad_loc, radius);
-    GLint cen_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_center");
-    GLint clip_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_clip");
-    GLint rect_loc = OpenGL3::glGetUniformLocation_(distort_program_, "u_rect");
+    if (u_distort_offsets_loc_ >= 0) OpenGL3::glUniform1i_(u_distort_offsets_loc_, 1);
+    if (u_distort_screen_loc_ >= 0) OpenGL3::glUniform2f_(u_distort_screen_loc_, (float)screen_w_, (float)screen_h_);
+    if (u_distort_radius_loc_ >= 0) OpenGL3::glUniform1i_(u_distort_radius_loc_, radius);
 
     const float inset = static_cast<float>(radius - 1);
     for (size_t k = 0; k < distort_requests_.size(); k++) {
         const DistortRequest& req = distort_requests_[k];
         if (req.clip.IsRectEmpty()) continue;
-        if (cen_loc >= 0) OpenGL3::glUniform2f_(cen_loc, (float)req.x, (float)req.y);
-        if (clip_loc >= 0) {
-            OpenGL3::glUniform4f_(clip_loc, (float)req.clip.left, (float)req.clip.top,
+        if (u_distort_center_loc_ >= 0) OpenGL3::glUniform2f_(u_distort_center_loc_, (float)req.x, (float)req.y);
+        if (u_distort_clip_loc_ >= 0) {
+            OpenGL3::glUniform4f_(u_distort_clip_loc_, (float)req.clip.left, (float)req.clip.top,
                          (float)req.clip.right, (float)req.clip.bottom);
         }
-        if (rect_loc >= 0) {
-            OpenGL3::glUniform4f_(rect_loc, (float)req.x - inset, (float)req.y - inset,
+        if (u_distort_rect_loc_ >= 0) {
+            OpenGL3::glUniform4f_(u_distort_rect_loc_, (float)req.x - inset, (float)req.y - inset,
                          (float)req.x + (float)radius, (float)req.y + (float)radius);
         }
         glScissor(req.clip.left, screen_h_ - req.clip.bottom,
@@ -961,7 +967,6 @@ void TerrainGL3::ApplyDistortRequests() {
     OpenGL3::glActiveTexture_(GL_TEXTURE0);
     OpenGL3::glBindTexture_(GL_TEXTURE_2D, 0);
     OpenGL3::glBindFramebuffer_(GL_FRAMEBUFFER, 0);
-    glFlush();
     distort_requests_.clear();
 }
 
@@ -1090,7 +1095,14 @@ void TerrainGL3::BuildAtlas() {
             CBmp256* bmp = g_ter_tiles(variant, tileset);
             if (!bmp || !bmp->pdata) continue;
 
-            for (int subtile = 0; subtile < 16; subtile++) {
+            const int32_t bmp_w = bmp->GetWidth(0);
+            const int32_t bmp_h = bmp->GetHeight(0);
+            if (bmp_w <= 0 || bmp_h <= 0) {
+                continue;
+            }
+            const int32_t max_subtiles = (std::min)(16, static_cast<int32_t>((static_cast<int64_t>(bmp_w) * bmp_h) / 0x400));
+
+            for (int subtile = 0; subtile < max_subtiles; subtile++) {
                 // Оффсет субтайл-данных внутри bitmap: GetData() == pdata + sizeof(BmpFrame).
                 uint8_t* src = static_cast<uint8_t*>(bmp->GetData()) + subtile * 0x400;
 
@@ -1143,12 +1155,17 @@ void TerrainGL3::BuildAtlas() {
         const int32_t dw = 32 * 32, dh = 4 * 32;   // 1024 × 128
         std::vector<uint8_t> dirt_px((size_t)dw * dh * 4u, 0);
         if (g_TerDirtBmp && g_TerDirtBmp->pdata) {
+            const int32_t dirt_w = g_TerDirtBmp->GetWidth(0);
+            const int32_t dirt_h = g_TerDirtBmp->GetHeight(0);
+            const int32_t max_dirt = (dirt_w > 0 && dirt_h > 0)
+                ? (std::min)(4, static_cast<int32_t>((static_cast<int64_t>(dirt_w) * dirt_h) / 0x400))
+                : 0;
             const uint8_t* dirt_data = static_cast<const uint8_t*>(g_TerDirtBmp->GetData());
             for (int32_t ts = 0; ts < 32; ts++) {
                 CBmp256* tile_bmp = g_ter_tiles(0, ts);
                 if (!tile_bmp || !tile_bmp->palette_data) continue;
                 uint8_t* pal = tile_bmp->palette_data;
-                for (int32_t v = 0; v < 4; v++) {
+                for (int32_t v = 0; v < max_dirt; v++) {
                     const uint8_t* src = dirt_data + v * 0x400;
                     int32_t slot = ts * 4 + v;
                     int32_t ax = (slot % 32) * 32;

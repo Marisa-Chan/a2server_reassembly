@@ -3,6 +3,7 @@
 #include "sdl_platform.h"
 #include <SDL3/SDL_opengl.h>
 #include "gfx_simd.h"
+#include "patch/client_config.h"
 #include "patch/tangar_log.h"
 
 #include <cstring>
@@ -99,6 +100,12 @@ bool OpenGL12Presenter::Init() {
         Shutdown();
         return false;
     }
+
+    // Match SDL presenter vsync policy: enable vsync only when max_fps is
+    // explicitly capped at <= 60; otherwise disable it so WGL/driver default
+    // swap interval (1) doesn't cap rawgl12 to the monitor refresh rate.
+    const bool want_vsync = (tangar_cfg::max_fps > 0 && tangar_cfg::max_fps <= 60);
+    SDL_GL_SetSwapInterval(want_vsync ? 1 : 0);
 
     // Initialize OpenGL state for the fixed-function pipeline.
     glViewport(0, 0, 1, 1);
