@@ -46,6 +46,7 @@ function viewContext(view, map) {
         grid_backpacks: view.grid_backpacks,
         grid_corpses: view.grid_corpses,
         map_width: map.width,
+        map_height: map.height,
         map_tiles: map.tiles,
         map_heights: map.heights,
         sun_angle: map.sun_angle,
@@ -174,15 +175,18 @@ function updateScreenCoords(obj, ctx) {
     obj.screen_center_x = cxPx - ctx.scroll_x * 32;
     obj.screen_center_y = cyPx - ctx.scroll_y * 32;
 
-    const idx = (obj.center_world_y >> 8) * ctx.map_width + (obj.center_world_x >> 8);
-    const h00 = ctx.map_heights[idx];
-    const h10 = ctx.map_heights[idx + 1];
-    const h01 = ctx.map_heights[idx + ctx.map_width];
-    const h11 = ctx.map_heights[idx + ctx.map_width + 1];
-    if (h00 === undefined || h10 === undefined || h01 === undefined || h11 === undefined) {
+    const cx = obj.center_world_x >> 8;
+    const cy = obj.center_world_y >> 8;
+    if (cx < 0 || cx >= ctx.map_width || cy < 0 || cy >= ctx.map_height) {
         // The object's centre is outside the height plane; the editor reads behind it.
         throw new RangeError('object #' + obj.id + ' is not on the map');
     }
+    const cx1 = cx + 1 < ctx.map_width ? cx + 1 : ctx.map_width - 1;
+    const cy1 = cy + 1 < ctx.map_height ? cy + 1 : ctx.map_height - 1;
+    const h00 = ctx.map_heights[cy * ctx.map_width + cx];
+    const h10 = ctx.map_heights[cy * ctx.map_width + cx1];
+    const h01 = ctx.map_heights[cy1 * ctx.map_width + cx];
+    const h11 = ctx.map_heights[cy1 * ctx.map_width + cx1];
 
     const top = idiv((h10 - h00) * fx, 32) + h00;
     const bot = idiv((h11 - h01) * fx, 32) + h01;
@@ -866,10 +870,11 @@ export function drawEntities(view, map, graphics, surface) {
     // Pass 2: corpses, backpacks, structures, units, and map objects.
     const lightLevel = g.showTimeOfDay !== 0 ? (g.ambientLight >> 2) : ((map.darkness & 0xff) >> 2);
     for (let ty = -1; ty < viewTilesY + 5; ty++) {
+        const my = view.scroll_y + ty;
         for (let tx = viewTilesX; tx >= -1; tx--) {
             const px = tx * 32;
             const py = ty * 32;
-            const mapCell = (view.scroll_y + ty) * mw + view.scroll_x + tx;
+            const mx = view.scroll_x + tx;
 
             if (inView(tx, ty)) {
                 const cell = viewTilesX * ty + tx;
@@ -902,10 +907,12 @@ export function drawEntities(view, map, graphics, surface) {
                 }
             }
 
-            const objVal = objects[mapCell];
-            if (objVal !== 0) {
-                drawMapObject(surface, map, objVal, px, py, tileHeights[(viewTilesX + 2) * (ty + 1) + tx + 1],
-                    lightLevel, graphics);
+            if (mx >= 0 && mx < mw && my >= 0 && my < map.height) {
+                const objVal = objects[my * mw + mx];
+                if (objVal !== 0) {
+                    drawMapObject(surface, map, objVal, px, py, tileHeights[(viewTilesX + 2) * (ty + 1) + tx + 1],
+                        lightLevel, graphics);
+                }
             }
         }
     }

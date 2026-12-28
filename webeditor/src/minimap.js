@@ -13,6 +13,7 @@ import { g } from './globals.js';
 import { makeRgb16, drawRectOutline16 } from './gfx.js';
 import { Bmp64k } from './sheets.js';
 import { Structure, Unit } from './model.js';
+import { MAP_BORDER, SCROLL_MIN_X, SCROLL_MIN_Y } from './terrain.js';
 
 export class MiniMap {
     // CMiniMapWnd::CMiniMapWnd (editor: 42b680): zoom 0 is one pixel per tile, -1 half size,
@@ -20,31 +21,36 @@ export class MiniMap {
     constructor() {
         this.zoom = 0;
         this.bitmap = null;
+        this.mapWidth = 0;
+        this.mapHeight = 0;
     }
 
-    // CMiniMapWnd::RebuildMiniMap (editor: 42b9d0)
+    // CMiniMapWnd::RebuildMiniMap (editor: 42b9d0), expanded to show the whole map including
+    // the 8-tile border.
     rebuild(map, graphics) {
-        const visW = map.width - 16;
-        const visH = map.height - 16;
+        const visW = map.width;
+        const visH = map.height;
+        this.mapWidth = visW;
+        this.mapHeight = visH;
         const tmp = new Uint16Array(visW * visH);
         const data = graphics.miniMapData;
         const dataW = data.width;
         const dataH = data.height;
 
-        for (let ty = 8; ty < map.height - 8; ty++) {
-            for (let tx = 8; tx < map.width - 8; tx++) {
+        for (let ty = 0; ty < visH; ty++) {
+            for (let tx = 0; tx < visW; tx++) {
                 const tile = map.tiles[ty * map.width + tx];
                 const sy = dataH - (tile & 0xf) - 1;
                 const sx = (tile & 0x1fff) >> 4;
                 // A tile the bitmap has no pixel for reads behind it in the editor; black here.
-                tmp[(ty - 8) * visW + (tx - 8)] = (sy >= 0 && sy < dataH && sx >= 0 && sx < dataW) ?
+                tmp[ty * visW + tx] = (sy >= 0 && sy < dataH && sx >= 0 && sx < dataW) ?
                     data.pixels[sy * dataW + sx] : 0;
             }
         }
 
         for (const obj of objectsInMapOrder(map.objects_by_id)) {
-            const ox = (obj.x >> 8) - 8;
-            const oy = (obj.y >> 8) - 8;
+            const ox = obj.x >> 8;
+            const oy = obj.y >> 8;
 
             if (obj instanceof Structure) {
                 const info = structureInfo(obj.type_id);
@@ -111,13 +117,22 @@ export class MiniMap {
         const scale = 1 << (shift & 31);
         const lightmap = map.dyn_light_map;
         const mw = map.width;
+        const mh = map.height;
+        const lightMinX = mw > 2 ? 1 : 0;
+        const lightMaxX = mw > 2 ? mw - 2 : mw - 1;
+        const lightMinY = mh > 2 ? 1 : 0;
+        const lightMaxY = mh > 2 ? mh - 2 : mh - 1;
         const shadeBase = g.showTimeOfDay !== 0 ? 0x60 : 0x40;
         let outX = 0;
-        for (let tx = 8; tx < map.width - 8; tx += step, outX += scale) {
+        for (let tx = 0; tx < mw && outX < outW; tx += step, outX += scale) {
+            const lx0 = Math.max(lightMinX, Math.min(lightMaxX, tx));
+            const lx1 = Math.max(lightMinX, Math.min(lightMaxX, tx + 1));
             let outY = 0;
-            for (let ty = 8; ty < map.height - 8; ty += step, outY += scale) {
-                const idx = ty * mw + tx;
-                const avgLight = (lightmap[idx] + lightmap[idx + 1] + lightmap[idx + mw] + lightmap[idx + mw + 1]) >> 2;
+            for (let ty = 0; ty < mh && outY < outH; ty += step, outY += scale) {
+                const ly0 = Math.max(lightMinY, Math.min(lightMaxY, ty));
+                const ly1 = Math.max(lightMinY, Math.min(lightMaxY, ty + 1));
+                const avgLight = (lightmap[ly0 * mw + lx0] + lightmap[ly0 * mw + lx1] +
+                    lightmap[ly1 * mw + lx0] + lightmap[ly1 * mw + lx1]) >> 2;
                 const shade = (shadeBase - avgLight) & 0xffff;
                 const pixIdx = (outH - outY - 1) * outW + outX;
                 const px = out[pixIdx];
@@ -169,34 +184,48 @@ export class MiniMap {
         const surface = { pixels: frame, pitch: bufW, clipLeft: 0, clipTop: 0, clipRight: bufW, clipBottom: bufH };
         if (this.bitmap !== null) {
             Bmp64k.prototype.draw.call(this.bitmap, surface, 0, 0);
+            if (this.mapWidth > MAP_BORDER * 2 && this.mapHeight > MAP_BORDER * 2) {
+                const [mul, div] = this.scale();
+                drawRectOutline16(surface,
+                    Math.trunc(MAP_BORDER * mul / div),
+                    Math.trunc(MAP_BORDER * mul / div),
+                    Math.trunc((this.mapWidth - MAP_BORDER - 1) * mul / div),
+                    Math.trunc((this.mapHeight - MAP_BORDER - 1) * mul / div),
+                    makeRgb16(180, 0, 0));
+            }
         }
         if (view !== null) {
             const [mul, div] = this.scale();
-            drawRectOutline16(surface, Math.trunc((view.scroll_x - 8) * mul / div), Math.trunc((view.scroll_y - 8) * mul / div),
-                Math.trunc((view.scroll_x + view.view_tiles_x - 9) * mul / div),
-                Math.trunc((view.scroll_y + view.view_tiles_y - 9) * mul / div), makeRgb16(0xff, 0xff, 0xff));
+            const x0 = Math.max(0, view.scroll_x);
+            const y0 = Math.max(0, view.scroll_y);
+            const x1 = Math.min(this.mapWidth - 1, view.scroll_x + view.view_tiles_x - 1);
+            const y1 = Math.min(this.mapHeight - 1, view.scroll_y + view.view_tiles_y - 1);
+            drawRectOutline16(surface, Math.trunc(x0 * mul / div), Math.trunc(y0 * mul / div),
+                Math.trunc(x1 * mul / div), Math.trunc(y1 * mul / div), makeRgb16(0xff, 0xff, 0xff));
         }
         return frame;
     }
 
     // The scroll position a click at (x, y) of the picture centres the view on (OnLButtonUp,
-    // editor: 42c550): the scroll offsets, not yet clamped by the view.
+    // editor: 42c550): the scroll offsets, clamped to the view's range.
     scrollFor(view, map, x, y) {
         const [mul, div] = this.scale();
-        let sx = Math.trunc(x * div / mul) - Math.trunc(Math.trunc(view.view_tiles_x * div / mul) / 2) * mul;
-        let sy = Math.trunc(y * div / mul) - Math.trunc(Math.trunc(view.view_tiles_y * div / mul) / 2) * mul;
-        if (sx + view.view_tiles_x > map.width - 16) {
-            sx = map.width - view.view_tiles_x - 16;
+        const maxScrollX = SCROLL_MIN_X + view.scroll_max_x;
+        const maxScrollY = SCROLL_MIN_Y + view.scroll_max_y;
+        let sx = Math.trunc(x * div / mul) - Math.trunc(view.view_tiles_x / 2);
+        let sy = Math.trunc(y * div / mul) - Math.trunc(view.view_tiles_y / 2);
+        if (sx > maxScrollX) {
+            sx = maxScrollX;
         }
-        if (sy + view.view_tiles_y > map.height - 16) {
-            sy = map.height - view.view_tiles_y - 16;
+        if (sy > maxScrollY) {
+            sy = maxScrollY;
         }
-        if (sx < 0) {
-            sx = 0;
+        if (sx < SCROLL_MIN_X) {
+            sx = SCROLL_MIN_X;
         }
-        if (sy < 0) {
-            sy = 0;
+        if (sy < SCROLL_MIN_Y) {
+            sy = SCROLL_MIN_Y;
         }
-        return [sx + 8, sy + 8];
+        return [sx, sy];
     }
 }

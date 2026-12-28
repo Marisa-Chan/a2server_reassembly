@@ -7,7 +7,7 @@
 // A handler works on a document (document.js EditorDocument): its map and undo history. It
 // returns { changed, message }: changed says the frame is stale, message is the text of the
 // message box the editor would have shown.
-import { g, HUMAN, MONSTER, isInn, isPointer, isShop } from './globals.js';
+import { g, HUMAN, MONSTER, isInn, isPointer, isShop, structureSize, unitTileSize } from './globals.js';
 import { Backpack, Bridge, Player, SackData, Structure, Unit, toI16 } from './model.js';
 import { idiv } from './bytes.js';
 import { recalcLighting, copyLightToDyn } from './lighting.js';
@@ -16,6 +16,36 @@ import { rand } from './random.js';
 import { DialogModel, EditControl, SliderControl } from './controls.js';
 import { LocateDialog, MusicDialog, SackPropsDialog, StructEffectDialog, TileEffectDialog, dialogHost } from './entity_dialogs.js';
 import { TriggersDialog } from './entity_dialogs_scripts.js';
+import { MAP_BORDER, SCROLL_MIN_X, SCROLL_MIN_Y } from './terrain.js';
+
+// Playable-area guards: the 8-tile border is marked impassable on the server, dropped on reload
+// for structures/bridges, and flagged by the client's coordinate assert.
+export function tileInPlayable(map, tx, ty) {
+    return tx >= MAP_BORDER && ty >= MAP_BORDER &&
+        tx < map.width - MAP_BORDER && ty < map.height - MAP_BORDER;
+}
+
+export function unitFitsPlayable(map, tx, ty, size) {
+    return tx >= MAP_BORDER && ty >= MAP_BORDER &&
+        tx + size <= map.width - MAP_BORDER && ty + size <= map.height - MAP_BORDER;
+}
+
+// Matches MapData::addStructureFromLoad / addBridge (strict `< width - 8` on the far edge).
+export function structureFitsPlayable(map, tx, ty, width, height) {
+    return tx >= MAP_BORDER && ty >= MAP_BORDER &&
+        tx + width < map.width - MAP_BORDER && ty + height < map.height - MAP_BORDER;
+}
+
+function clampBridgeSize(map, bridge, bw, bh) {
+    const bx = idiv(bridge.x, 256);
+    const by = idiv(bridge.y, 256);
+    const maxW = Math.max(2, map.width - MAP_BORDER - 1 - bx);
+    const maxH = Math.max(2, map.height - MAP_BORDER - 1 - by);
+    return [
+        Math.max(2, Math.min(bw, maxW)),
+        Math.max(2, Math.min(bh, maxH)),
+    ];
+}
 
 // The tool command ids of editor_state.cpp (g_ActiveTool).
 export const TOOL_TILE_VARIANT = 0x8007;
@@ -331,7 +361,7 @@ export class ViewTools {
                     g.mouseDownX = point.x;
                     g.mouseDownY = point.y;
                     g.activeBridge = map.addBridge(tx, ty, 100, map.light_dirty, 2, 3, 33);
-                    changed = true;
+                    changed = g.activeBridge !== null;
                 }
                 g.dragTerrainFirst = 1;
                 break;
@@ -391,16 +421,11 @@ export class ViewTools {
                         g.lastTileY = ty;
                     }
                 } else if (g.activeTool === TOOL_BRIDGE && g.dragTerrainFirst !== 0 && g.activeBridge !== null) {
-                    // The active bridge is sized from its corner to the tile under the mouse.
+                    // The active bridge is sized from its corner to the tile under the mouse,
+                    // kept inside the playable area.
                     const bridge = g.activeBridge;
-                    let bw = tx - idiv(bridge.x, 256) + 1;
-                    let bh = ty - idiv(bridge.y, 256) + 1;
-                    if (bw < 2) {
-                        bw = 2;
-                    }
-                    if (bh < 2) {
-                        bh = 2;
-                    }
+                    const [bw, bh] = clampBridgeSize(map, bridge, tx - idiv(bridge.x, 256) + 1,
+                        ty - idiv(bridge.y, 256) + 1);
                     bridge.setBridgeSize(bw, bh);
                     changed = true;
                 }
@@ -475,16 +500,23 @@ export class ViewTools {
                         if (g.draggedObjKey !== 0) {
                             const object = map.lookupObject(g.draggedObjKey);
                             if (object !== null && object instanceof Structure) {
-                                const nx = (tx - g.dragOffsetX) * 256 + 128;
-                                const ny = (ty - g.dragOffsetY) * 256 + 128;
-                                if (object.x !== nx || object.y !== ny) {
-                                    g.draggedObjMoved = 1;
-                                    object.x = nx;
-                                    object.y = ny;
-                                    object.draw_x = nx;
-                                    object.draw_y = ny;
-                                    map.updateOccupancyFlags(1);
-                                    changed = true;
+                                const ntx = tx - g.dragOffsetX;
+                                const nty = ty - g.dragOffsetY;
+                                const [sw, sh] = object instanceof Bridge
+                                    ? [object.getTileWidth(), object.getTileHeight()]
+                                    : structureSize(object.type_id);
+                                if (structureFitsPlayable(map, ntx, nty, sw, sh)) {
+                                    const nx = ntx * 256 + 128;
+                                    const ny = nty * 256 + 128;
+                                    if (object.x !== nx || object.y !== ny) {
+                                        g.draggedObjMoved = 1;
+                                        object.x = nx;
+                                        object.y = ny;
+                                        object.draw_x = nx;
+                                        object.draw_y = ny;
+                                        map.updateOccupancyFlags(1);
+                                        changed = true;
+                                    }
                                 }
                             }
                         }
@@ -492,15 +524,11 @@ export class ViewTools {
                     }
                     case TOOL_BRIDGE:
                         if (g.dragTerrainFirst !== 0 && g.activeBridge !== null) {
-                            // The bridge just placed is sized by how far the mouse went.
-                            let bw = Math.trunc((point.x - g.mouseDownX) / 32) + 1;
-                            let bh = Math.trunc((point.y - g.mouseDownY) / 32) + 1;
-                            if (bw < 2) {
-                                bw = 2;
-                            }
-                            if (bh < 2) {
-                                bh = 2;
-                            }
+                            // The bridge just placed is sized by how far the mouse went, kept
+                            // inside the playable area.
+                            const [bw, bh] = clampBridgeSize(map, g.activeBridge,
+                                Math.trunc((point.x - g.mouseDownX) / 32) + 1,
+                                Math.trunc((point.y - g.mouseDownY) / 32) + 1);
                             g.activeBridge.setBridgeSize(bw, bh);
                             changed = true;
                         }
@@ -509,16 +537,18 @@ export class ViewTools {
                         if (g.draggedObjKey !== 0) {
                             const object = map.lookupObject(g.draggedObjKey);
                             if (object !== null && object instanceof Unit) {
-                                const nx = tx * 256 + 128;
-                                const ny = ty * 256 + 128;
-                                if (object.x !== nx || object.y !== ny) {
-                                    g.draggedObjMoved = 1;
-                                    object.x = nx;
-                                    object.y = ny;
-                                    object.draw_x = nx;
-                                    object.draw_y = ny;
-                                    map.updateOccupancyFlags(1);
-                                    changed = true;
+                                if (unitFitsPlayable(map, tx, ty, unitTileSize(object.type_id))) {
+                                    const nx = tx * 256 + 128;
+                                    const ny = ty * 256 + 128;
+                                    if (object.x !== nx || object.y !== ny) {
+                                        g.draggedObjMoved = 1;
+                                        object.x = nx;
+                                        object.y = ny;
+                                        object.draw_x = nx;
+                                        object.draw_y = ny;
+                                        map.updateOccupancyFlags(1);
+                                        changed = true;
+                                    }
                                 }
                             }
                         }
@@ -705,6 +735,8 @@ export class ViewTools {
                         canceled = true;
                     }
                 }
+            } else if (!tileInPlayable(map, tx, ty)) {
+                canceled = true;
             } else {
                 const dialog = new TileEffectDialog(map.effects, tx, ty, 0);
                 if (!(await dialogHost.open('tileeffect', dialog))) {
@@ -713,8 +745,9 @@ export class ViewTools {
             }
             if (canceled) {
                 doc.cancelUndoTransaction();
+            } else {
+                changed = true;
             }
-            changed = true;
         } else if (g.activeTool === TOOL_PASTE) {
             g.activeTool = g.prevActiveTool;
         } else {
@@ -827,6 +860,11 @@ export class ViewTools {
             // the checks' defaults. Cancel takes the transaction back; OK leaves it to the
             // commit at the end.
             if (g.dragTerrainFirst !== 0) {
+                if (!tileInPlayable(map, tx, ty)) {
+                    doc.cancelUndoTransaction();
+                    g.dragTerrainFirst = 0;
+                    return { changed: false, message: null };
+                }
                 const dialog = new TriggersDialog();
                 dialog.map_ptr = map;
                 dialog.instances_ptr = map.instances;
@@ -853,8 +891,10 @@ export class ViewTools {
         } else if (g.activeTool === TOOL_BRIDGE) {
             if ((flags & MK_SHIFT) !== 0) {
                 map.removeStructureAt(tx, ty);
+                changed = true;
+            } else if (g.activeBridge !== null) {
+                changed = true;
             }
-            changed = true;
             g.dragTerrainFirst = 0;
         } else if (g.activeTool === TOOL_UNIT) {
             if (g.dragTerrainFirst !== 0 && g.draggedObjMoved === 0) {
@@ -862,6 +902,15 @@ export class ViewTools {
                     const key = map.findObjectAtTile(lastTx, lastTy);
                     const existing = key !== 0 ? map.lookupObject(key) : null;
                     const template = g.currentUnitTemplate;
+                    const unitSize = unitTileSize(template.type_id);
+                    const targetTx = existing !== null && existing instanceof Unit ? idiv(existing.x, 256) : lastTx;
+                    const targetTy = existing !== null && existing instanceof Unit ? idiv(existing.y, 256) : lastTy;
+                    if (!unitFitsPlayable(map, targetTx, targetTy, unitSize)) {
+                        doc.cancelUndoTransaction();
+                        g.dragTerrainFirst = 0;
+                        g.draggedObjMoved = 0;
+                        return { changed: false, message: null };
+                    }
                     if (existing !== null && existing instanceof Unit) {
                         // A unit is replaced: the template goes in its place, with its id and
                         // its sack, as if loaded; the template is a copy of itself afterwards.
@@ -918,6 +967,11 @@ export class ViewTools {
                 // sack.
                 const key = map.findObjectAtTile(tx, ty);
                 if (key === 0) {
+                    if (!tileInPlayable(map, tx, ty)) {
+                        doc.cancelUndoTransaction();
+                        g.dragTerrainFirst = 0;
+                        return { changed: false, message: null };
+                    }
                     const sack = new SackData();
                     const accepted = await dialogHost.open('sackprops', new SackPropsDialog(sack, map.effects));
                     if (accepted && sack.item_ids.length > 0) {
@@ -943,6 +997,10 @@ export class ViewTools {
             }
         } else if (g.activeTool === TOOL_MUSIC) {
             if ((flags & MK_SHIFT) === 0) {
+                if (!tileInPlayable(map, lastTx, lastTy)) {
+                    doc.cancelUndoTransaction();
+                    return { changed: false, message: null };
+                }
                 // The last region whose corner is the pressed tile is edited, in place; with
                 // none, the dialog starts from radius 4 and no melody, and OK adds it.
                 let found = map.music.length;
@@ -1011,6 +1069,12 @@ export class ViewTools {
                 }
 
                 if (areaFree) {
+                    if (!structureFitsPlayable(map, lastTx, lastTy, info.tile_width, info.tile_height)) {
+                        doc.cancelUndoTransaction();
+                        g.dragTerrainFirst = 0;
+                        g.draggedObjMoved = 0;
+                        return { changed: false, message: null };
+                    }
                     template.x = lastTx * 256 + 128;
                     template.y = lastTy * 256 + 128;
                     if (this.structBar !== null) {
@@ -1023,6 +1087,14 @@ export class ViewTools {
                     map.addStructureFromTemplate(template);
                     this.rebuildMinimap();
                 } else if ((flags & MK_SHIFT) === 0) {
+                    const targetTx = template.id === (blockerId & 0xffff) ? idiv(template.x, 256) : lastTx;
+                    const targetTy = template.id === (blockerId & 0xffff) ? idiv(template.y, 256) : lastTy;
+                    if (!structureFitsPlayable(map, targetTx, targetTy, info.tile_width, info.tile_height)) {
+                        doc.cancelUndoTransaction();
+                        g.dragTerrainFirst = 0;
+                        g.draggedObjMoved = 0;
+                        return { changed: false, message: null };
+                    }
                     if (template.id !== (blockerId & 0xffff)) {
                         template.x = lastTx * 256 + 128;
                         template.y = lastTy * 256 + 128;
@@ -1539,17 +1611,19 @@ export class ViewTools {
         }
         view.scroll_x = idiv(object.x, 256) - idiv(view.view_tiles_x, 2);
         view.scroll_y = idiv(object.y, 256) - idiv(view.view_tiles_y, 2);
-        if (view.scroll_x + view.view_tiles_x > map.width - 8) {
-            view.scroll_x = map.width - view.view_tiles_x - 8;
+        const maxScrollX = SCROLL_MIN_X + view.scroll_max_x;
+        const maxScrollY = SCROLL_MIN_Y + view.scroll_max_y;
+        if (view.scroll_x > maxScrollX) {
+            view.scroll_x = maxScrollX;
         }
-        if (view.scroll_y + view.view_tiles_y > map.height - 8) {
-            view.scroll_y = map.height - view.view_tiles_y - 8;
+        if (view.scroll_y > maxScrollY) {
+            view.scroll_y = maxScrollY;
         }
-        if (view.scroll_x < 8) {
-            view.scroll_x = 8;
+        if (view.scroll_x < SCROLL_MIN_X) {
+            view.scroll_x = SCROLL_MIN_X;
         }
-        if (view.scroll_y < 8) {
-            view.scroll_y = 8;
+        if (view.scroll_y < SCROLL_MIN_Y) {
+            view.scroll_y = SCROLL_MIN_Y;
         }
         return true;
     }

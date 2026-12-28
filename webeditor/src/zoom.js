@@ -35,14 +35,13 @@ export function zoomedPixel(offset, zoom) {
 }
 
 // Where the view is put after a zoom at a point of the page (app.js): its left edge, or its top
-// one, at `edge` tiles of the map, as far as the map goes. The view never shows the border of
-// eight tiles round the playable area, and its far edge stays inside the map: so the edge is
-// between `from` (8) and the place where the far edge of the client area, `client` pixels, meets
-// the playable area's end (`extent` the map's tiles that way). The editor's scroll is in whole
-// tiles: what is not a whole tile is the view's own pixels, `origin`, 0 to 31, which the client
-// area is larger by at its left or top (the frame is cut there).
+// one, at `edge` tiles of the map, as far as the map goes. The edge stays between `from` and the
+// place where the far edge of the client area, `client` pixels, meets the map's end (`extent`
+// the map's tiles that way). The editor's scroll is in whole tiles: what is not a whole tile is
+// the view's own pixels, `origin`, 0 to 31, which the client area is larger by at its left or
+// top (the frame is cut there).
 export function placeEdge(edge, from, extent, client) {
-    const last = Math.max(from, extent - 8 - client / 32);
+    const last = Math.max(from, extent - client / 32);
     const at = Math.min(Math.max(from, edge), last);
     const scroll = from + Math.floor(at - from + 1e-9);
     let origin = Math.round((at - scroll) * 32);

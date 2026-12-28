@@ -10,7 +10,7 @@ import { EditorDocument } from './document.js';
 import { textLength, idiv } from './bytes.js';
 import { g } from './globals.js';
 import { Unit, Structure, Backpack } from './model.js';
-import { MapView } from './terrain.js';
+import { MapView, SCROLL_MIN_X, SCROLL_MIN_Y } from './terrain.js';
 import { FramePresenter } from './present.js';
 import { snapZoom, zoomedSize, zoomedPixel, placeEdge, ZOOM_KEY, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from './zoom.js';
 import { initBrightnessLookup, initFontColors } from './gfx.js';
@@ -332,9 +332,18 @@ async function showDocument(doc, fileName) {
     state.renderError = null;
     g.mouseDownButton = 0;
     element('hint').hidden = true;
-    // The window comes up through OnInitialUpdate (editor: 41c460) at the home position.
+    // The window comes up at the top-left of the whole map, shifted up just enough so row 0 is
+    // not clipped by its terrain altitude.
     state.originX = 0;
     state.originY = 0;
+    let maxTopHeight = 0;
+    for (let mx = 0; mx < doc.map.width; mx++) {
+        if (doc.map.heights[mx] > maxTopHeight) {
+            maxTopHeight = doc.map.heights[mx];
+        }
+    }
+    state.view.scroll_x = SCROLL_MIN_X;
+    state.view.scroll_y = Math.max(SCROLL_MIN_Y, -Math.ceil(maxTopHeight / 32));
     state.view.onSize(384, 384, doc.map);
     if (g.showTimeOfDay !== 0) {
         updateTimeOfDay(doc.map.time_in_minutes);
@@ -522,14 +531,14 @@ function requestRender() {
 }
 
 // CMapEditorView::OnHScroll (editor: 41c220) and OnVScroll (editor: 41c340): what a scroll bar
-// notification does, for the axis 'x' or 'y'. The bars count from the playable area's edge;
-// the view keeps its eight tile border behind that. position is the bar position of the thumb.
+// notification does, for the axis 'x' or 'y'. position is the bar position of the thumb.
 function scrollAxis(axis, code, position = 0) {
     const view = state.view;
     if (view === null) {
         return;
     }
     const isX = axis === 'x';
+    const minScroll = isX ? SCROLL_MIN_X : SCROLL_MIN_Y;
     if (isX ? state.originX !== 0 : state.originY !== 0) {
         if (isX) {
             state.originX = 0;
@@ -537,12 +546,12 @@ function scrollAxis(axis, code, position = 0) {
             state.originY = 0;
         }
         measure();
-        if (code === 'lineup' && (isX ? view.scroll_x : view.scroll_y) === 8) {
+        if (code === 'lineup' && (isX ? view.scroll_x : view.scroll_y) === minScroll) {
             requestRender();
             return;
         }
     }
-    const current = (isX ? view.scroll_x : view.scroll_y) - 8;
+    const current = (isX ? view.scroll_x : view.scroll_y) - minScroll;
     const maxPos = isX ? view.scroll_max_x : view.scroll_max_y;
     const tiles = isX ? view.view_tiles_x : view.view_tiles_y;
 
@@ -556,16 +565,16 @@ function scrollAxis(axis, code, position = 0) {
             next = current + 1;
         }
     } else if (code === 'pageup') {
-        next = current > tiles + 6 ? current + 2 - tiles : 0;
+        next = current > tiles - 2 ? current + 2 - tiles : 0;
     } else if (code === 'pagedown') {
         next = current < (maxPos - tiles) + 2 ? current + tiles - 2 : maxPos;
     } else if (code === 'thumb') {
         next = position;
     }
     if (isX) {
-        view.scroll_x = next + 8;
+        view.scroll_x = next + minScroll;
     } else {
-        view.scroll_y = next + 8;
+        view.scroll_y = next + minScroll;
     }
     requestRender();
 }
@@ -575,9 +584,9 @@ function scrollAxis(axis, code, position = 0) {
 function layoutScrollbars() {
     // The bars stand for what the box shows: the tiles of its client area (the view may be
     // larger by the origin).
-    layoutBar(barX, state.view.scroll_max_x, Math.ceil(state.clientW / 32), state.view.scroll_x - 8,
+    layoutBar(barX, state.view.scroll_max_x, Math.ceil(state.clientW / 32), state.view.scroll_x - SCROLL_MIN_X,
         Math.max(1, state.boxW - 12));
-    layoutBar(barY, state.view.scroll_max_y, Math.ceil(state.clientH / 32), state.view.scroll_y - 8,
+    layoutBar(barY, state.view.scroll_max_y, Math.ceil(state.clientH / 32), state.view.scroll_y - SCROLL_MIN_Y,
         Math.max(1, state.boxH - 12));
 }
 
@@ -1658,15 +1667,17 @@ function setZoom(value, remember = true, under = null) {
             state.originX = 0;
             state.originY = 0;
             measure();
-            view.scroll_x = Math.max(8, Math.min(8 + view.scroll_max_x, Math.round(stayX - state.clientW / 64)));
-            view.scroll_y = Math.max(8, Math.min(8 + view.scroll_max_y, Math.round(stayY - state.clientH / 64)));
+            view.scroll_x = Math.max(SCROLL_MIN_X,
+                Math.min(SCROLL_MIN_X + view.scroll_max_x, Math.round(stayX - state.clientW / 64)));
+            view.scroll_y = Math.max(SCROLL_MIN_Y,
+                Math.min(SCROLL_MIN_Y + view.scroll_max_y, Math.round(stayY - state.clientH / 64)));
         } else {
             // The map under the point stays under it: whole tiles of scroll, the rest in the
             // view's own pixels (placeEdge). As far as the map goes: at its edge the view stops.
             const clientW = zoomedSize(state.boxW, zoom);
             const clientH = zoomedSize(state.boxH, zoom);
-            const left = placeEdge(stayX - under.x / zoom / 32, 8, map.width, clientW);
-            const top = placeEdge(stayY - under.y / zoom / 32, 8, map.height, clientH);
+            const left = placeEdge(stayX - under.x / zoom / 32, SCROLL_MIN_X, map.width, clientW);
+            const top = placeEdge(stayY - under.y / zoom / 32, SCROLL_MIN_Y, map.height, clientH);
             state.originX = left.origin;
             state.originY = top.origin;
             view.scroll_x = left.scroll;

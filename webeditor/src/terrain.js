@@ -12,6 +12,12 @@ import { registerEntitiesOnGrid, drawEntities } from './entities.js';
 const SLOPE_STRIDE = 128;
 const SLOPE_ROWS = 128;
 
+// The 8-tile unplayable border on every side of an .alm map, and the viewport's scroll origin.
+// SCROLL_MIN_Y is -4 so row 0 stays visible even at the maximum tile altitude (127 px = ~4 tiles).
+export const MAP_BORDER = 8;
+export const SCROLL_MIN_X = 0;
+export const SCROLL_MIN_Y = -4;
+
 // The palette row a light level selects. The table has PALETTE_ROWS rows; a light outside them
 // would read whatever the heap keeps behind the table in the editor (it changes from run to
 // run), so here it is held at the nearest row: a negative light is the darkest, a too bright
@@ -182,12 +188,13 @@ export class MapView {
         this.sel_x2 = 0;
         this.sel_y2 = 0;
         this.show_grid = 1;
-        this.scroll_x = 8;
-        this.scroll_y = 8;
+        this.scroll_x = SCROLL_MIN_X;
+        this.scroll_y = SCROLL_MIN_Y;
         this.show_selection = 1;
         // The scroll ranges OnSize hands to the scroll bars, 0 where the bar is hidden.
         this.scroll_max_x = 0;
         this.scroll_max_y = 0;
+        this.map_height = 0;
         this.screen_y_grid = null;
         this.tile_min_y = null;
         this.tile_max_y = null;
@@ -204,9 +211,8 @@ export class MapView {
         this.frame_h = 0;
     }
 
-    // CMapEditorView::OnSize (editor: 41bc50). The view covers whole tiles; a view wider than
-    // the playable area pins itself to it, otherwise the scroll bars appear and the scroll
-    // offset keeps clear of the eight tile border.
+    // CMapEditorView::OnSize (editor: 41bc50), expanded to cover the whole map including the
+    // 8-tile border on all four sides (and 4 tiles of top headroom for elevated tiles at y = 0).
     onSize(cx, cy, map) {
         let tilesX = Math.trunc(cx / 32);
         if (cx % 32 !== 0) {
@@ -227,30 +233,41 @@ export class MapView {
         if (map === null) {
             return;
         }
-        let visW = map.width - 16;
-        let visH = map.height - 16;
+        this.map_height = map.height;
 
-        if (tilesX < (visW - this.scroll_x) + 8) {
-            this.scroll_max_x = visW - tilesX;
-            visW = tilesX;
-        } else if (tilesX < visW) {
-            this.scroll_x = (visW - tilesX) + 8;
-            this.scroll_max_x = visW - tilesX;
+        const fullTilesX = Math.max(1, Math.trunc(cx / 32));
+        const fullTilesY = Math.max(1, Math.trunc(cy / 32));
+        const totalW = map.width - SCROLL_MIN_X;
+        const totalH = map.height - SCROLL_MIN_Y;
+
+        let visW = totalW;
+        let visH = totalH;
+
+        if (fullTilesX < totalW) {
+            this.scroll_max_x = totalW - fullTilesX;
+            const maxScrollX = SCROLL_MIN_X + this.scroll_max_x;
+            if (this.scroll_x < SCROLL_MIN_X) {
+                this.scroll_x = SCROLL_MIN_X;
+            } else if (this.scroll_x > maxScrollX) {
+                this.scroll_x = maxScrollX;
+            }
             visW = tilesX;
         } else {
-            this.scroll_x = 8;
+            this.scroll_x = SCROLL_MIN_X;
             this.scroll_max_x = 0;
         }
 
-        if (tilesY < (visH - this.scroll_y) + 8) {
-            this.scroll_max_y = visH - tilesY;
-            visH = tilesY;
-        } else if (tilesY < visH) {
-            this.scroll_y = (visH - tilesY) + 8;
-            this.scroll_max_y = visH - tilesY;
+        if (fullTilesY < totalH) {
+            this.scroll_max_y = totalH - fullTilesY;
+            const maxScrollY = SCROLL_MIN_Y + this.scroll_max_y;
+            if (this.scroll_y < SCROLL_MIN_Y) {
+                this.scroll_y = SCROLL_MIN_Y;
+            } else if (this.scroll_y > maxScrollY) {
+                this.scroll_y = maxScrollY;
+            }
             visH = tilesY;
         } else {
-            this.scroll_y = 8;
+            this.scroll_y = SCROLL_MIN_Y;
             this.scroll_max_y = 0;
         }
 
@@ -275,13 +292,17 @@ export class MapView {
     // neighbours.
     computeTileHeights(map) {
         const mw = map.width;
+        const mh = map.height;
         const heights = map.heights;
         const grid = this.screen_y_grid;
         const rowWidth = this.view_tiles_x + 1;
 
         for (let ty = 0; ty <= this.view_tiles_y + 4; ty++) {
+            const my = Math.max(0, Math.min(mh - 1, ty + this.scroll_y));
+            const rowBase = my * mw;
             for (let tx = 0; tx <= this.view_tiles_x; tx++) {
-                grid[rowWidth * ty + tx] = ty * 32 - heights[(ty + this.scroll_y) * mw + this.scroll_x + tx];
+                const mx = Math.max(0, Math.min(mw - 1, this.scroll_x + tx));
+                grid[rowWidth * ty + tx] = ty * 32 - heights[rowBase + mx];
             }
         }
 
@@ -300,9 +321,14 @@ export class MapView {
 
         const stride = this.view_tiles_x + 2;
         for (let ty = 0; ty < this.view_tiles_y + 6; ty++) {
+            const my0 = Math.max(0, Math.min(mh - 1, ty - 1 + this.scroll_y));
+            const my1 = Math.max(0, Math.min(mh - 1, ty + this.scroll_y));
+            const row0 = my0 * mw;
+            const row1 = my1 * mw;
             for (let tx = 0; tx < stride; tx++) {
-                const mapIdx = (ty - 1 + this.scroll_y) * mw + (this.scroll_x - 1 + tx);
-                const sum = heights[mapIdx] + heights[mapIdx + 1] + heights[mapIdx + mw] + heights[mapIdx + mw + 1];
+                const mx0 = Math.max(0, Math.min(mw - 1, this.scroll_x - 1 + tx));
+                const mx1 = Math.max(0, Math.min(mw - 1, this.scroll_x + tx));
+                const sum = heights[row0 + mx0] + heights[row0 + mx1] + heights[row1 + mx0] + heights[row1 + mx1];
                 this.tile_heights[stride * ty + tx] = idiv(sum, 4);
             }
         }
@@ -314,15 +340,32 @@ export class MapView {
         const dynLight = map.dyn_light_map;
         const tiles = map.tiles;
         const mw = map.width;
+        const mh = map.height;
         const rowWidth = this.view_tiles_x + 1;
         const grid = this.screen_y_grid;
         const palettes = assets.palettes;
         const slope = assets.slope;
+        const borderCol = makeRgb16(200, 0, 0);
+        // recalcLighting leaves the outer 1-tile ring at 0; clamp to the lit interior when
+        // sampling so the map's outer edge does not render washed out or read past the plane.
+        const lightMinX = mw > 2 ? 1 : 0;
+        const lightMaxX = mw > 2 ? mw - 2 : mw - 1;
+        const lightMinY = mh > 2 ? 1 : 0;
+        const lightMaxY = mh > 2 ? mh - 2 : mh - 1;
+        const hasPlayableArea = mw > MAP_BORDER * 2 && mh > MAP_BORDER * 2;
 
         for (let ty = 0; ty < this.view_tiles_y + 4; ty++) {
+            const my = ty + this.scroll_y;
+            if (my < 0 || my >= mh) {
+                continue;
+            }
+            const ly0 = Math.max(lightMinY, Math.min(lightMaxY, my));
+            const ly1 = Math.max(lightMinY, Math.min(lightMaxY, my + 1));
             for (let tx = this.view_tiles_x - 1; tx >= 0; tx--) {
                 const mx = tx + this.scroll_x;
-                const my = ty + this.scroll_y;
+                if (mx < 0 || mx >= mw) {
+                    continue;
+                }
                 const yTl = grid[rowWidth * ty + tx];
                 const yTr = grid[rowWidth * ty + tx + 1];
                 const yBl = grid[rowWidth * (ty + 1) + tx];
@@ -359,10 +402,12 @@ export class MapView {
                 } else {
                     const useTod = g.showTimeOfDay !== 0;
                     const baseLit = useTod ? (highlightOcc ? 0x10 : 0) : (map.darkness + (highlightOcc ? 0x10 : 0));
-                    let lTl = dynLight[mapIdx] + baseLit;
-                    let lTr = dynLight[mapIdx + 1] + baseLit;
-                    let lBl = dynLight[mapIdx + mw] + baseLit;
-                    let lBr = dynLight[mapIdx + mw + 1] + baseLit;
+                    const lx0 = Math.max(lightMinX, Math.min(lightMaxX, mx));
+                    const lx1 = Math.max(lightMinX, Math.min(lightMaxX, mx + 1));
+                    let lTl = dynLight[ly0 * mw + lx0] + baseLit;
+                    let lTr = dynLight[ly0 * mw + lx1] + baseLit;
+                    let lBl = dynLight[ly1 * mw + lx0] + baseLit;
+                    let lBr = dynLight[ly1 * mw + lx1] + baseLit;
                     if (useTod) {
                         lTl = Math.min(95, lTl);
                         lTr = Math.min(95, lTr);
@@ -381,6 +426,23 @@ export class MapView {
                     const gridCol = makeRgb16(120, 0, 0);
                     drawLine16(surface, x0, yTl, x1, yTr, gridCol);
                     drawLine16(surface, x0, yTl, x0, yBl, gridCol);
+                }
+
+                // Mark the 8-tile unplayable border around the map with red crosses, and outline
+                // the playable boundary so it stays visible even when the grid is off.
+                if (mx < MAP_BORDER || mx >= mw - MAP_BORDER || my < MAP_BORDER || my >= mh - MAP_BORDER) {
+                    const d1 = (yBr - yTl) >> 3;
+                    const d2 = (yBl - yTr) >> 3;
+                    drawLine16(surface, x0 + 4, yTl + d1, x1 - 5, yBr - 1 - d1, borderCol);
+                    drawLine16(surface, x0 + 4, yBl - 1 - d2, x1 - 5, yTr + d2, borderCol);
+                }
+                if (hasPlayableArea) {
+                    if ((mx === MAP_BORDER || mx === mw - MAP_BORDER) && my >= MAP_BORDER && my < mh - MAP_BORDER) {
+                        drawLine16(surface, x0, yTl, x0, yBl, borderCol);
+                    }
+                    if ((my === MAP_BORDER || my === mh - MAP_BORDER) && mx >= MAP_BORDER && mx < mw - MAP_BORDER) {
+                        drawLine16(surface, x0, yTl, x1 - 1, yTr, borderCol);
+                    }
                 }
 
                 // The corners of the selection, in white.
@@ -444,6 +506,10 @@ export class MapView {
         }
 
         for (let row = 0; row < maxRows; row++) {
+            const my = row + this.scroll_y;
+            if (my < 0 || (this.map_height > 0 && my >= this.map_height)) {
+                continue;
+            }
             const cell = row * this.view_tiles_x + col;
             if (this.tile_min_y[cell] <= py && py <= this.tile_max_y[cell]) {
                 const v0 = row * rowW + col;
