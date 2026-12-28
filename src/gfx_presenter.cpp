@@ -40,10 +40,6 @@ bool ParseGfxPresenterType(const char* name, GfxPresenterType* out) {
         *out = GfxPresenterType::Software;
         return true;
     }
-    if (lower == "rawgl12") {
-        *out = GfxPresenterType::RawOpenGL12;
-        return true;
-    }
     if (lower == "rawgl3") {
         *out = GfxPresenterType::RawOpenGL3;
         return true;
@@ -65,8 +61,6 @@ const char* GfxPresenterTypeName(GfxPresenterType type) {
         return "vulkan";
     case GfxPresenterType::Software:
         return "software";
-    case GfxPresenterType::RawOpenGL12:
-        return "rawgl12";
     case GfxPresenterType::RawOpenGL3:
         return "rawgl3";
     }
@@ -76,9 +70,7 @@ const char* GfxPresenterTypeName(GfxPresenterType type) {
 IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested) {
     IGfxPresenter* presenter = nullptr;
 
-    if (requested == GfxPresenterType::RawOpenGL12) {
-        presenter = CreateOpenGL12Presenter();
-    } else if (requested == GfxPresenterType::RawOpenGL3) {
+    if (requested == GfxPresenterType::RawOpenGL3) {
         presenter = CreateOpenGL3Presenter();
     } else {
 

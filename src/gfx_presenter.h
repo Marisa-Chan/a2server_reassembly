@@ -104,6 +104,4 @@ const char* GfxPresenterTypeName(GfxPresenterType type);
 // Create and initialize an SDL3 presenter for the requested driver (with automatic fallback).
 IGfxPresenter* CreateAndInitGfxPresenter(GfxPresenterType requested);
 
-
-IGfxPresenter* CreateOpenGL12Presenter();
 IGfxPresenter* CreateOpenGL3Presenter();
