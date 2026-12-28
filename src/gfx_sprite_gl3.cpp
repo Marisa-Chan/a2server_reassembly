@@ -680,6 +680,8 @@ void SpriteGL3::Shutdown() {
     atlas8_w_ = atlas8_h_ = 0;
     atlas16_cursor_x_ = atlas16_cursor_y_ = atlas16_row_h_ = 0;
     atlas8_cursor_x_ = atlas8_cursor_y_ = atlas8_row_h_ = 0;
+    free_slots_8_.clear();
+    free_slots_16_.clear();
 }
 
 void SpriteGL3::ClearDecodedCache() {
@@ -891,86 +893,146 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
 }
 
 // ---------------------------------------------------------------------------
+// Free-slot helpers (перераспределение атласов)
+// ---------------------------------------------------------------------------
+void SpriteGL3::AddFreeSlot8(const AtlasFreeRect& r) {
+    if (r.w > 0 && r.h > 0) {
+        free_slots_8_.push_back(r);
+    }
+}
+
+void SpriteGL3::AddFreeSlot16(const AtlasFreeRect& r) {
+    if (r.w > 0 && r.h > 0) {
+        free_slots_16_.push_back(r);
+    }
+}
+
+bool SpriteGL3::TakeFreeSlot8(int32_t w, int32_t h, int32_t& x, int32_t& y) {
+    for (auto it = free_slots_8_.begin(); it != free_slots_8_.end(); ++it) {
+        if (it->w >= w && it->h >= h) {
+            x = it->x;
+            y = it->y;
+            free_slots_8_.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool SpriteGL3::TakeFreeSlot16(int32_t w, int32_t h, int32_t& x, int32_t& y) {
+    for (auto it = free_slots_16_.begin(); it != free_slots_16_.end(); ++it) {
+        if (it->w >= w && it->h >= h) {
+            x = it->x;
+            y = it->y;
+            free_slots_16_.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------
 // Atlas upload helpers
 // ---------------------------------------------------------------------------
 void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
-                                    int32_t* out_y, int32_t* out_w, int32_t* out_h) {
+                                    int32_t* out_y, int32_t* out_w,
+                                    int32_t* out_h) {
     EnsureAtlas8();
     if (fr.width <= 0 || fr.height <= 0 || fr.idx.empty()) {
         *out_x = *out_y = *out_w = *out_h = 0;
         return;
     }
 
-    // New row if doesn't fit.
-    if (atlas8_cursor_x_ + fr.width > MAX_ATLAS_DIM) {
-        atlas8_cursor_x_ = 0;
-        atlas8_cursor_y_ += atlas8_row_h_;
-        atlas8_row_h_ = 0;
-    }
-    if (atlas8_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
-        // Атлас переполнен: сначала дорисовать уже поставленные в очередь
-        // инстансы (они ссылаются на текущее содержимое атласа), затем
-        // сбросить кэш и начать упаковку заново.
-        EndFrame();
-        ClearDecodedCache();
-        atlas8_cursor_x_ = 0;
-        atlas8_cursor_y_ = 0;
-        atlas8_row_h_ = 0;
+    // Перераспределение: сначала попробовать свободный слот (перенесённый
+    // из уже инвалидированного кэша кадра).
+    int32_t px = 0, py = 0;
+    bool by_free = TakeFreeSlot8(fr.width, fr.height, px, py);
+    if (!by_free) {
+        // Linear packing: New row if doesn't fit.
+        if (atlas8_cursor_x_ + fr.width > MAX_ATLAS_DIM) {
+            atlas8_cursor_x_ = 0;
+            atlas8_cursor_y_ += atlas8_row_h_;
+            atlas8_row_h_ = 0;
+        }
+        if (atlas8_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
+            // Атлас переполнен: сначала дорисовать уже поставленные в очередь
+            // инстансы (они ссылаются на текущее содержимое атласа), затем
+            // сбросить кэш и начать упаковку заново.
+            EndFrame();
+            ClearDecodedCache();
+            atlas8_cursor_x_ = 0;
+            atlas8_cursor_y_ = 0;
+            atlas8_row_h_ = 0;
+        }
+        px = atlas8_cursor_x_;
+        py = atlas8_cursor_y_;
     }
 
     glBindTexture_(GL_TEXTURE_2D, atlas8_tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, atlas8_cursor_x_, atlas8_cursor_y_,
+    glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
                      fr.width, fr.height, GL_RG, GL_UNSIGNED_BYTE, fr.idx.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture_(GL_TEXTURE_2D, 0);
 
-    *out_x = atlas8_cursor_x_;
-    *out_y = atlas8_cursor_y_;
+    *out_x = px;
+    *out_y = py;
     *out_w = fr.width;
     *out_h = fr.height;
 
-    atlas8_cursor_x_ += fr.width;
-    atlas8_row_h_ = std::max(atlas8_row_h_, fr.height);
+    if (!by_free) {
+        atlas8_cursor_x_ = px + fr.width;
+        atlas8_row_h_ = std::max(atlas8_row_h_, fr.height);
+    }
 }
 
 void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
-                                     int32_t* out_y, int32_t* out_w, int32_t* out_h) {
+                                     int32_t* out_y, int32_t* out_w,
+                                     int32_t* out_h) {
     EnsureAtlas16();
     if (fr.width <= 0 || fr.height <= 0 || fr.rgba.empty()) {
         *out_x = *out_y = *out_w = *out_h = 0;
         return;
     }
 
-    if (atlas16_cursor_x_ + fr.width > MAX_ATLAS_DIM) {
-        atlas16_cursor_x_ = 0;
-        atlas16_cursor_y_ += atlas16_row_h_;
-        atlas16_row_h_ = 0;
-    }
-    if (atlas16_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
-        // См. комментарий в UploadFrame8ToAtlas: не перезаписывать слоты,
-        // на которые ещё ссылаются инстансы текущего кадра.
-        EndFrame();
-        ClearDecodedCache();
-        atlas16_cursor_x_ = 0;
-        atlas16_cursor_y_ = 0;
-        atlas16_row_h_ = 0;
+    // Перераспределение: сначала попробовать свободный слот.
+    int32_t px = 0, py = 0;
+    bool by_free = TakeFreeSlot16(fr.width, fr.height, px, py);
+    if (!by_free) {
+        if (atlas16_cursor_x_ + fr.width > MAX_ATLAS_DIM) {
+            atlas16_cursor_x_ = 0;
+            atlas16_cursor_y_ += atlas16_row_h_;
+            atlas16_row_h_ = 0;
+        }
+        if (atlas16_cursor_y_ + fr.height > MAX_ATLAS_DIM) {
+            // См. комментарий в UploadFrame8ToAtlas: не перезаписывать слоты,
+            // на которые ещё ссылаются инстансы текущего кадра.
+            EndFrame();
+            ClearDecodedCache();
+            atlas16_cursor_x_ = 0;
+            atlas16_cursor_y_ = 0;
+            atlas16_row_h_ = 0;
+        }
+        px = atlas16_cursor_x_;
+        py = atlas16_cursor_y_;
     }
 
     glBindTexture_(GL_TEXTURE_2D, atlas16_tex_);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glTexSubImage2D_(GL_TEXTURE_2D, 0, atlas16_cursor_x_, atlas16_cursor_y_,
+    glTexSubImage2D_(GL_TEXTURE_2D, 0, px, py,
                      fr.width, fr.height, GL_RGBA, GL_UNSIGNED_BYTE, fr.rgba.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture_(GL_TEXTURE_2D, 0);
 
-    *out_x = atlas16_cursor_x_;
-    *out_y = atlas16_cursor_y_;
+    *out_x = px;
+    *out_y = py;
     *out_w = fr.width;
     *out_h = fr.height;
 
-    atlas16_cursor_x_ += fr.width;
-    atlas16_row_h_ = std::max(atlas16_row_h_, fr.height);
+    if (!by_free) {
+        atlas16_cursor_x_ = px + fr.width;
+        atlas16_row_h_ = std::max(atlas16_row_h_, fr.height);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1348,6 +1410,10 @@ void SpriteGL3::DrawBmpSubRectRefreshed(CBmp64* bmp, int32_t x, int32_t y,
 void SpriteGL3::InvalidateBmp(CBmp64* bmp) {
     for (auto it = decoded_cache_16_.begin(); it != decoded_cache_16_.end(); ) {
         if (it->first.spr == bmp) {
+            AddFreeSlot16(AtlasFreeRect{it->second.atlas_x,
+                                         it->second.atlas_y,
+                                         it->second.atlas_w,
+                                         it->second.atlas_h});
             it = decoded_cache_16_.erase(it);
         } else {
             ++it;
@@ -1358,6 +1424,10 @@ void SpriteGL3::InvalidateBmp(CBmp64* bmp) {
 void SpriteGL3::InvalidateSprite(CGameBitmap* spr) {
     for (auto it = decoded_cache_8_.begin(); it != decoded_cache_8_.end(); ) {
         if (it->first.spr == spr) {
+            AddFreeSlot8(AtlasFreeRect{it->second.atlas_x,
+                                        it->second.atlas_y,
+                                        it->second.atlas_w,
+                                        it->second.atlas_h});
             it = decoded_cache_8_.erase(it);
         } else {
             ++it;
@@ -1365,13 +1435,25 @@ void SpriteGL3::InvalidateSprite(CGameBitmap* spr) {
     }
     for (auto it = decoded_cache_16_.begin(); it != decoded_cache_16_.end(); ) {
         if (it->first.spr == spr) {
+            AddFreeSlot16(AtlasFreeRect{it->second.atlas_x,
+                                         it->second.atlas_y,
+                                         it->second.atlas_w,
+                                         it->second.atlas_h});
             it = decoded_cache_16_.erase(it);
         } else {
             ++it;
         }
     }
     if (CBmp256* bmp256 = dynamic_cast<CBmp256*>(spr)) {
-        decoded_cache_bmp256_.erase(bmp256);
+        // CBmp256-кадры также грузятся в atlas8.
+        auto it = decoded_cache_bmp256_.find(bmp256);
+        if (it != decoded_cache_bmp256_.end()) {
+            AddFreeSlot8(AtlasFreeRect{it->second.atlas_x,
+                                        it->second.atlas_y,
+                                        it->second.atlas_w,
+                                        it->second.atlas_h});
+            decoded_cache_bmp256_.erase(it);
+        }
     }
 }
 

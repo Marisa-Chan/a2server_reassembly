@@ -537,6 +537,18 @@ private:
     int32_t atlas16_cursor_x_ = 0, atlas16_cursor_y_ = 0, atlas16_row_h_ = 0;
     int32_t atlas8_cursor_x_  = 0, atlas8_cursor_y_  = 0, atlas8_row_h_  = 0;
 
+    // Свободные слоты атласов (перераспределение): при инвалидации кэша
+    // кадра его rect помечается свободным и может быть переиспользован
+    // новой рамкой (TakeFreeSlot*), пока не будет сброшен весь атлас.
+    struct AtlasFreeRect { int32_t x = 0, y = 0, w = 0, h = 0; };
+    std::vector<AtlasFreeRect> free_slots_8_;
+    std::vector<AtlasFreeRect> free_slots_16_;
+
+    void AddFreeSlot8(const AtlasFreeRect& r);
+    void AddFreeSlot16(const AtlasFreeRect& r);
+    bool TakeFreeSlot8(int32_t w, int32_t h, int32_t& x, int32_t& y);
+    bool TakeFreeSlot16(int32_t w, int32_t h, int32_t& x, int32_t& y);
+
     static constexpr int32_t MAX_ATLAS_DIM = 2048;
 
     // Clip для инстансов текущего кадра (только GUI-слой). clip_active_ = false
