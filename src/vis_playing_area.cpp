@@ -5227,7 +5227,7 @@ void VisPlayingArea::UpdateMapCursor() {
     }
 }
 
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
 namespace {
 
 // Corner bitmasks (TL=1, TR=2, BL=4, BR=8) for standard 14-subtile terrain groups and 8-subtile water groups.
@@ -5302,9 +5302,9 @@ static void MapTerTypeToEdgeKinds(int32_t ter_type, int32_t water_frame, EdgeTer
 } // namespace
 #endif
 
-// Returns true when the Tangar map-edge tiles & 8-tile overscroll feature is active.
+// Returns true when the map-edge tiles & 8-tile overscroll feature is active.
 bool VisPlayingArea::IsMapEdgeEnabled() const {
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     return tangar_cfg::map_edge && this->map_width > 16 && this->map_height > 16;
 #else
     return false;
@@ -5312,7 +5312,7 @@ bool VisPlayingArea::IsMapEdgeEnabled() const {
 }
 
 static void SyncEdgeTerrainTiles(bool load_enabled) {
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     static const char* const kEdgeFileNames[EDGE_TERRAIN_COUNT] = {
         "graphics\\terrain\\edge_grass.bmp",
         "graphics\\terrain\\edge_cracks.bmp",
@@ -5416,7 +5416,7 @@ bool VisPlayingArea::ResolveTerrainTile(int32_t tile_x, int32_t tile_y, uint8_t*
         return true;
     }
 
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     if (!has_border) {
         return false;
     }
@@ -8743,7 +8743,7 @@ void __cdecl LoadTerrainTiles(uint32_t val) {
         }
     }
 
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     SyncEdgeTerrainTiles(val != 0 && tangar_cfg::map_edge);
 #endif
     // Тайлы перезагружены (индексы пикселей и palette_data изменились).

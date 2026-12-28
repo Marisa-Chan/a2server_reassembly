@@ -151,7 +151,7 @@ extern std::vector<CGamePalette*> g_Human_palettes; //6610c8
 extern Array2D<CBmp256*, 4, 32> g_ter_tiles; //665130
 extern CGameBitmap* g_TerDirtBmp; //665344
 
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
 enum EdgeTerrainKind : int32_t {
     EDGE_TERRAIN_GRASS      = 0,
     EDGE_TERRAIN_CRACKS     = 1,

@@ -646,7 +646,7 @@ void SettingsWindow::BuildVideoTab() {
     add_chk(ID_VID_SHOW_HP, ry, txt_dialogs.GetLine(57), this->draft.show_all_hp); ry += step;
     add_chk(ID_VID_FLYING_HP, ry, txt_dialogs.GetLine(78), this->draft.show_flying_hp); ry += step;
     add_chk(ID_VID_ALT_COLORS, ry, txt_patch.GetLine(87), this->draft.message_colors); ry += step;
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     add_chk(ID_VID_MAP_EDGE, ry, Str("map_edge", "Map edge overscroll"), this->draft.map_edge ? 1 : 0);
 #endif
 }
@@ -1121,7 +1121,7 @@ void SettingsWindow::ReadActiveTabIntoDraft() {
         read_int(ID_VID_SHOW_HP, this->draft.show_all_hp);
         read_int(ID_VID_FLYING_HP, this->draft.show_flying_hp);
         read_int(ID_VID_ALT_COLORS, this->draft.message_colors);
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
         read_bool(ID_VID_MAP_EDGE, this->draft.map_edge);
 #endif
         break;
@@ -1280,7 +1280,7 @@ void SettingsWindow::ApplyAndSave() {
         : this->draft.custom_max_fps;
     tangar_cfg::r_fps = this->draft.r_fps;
     tangar_cfg::r_time = this->draft.r_time;
-#ifdef A2TANGAR_HAT
+#ifndef A2TANGAR_HAT
     tangar_cfg::map_edge = this->draft.map_edge;
 #endif
 
