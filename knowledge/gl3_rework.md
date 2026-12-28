@@ -309,3 +309,30 @@ Same applied for the 16-bit atlas variant.
 - Sprites no longer overwrite each other in the atlas
 - UV coordinates are correct per-frame
 - Visual artifacts (sprite replacement, UV corruption) eliminated
+
+## D.5e-3: Реальная причина сбоя спрайтов — free-slots и сброс атласа (2026-12-28)
+
+### Найдено (все баги в паре с D.5b `3023b1ef`)
+
+1. **Курсор линейной упаковки двигался при free-slot аллокации** (незакоммиченная правка из D.5e-2).
+   При использовании free-slot'а (дыра внутри уже выделенной курсором области)
+   `atlas8_cursor_x_ = px + fr.width` / `atlas16_cursor_x_ = px + fr.width` отбрасывали
+   курсор назад/в сторону. Следующие линейные аллокации перезаписывали живые
+   кэшированные кадры → спрайты «заменялись на другие», UV «съезжали».
+   Исправлено: курсор двигается **только** при `!by_free` (origin D.5b был прав).
+
+2. **При переполнении атласа free-slots не очищались.**
+   В `UploadFrame{8,16}ToAtlas` при overflow вызывается `EndFrame(); ClearDecodedCache();`
+   и курсор сбрасывается в (0,0), но `free_slots_*_` оставались. Новые линейные
+   аллокации с (0,0) перекрывали старые free-rect'ы, а потом `TakeFreeSlot`
+   возвращал устаревший rect и затирал уже закэшированные кадры.
+   Исправлено: `free_slots_8_.clear()` / `free_slots_16_.clear()` в ветках overflow.
+
+3. **Плохое заполнение атласа (фрагментация).**
+   `TakeFreeSlot*` удалял слот целиком, не разбивая остаток (место терялось),
+   не было склейки смежных свободных прямоугольников.
+   Исправлено: best-fit выбор, guillotine-разбиение остатка (правая полоса +
+   нижняя полоса без перекрытия), склейка смежных слотов в `AddFreeSlot*`.
+
+### Build
+`cmake --build build-win --target rea2cp` → EXIT 0, 0 errors.

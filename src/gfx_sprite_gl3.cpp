@@ -846,39 +846,113 @@ SpriteGL3::DecodedFrame16 SpriteGL3::DecodeRle16ToRgba(CGameBitmap* spr, int32_t
 // Free-slot helpers (перераспределение атласов)
 // ---------------------------------------------------------------------------
 void SpriteGL3::AddFreeSlot8(const AtlasFreeRect& r) {
-    if (r.w > 0 && r.h > 0) {
-        free_slots_8_.push_back(r);
+    if (r.w <= 0 || r.h <= 0) return;
+    // Склеиваем со смежными свободными прямоугольниками (та же полоса),
+    // чтобы уменьшить фрагментацию атласа.
+    AtlasFreeRect cur = r;
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        for (size_t i = 0; i < free_slots_8_.size(); ++i) {
+            const AtlasFreeRect& o = free_slots_8_[i];
+            if (o.y == cur.y && o.h == cur.h &&
+                (o.x + o.w == cur.x || cur.x + cur.w == o.x)) {
+                cur = AtlasFreeRect{std::min(o.x, cur.x), cur.y, o.w + cur.w, cur.h};
+                free_slots_8_[i] = free_slots_8_.back();
+                free_slots_8_.pop_back();
+                merged = true;
+                break;
+            }
+            if (o.x == cur.x && o.w == cur.w &&
+                (o.y + o.h == cur.y || cur.y + cur.h == o.y)) {
+                cur = AtlasFreeRect{cur.x, std::min(o.y, cur.y), cur.w, o.h + cur.h};
+                free_slots_8_[i] = free_slots_8_.back();
+                free_slots_8_.pop_back();
+                merged = true;
+                break;
+            }
+        }
     }
+    free_slots_8_.push_back(cur);
 }
 
 void SpriteGL3::AddFreeSlot16(const AtlasFreeRect& r) {
-    if (r.w > 0 && r.h > 0) {
-        free_slots_16_.push_back(r);
+    if (r.w <= 0 || r.h <= 0) return;
+    AtlasFreeRect cur = r;
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        for (size_t i = 0; i < free_slots_16_.size(); ++i) {
+            const AtlasFreeRect& o = free_slots_16_[i];
+            if (o.y == cur.y && o.h == cur.h &&
+                (o.x + o.w == cur.x || cur.x + cur.w == o.x)) {
+                cur = AtlasFreeRect{std::min(o.x, cur.x), cur.y, o.w + cur.w, cur.h};
+                free_slots_16_[i] = free_slots_16_.back();
+                free_slots_16_.pop_back();
+                merged = true;
+                break;
+            }
+            if (o.x == cur.x && o.w == cur.w &&
+                (o.y + o.h == cur.y || cur.y + cur.h == o.y)) {
+                cur = AtlasFreeRect{cur.x, std::min(o.y, cur.y), cur.w, o.h + cur.h};
+                free_slots_16_[i] = free_slots_16_.back();
+                free_slots_16_.pop_back();
+                merged = true;
+                break;
+            }
+        }
     }
+    free_slots_16_.push_back(cur);
 }
 
 bool SpriteGL3::TakeFreeSlot8(int32_t w, int32_t h, int32_t& x, int32_t& y) {
-    for (auto it = free_slots_8_.begin(); it != free_slots_8_.end(); ++it) {
-        if (it->w >= w && it->h >= h) {
-            x = it->x;
-            y = it->y;
-            free_slots_8_.erase(it);
-            return true;
+    // Best-fit: выбираем минимальный по площади подходящий слот.
+    int best = -1;
+    int64_t best_area = 0;
+    for (int i = 0; i < (int)free_slots_8_.size(); ++i) {
+        const AtlasFreeRect& r = free_slots_8_[i];
+        if (r.w >= w && r.h >= h) {
+            int64_t area = (int64_t)r.w * (int64_t)r.h;
+            if (best < 0 || area < best_area) {
+                best = i;
+                best_area = area;
+            }
         }
     }
-    return false;
+    if (best < 0) return false;
+    AtlasFreeRect r = free_slots_8_[best];
+    free_slots_8_[best] = free_slots_8_.back();
+    free_slots_8_.pop_back();
+    x = r.x;
+    y = r.y;
+    // Guillotine-разбиение остатка: не теряем свободное место.
+    if (r.w > w) AddFreeSlot8(AtlasFreeRect{r.x + w, r.y, r.w - w, r.h});
+    if (r.h > h) AddFreeSlot8(AtlasFreeRect{r.x, r.y + h, w, r.h - h});
+    return true;
 }
 
 bool SpriteGL3::TakeFreeSlot16(int32_t w, int32_t h, int32_t& x, int32_t& y) {
-    for (auto it = free_slots_16_.begin(); it != free_slots_16_.end(); ++it) {
-        if (it->w >= w && it->h >= h) {
-            x = it->x;
-            y = it->y;
-            free_slots_16_.erase(it);
-            return true;
+    int best = -1;
+    int64_t best_area = 0;
+    for (int i = 0; i < (int)free_slots_16_.size(); ++i) {
+        const AtlasFreeRect& r = free_slots_16_[i];
+        if (r.w >= w && r.h >= h) {
+            int64_t area = (int64_t)r.w * (int64_t)r.h;
+            if (best < 0 || area < best_area) {
+                best = i;
+                best_area = area;
+            }
         }
     }
-    return false;
+    if (best < 0) return false;
+    AtlasFreeRect r = free_slots_16_[best];
+    free_slots_16_[best] = free_slots_16_.back();
+    free_slots_16_.pop_back();
+    x = r.x;
+    y = r.y;
+    if (r.w > w) AddFreeSlot16(AtlasFreeRect{r.x + w, r.y, r.w - w, r.h});
+    if (r.h > h) AddFreeSlot16(AtlasFreeRect{r.x, r.y + h, w, r.h - h});
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -910,6 +984,10 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
             // сбросить кэш и начать упаковку заново.
             EndFrame();
             ClearDecodedCache();
+            // Полный сброс атласа: линейный курсор начинается с (0,0), поэтому
+            // старые free-slot'ы больше не валидны и обязаны быть забыты
+            // (иначе они перекроют свежие линейные аллокации).
+            free_slots_8_.clear();
             atlas8_cursor_x_ = 0;
             atlas8_cursor_y_ = 0;
             atlas8_row_h_ = 0;
@@ -930,6 +1008,10 @@ void SpriteGL3::UploadFrame8ToAtlas(const DecodedFrame8& fr, int32_t* out_x,
     *out_w = fr.width;
     *out_h = fr.height;
 
+    // Линейный курсор двигается ТОЛЬКО при линейной аллокации. При
+    // использовании free-slot'а (это дыра внутри уже выделенной курсором
+    // области) курсор трогать нельзя: иначе он сдвинется назад/в сторону
+    // и последующие аллокации перезапишут живые кэшированные кадры.
     if (!by_free) {
         atlas8_cursor_x_ = px + fr.width;
         atlas8_row_h_ = std::max(atlas8_row_h_, fr.height);
@@ -959,6 +1041,9 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
             // на которые ещё ссылаются инстансы текущего кадра.
             EndFrame();
             ClearDecodedCache();
+            // См. комментарий в UploadFrame8ToAtlas: полный сброс — забываем
+            // старые free-slot'ы, чтобы они не перекрыли новые аллокации.
+            free_slots_16_.clear();
             atlas16_cursor_x_ = 0;
             atlas16_cursor_y_ = 0;
             atlas16_row_h_ = 0;
@@ -979,6 +1064,7 @@ void SpriteGL3::UploadFrame16ToAtlas(const DecodedFrame16& fr, int32_t* out_x,
     *out_w = fr.width;
     *out_h = fr.height;
 
+    // Линейный курсор не двигаем при использовании free-slot'а.
     if (!by_free) {
         atlas16_cursor_x_ = px + fr.width;
         atlas16_row_h_ = std::max(atlas16_row_h_, fr.height);
