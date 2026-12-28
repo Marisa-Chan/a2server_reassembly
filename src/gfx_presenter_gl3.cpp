@@ -38,6 +38,8 @@ private:
     void UploadDirtyRect(const Vector2D<uint16_t>& compose_buf, const Rect& rect);
     void DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor);
     void DrawVideoOverlay(int32_t src_w, int32_t src_h);
+    bool EnsureCursorAtlasEntry(const GpuCursorOverlay* cursor, int32_t* out_x, int32_t* out_y);
+    void ResizeCursorAtlas(int32_t new_size);
     GLuint CompileVideoProgram();
 
     SDL_GLContext sdl_gl_context_ = nullptr;
@@ -51,12 +53,28 @@ private:
     GLuint terrain_vao_ = 0;
     GLuint terrain_vbo_ = 0;
     GLuint texture_ = 0;
-    GLuint cursor_tex_ = 0;
-    int32_t cursor_tex_w_ = 0;
-    int32_t cursor_tex_h_ = 0;
-    uint64_t cursor_tex_id_ = 0;
+    // Отдельный атлас курсоров (premultiplied RGBA8): каждый кадр курсора
+    // загружается в него один раз (по image_id) и больше не перезаливается.
+    GLuint cursor_atlas_tex_ = 0;
+    int32_t cursor_atlas_size_ = 0;
+    int32_t cursor_atlas_x_ = 0;
+    int32_t cursor_atlas_y_ = 0;
+    int32_t cursor_atlas_row_h_ = 0;
+    struct CursorAtlasEntry {
+        uint64_t image_id = 0;
+        int32_t x = 0;
+        int32_t y = 0;
+        int32_t w = 0;
+        int32_t h = 0;
+        std::vector<uint32_t> pixels; // для перепаковки при росте атласа
+    };
+    std::vector<CursorAtlasEntry> cursor_atlas_entries_;
     GLuint cursor_vao_ = 0;
     GLuint cursor_vbo_ = 0;
+    GLint cursor_tex_loc_ = -1;
+    GLint cursor_rect_loc_ = -1;
+    GLint cursor_screen_loc_ = -1;
+    GLint cursor_uv_loc_ = -1;
     GLuint pbos_[2] = { 0, 0 };
     int32_t cur_pbo_ = 0;
     size_t pbo_size_ = 0;
@@ -482,14 +500,20 @@ bool OpenGL3Presenter::Init() {
     glBindBuffer_(GL_ARRAY_BUFFER, 0);
 
     // ----- Cursor overlay shader (premultiplied ARGB8888 / BGRA quad) -----
+    // Квад статический (unit corners 0..1), позиция/размер/UV-подпрямоугольник
+    // в атласе передаются через uniform'ы — VBO не перезаливается каждый кадр.
     static const char* kCursorVertexShader =
         "#version 330 core\n"
-        "layout(location = 0) in vec2 pos;\n"
-        "layout(location = 1) in vec2 uv;\n"
+        "layout(location = 0) in vec2 corner;\n"
         "out vec2 v_uv;\n"
+        "uniform vec4 u_rect;\n"   // draw_x, draw_y, width, height (logical px)
+        "uniform vec4 u_screen;\n" // screen_w, screen_h, -, -
+        "uniform vec4 u_uv;\n"     // u0, v0, u1, v1
         "void main() {\n"
-        "    gl_Position = vec4(pos, 0.0, 1.0);\n"
-        "    v_uv = uv;\n"
+        "    float x = u_rect.x + corner.x * u_rect.z;\n"
+        "    float y = u_rect.y + corner.y * u_rect.w;\n"
+        "    gl_Position = vec4(2.0 * x / u_screen.x - 1.0, 1.0 - 2.0 * y / u_screen.y, 0.0, 1.0);\n"
+        "    v_uv = mix(u_uv.xy, u_uv.zw, corner);\n"
         "}\n";
 
     static const char* kCursorFragmentShader =
@@ -531,6 +555,16 @@ bool OpenGL3Presenter::Init() {
         }
         this->glDeleteShader_(cvs);
         this->glDeleteShader_(cfs);
+    }
+    this->cursor_tex_loc_ = -1;
+    this->cursor_rect_loc_ = -1;
+    this->cursor_screen_loc_ = -1;
+    this->cursor_uv_loc_ = -1;
+    if (this->cursor_program_ != 0) {
+        this->cursor_tex_loc_ = this->glGetUniformLocation_(this->cursor_program_, "tex");
+        this->cursor_rect_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_rect");
+        this->cursor_screen_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_screen");
+        this->cursor_uv_loc_ = this->glGetUniformLocation_(this->cursor_program_, "u_uv");
     }
 
     // ----- Fullscreen quad: two triangles (4 vertices, triangle strip). -----
@@ -613,8 +647,8 @@ void OpenGL3Presenter::Shutdown() {
         if (this->texture_ != 0) {
             glDeleteTextures(1, &this->texture_);
         }
-        if (this->cursor_tex_ != 0) {
-            glDeleteTextures(1, &this->cursor_tex_);
+        if (this->cursor_atlas_tex_ != 0) {
+            glDeleteTextures(1, &this->cursor_atlas_tex_);
         }
         if (this->cursor_vao_ != 0) {
             this->glDeleteVertexArrays_(1, &this->cursor_vao_);
@@ -669,10 +703,18 @@ void OpenGL3Presenter::Shutdown() {
     this->terrain_vao_ = 0;
     this->terrain_vbo_ = 0;
     this->texture_ = 0;
-    this->cursor_tex_ = 0;
-    this->cursor_tex_w_ = 0;
-    this->cursor_tex_h_ = 0;
-    this->cursor_tex_id_ = 0;
+    this->cursor_atlas_tex_ = 0;
+    this->cursor_atlas_size_ = 0;
+    this->cursor_atlas_x_ = 0;
+    this->cursor_atlas_y_ = 0;
+    this->cursor_atlas_row_h_ = 0;
+    this->cursor_atlas_entries_.clear();
+    this->cursor_vao_ = 0;
+    this->cursor_vbo_ = 0;
+    this->cursor_tex_loc_ = -1;
+    this->cursor_rect_loc_ = -1;
+    this->cursor_screen_loc_ = -1;
+    this->cursor_uv_loc_ = -1;
     this->pbos_[0] = this->pbos_[1] = 0;
     this->program_ = 0;
     this->terrain_program_ = 0;
@@ -811,87 +853,159 @@ void OpenGL3Presenter::Present(const Vector2D<uint16_t>& compose_buf,
     SDL_GL_SwapWindow(reinterpret_cast<SDL_Window*>(g_sdl_window));
 }
 
+void OpenGL3Presenter::ResizeCursorAtlas(int32_t new_size) {
+    if (new_size < 64) new_size = 64;
+    int32_t size = 256;
+    while (size < new_size) size <<= 1;
+    if (size == this->cursor_atlas_size_ && this->cursor_atlas_tex_ != 0) {
+        return;
+    }
+    GLuint new_tex = 0;
+    glGenTextures(1, &new_tex);
+    glBindTexture(GL_TEXTURE_2D, new_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_BGRA, GL_UNSIGNED_BYTE, nullptr);
+    for (size_t i = 0; i < this->cursor_atlas_entries_.size(); i++) {
+        const CursorAtlasEntry& e = this->cursor_atlas_entries_[i];
+        if (e.w > 0 && e.h > 0 && !e.pixels.empty()) {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, e.x, e.y, e.w, e.h,
+                            GL_BGRA, GL_UNSIGNED_BYTE, e.pixels.data());
+        }
+    }
+    if (this->cursor_atlas_tex_ != 0) {
+        glDeleteTextures(1, &this->cursor_atlas_tex_);
+    }
+    this->cursor_atlas_tex_ = new_tex;
+    this->cursor_atlas_size_ = size;
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+bool OpenGL3Presenter::EnsureCursorAtlasEntry(const GpuCursorOverlay* cursor, int32_t* out_x, int32_t* out_y) {
+    if (cursor == nullptr || cursor->pixels == nullptr ||
+        cursor->width <= 0 || cursor->height <= 0) {
+        return false;
+    }
+    for (size_t i = 0; i < this->cursor_atlas_entries_.size(); i++) {
+        if (this->cursor_atlas_entries_[i].image_id == cursor->image_id) {
+            *out_x = this->cursor_atlas_entries_[i].x;
+            *out_y = this->cursor_atlas_entries_[i].y;
+            return true;
+        }
+    }
+    const int32_t w = cursor->width;
+    const int32_t h = cursor->height;
+    int32_t needed = (w > h) ? w : h;
+    if (this->cursor_atlas_tex_ == 0 || this->cursor_atlas_size_ < needed) {
+        this->ResizeCursorAtlas(needed);
+    }
+    // Полка (shelf) упаковка: если кадр не влезает по ширине/высоте — новая полка/рост атласа.
+    if (this->cursor_atlas_x_ + w > this->cursor_atlas_size_) {
+        this->cursor_atlas_x_ = 0;
+        this->cursor_atlas_y_ += this->cursor_atlas_row_h_;
+        this->cursor_atlas_row_h_ = 0;
+    }
+    if (this->cursor_atlas_y_ + h > this->cursor_atlas_size_) {
+        int32_t grow_to = this->cursor_atlas_y_ + h;
+        if (grow_to < this->cursor_atlas_size_ * 2) {
+            grow_to = this->cursor_atlas_size_ * 2;
+        }
+        this->ResizeCursorAtlas(grow_to);
+        this->cursor_atlas_x_ = 0;
+        if (this->cursor_atlas_y_ + h > this->cursor_atlas_size_) {
+            // Атлас вырос: старые полки остались на прежних местах, начинаем новую.
+            this->cursor_atlas_y_ = this->cursor_atlas_size_ - h;
+        }
+    }
+    const int32_t px = this->cursor_atlas_x_;
+    const int32_t py = this->cursor_atlas_y_;
+    glBindTexture(GL_TEXTURE_2D, this->cursor_atlas_tex_);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, px, py, w, h, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
+    glBindTexture(GL_TEXTURE_2D, 0);
+
+    CursorAtlasEntry e;
+    e.image_id = cursor->image_id;
+    e.x = px;
+    e.y = py;
+    e.w = w;
+    e.h = h;
+    e.pixels.assign(cursor->pixels, cursor->pixels + (size_t)w * (size_t)h);
+    this->cursor_atlas_entries_.push_back(std::move(e));
+
+    this->cursor_atlas_x_ += w;
+    if (h > this->cursor_atlas_row_h_) {
+        this->cursor_atlas_row_h_ = h;
+    }
+    *out_x = px;
+    *out_y = py;
+    return true;
+}
+
 void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t dst_w, int32_t dst_h, const GpuCursorOverlay* cursor) {
+    (void)dst_w;
+    (void)dst_h;
     if (cursor == nullptr || !cursor->visible || cursor->pixels == nullptr ||
         cursor->width <= 0 || cursor->height <= 0 ||
         this->cursor_program_ == 0) {
         return;
     }
 
-    /* Load/replace cursor texture (RGBA8, BGRA pixels). */
-    this->glActiveTexture_(GL_TEXTURE0);
-    bool upload_cursor = false;
-    if (this->cursor_tex_ == 0 || this->cursor_tex_w_ != cursor->width || this->cursor_tex_h_ != cursor->height) {
-        if (this->cursor_tex_ != 0) {
-            glDeleteTextures(1, &this->cursor_tex_);
-            this->cursor_tex_ = 0;
-        }
-        glGenTextures(1, &this->cursor_tex_);
-        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, cursor->width, cursor->height, 0, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
-        this->cursor_tex_w_ = cursor->width;
-        this->cursor_tex_h_ = cursor->height;
-        this->cursor_tex_id_ = cursor->image_id;
-        upload_cursor = true;
-    } else {
-        glBindTexture(GL_TEXTURE_2D, this->cursor_tex_);
+    int32_t ax = 0;
+    int32_t ay = 0;
+    if (!this->EnsureCursorAtlasEntry(cursor, &ax, &ay)) {
+        return;
     }
 
-    // Курсорная текстура без мипмап: фиксируем NEAREST, иначе текстура
-    // считается неполной (GL_NEAREST_MIPMAP_LINEAR требует mipmap'ов).
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-
-    // Upload pixel data when the texture already existed and the cursor image changed.
-    if (!upload_cursor && this->cursor_tex_id_ != cursor->image_id) {
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, cursor->width, cursor->height, GL_BGRA, GL_UNSIGNED_BYTE, cursor->pixels);
-        this->cursor_tex_id_ = cursor->image_id;
-    }
-
-    /* Cursor quad corners in NDC. Vertex layout: pos (2 floats) + uv (2 floats).
-       uv selects the texture corner; pos is the actual screen position. */
-    const float inv_w = 1.0f / (float)src_w;
-    const float inv_h = 1.0f / (float)src_h;
-    // Vertex order: TL, TR, BL, BR (triangle strip).
-    // uv convention matches the legacy path (glTexCoord2f in gfx_presenter_gl.cpp):
-    // uv.v=0 at the TOP edge, uv.v=1 at the BOTTOM edge; u=0 at left, u=1 at right.
-    float verts[16] = {
-        (2.0f * cursor->draw_x * inv_w - 1.0f), (1.0f - 2.0f * cursor->draw_y * inv_h), 0.0f, 0.0f,
-        (2.0f * (cursor->draw_x + cursor->width) * inv_w - 1.0f), (1.0f - 2.0f * cursor->draw_y * inv_h), 1.0f, 0.0f,
-        (2.0f * cursor->draw_x * inv_w - 1.0f), (1.0f - 2.0f * (cursor->draw_y + cursor->height) * inv_h), 0.0f, 1.0f,
-        (2.0f * (cursor->draw_x + cursor->width) * inv_w - 1.0f), (1.0f - 2.0f * (cursor->draw_y + cursor->height) * inv_h), 1.0f, 1.0f,
-    };
-
-    /* Bind a dedicated VAO for the cursor (created lazily). */
+    // Статический VAO курсора: unit-квад 0..1 (создаётся один раз).
     if (this->cursor_vao_ == 0) {
+        static const float corners[8] = {
+            0.0f, 0.0f,
+            1.0f, 0.0f,
+            0.0f, 1.0f,
+            1.0f, 1.0f,
+        };
         glGenVertexArrays_(1, &this->cursor_vao_);
         glBindVertexArray_(this->cursor_vao_);
         glGenBuffers_(1, &this->cursor_vbo_);
         glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
-        glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
+        glBufferData_(GL_ARRAY_BUFFER, sizeof(corners), corners, GL_STATIC_DRAW);
         glEnableVertexAttribArray_(0);
-        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
-        glEnableVertexAttribArray_(1);
-        glVertexAttribPointer_(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(2 * sizeof(float)));
+        glVertexAttribPointer_(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
         glBindVertexArray_(0);
+        glBindBuffer_(GL_ARRAY_BUFFER, 0);
     }
-    glBindVertexArray_(this->cursor_vao_);
-    glBindBuffer_(GL_ARRAY_BUFFER, this->cursor_vbo_);
-    glBufferData_(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_DYNAMIC_DRAW);
 
     /* Draw on the default framebuffer (screen). */
     this->glBindFramebuffer_(GL_FRAMEBUFFER, 0);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_STENCIL_TEST);
 
+    this->glActiveTexture_(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, this->cursor_atlas_tex_);
+    glBindVertexArray_(this->cursor_vao_);
+
     this->glUseProgram_(this->cursor_program_);
-    GLint tex_loc = this->glGetUniformLocation_(this->cursor_program_, "tex");
-    if (tex_loc >= 0) {
-        this->glUniform1i_(tex_loc, 0);
+    if (this->cursor_tex_loc_ >= 0) {
+        this->glUniform1i_(this->cursor_tex_loc_, 0);
+    }
+    if (this->cursor_rect_loc_ >= 0) {
+        this->glUniform4f_(this->cursor_rect_loc_,
+                           (float)cursor->draw_x, (float)cursor->draw_y,
+                           (float)cursor->width, (float)cursor->height);
+    }
+    if (this->cursor_screen_loc_ >= 0) {
+        this->glUniform4f_(this->cursor_screen_loc_, (float)src_w, (float)src_h, 0.0f, 0.0f);
+    }
+    if (this->cursor_uv_loc_ >= 0) {
+        const float inv = 1.0f / (float)this->cursor_atlas_size_;
+        this->glUniform4f_(this->cursor_uv_loc_,
+                           (float)ax * inv, (float)ay * inv,
+                           (float)(ax + cursor->width) * inv,
+                           (float)(ay + cursor->height) * inv);
     }
 
     glEnable(GL_BLEND);
@@ -901,6 +1015,7 @@ void OpenGL3Presenter::DrawCursorOverlay(int32_t src_w, int32_t src_h, int32_t d
 
     glBindVertexArray_(0);
     glBindBuffer_(GL_ARRAY_BUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 // Compile the Smacker video overlay program: samples an R8 index texture and a
 // 256x1 palette texture, doing the palette lookup (and the SMACKBLIT2X source
@@ -1118,8 +1233,6 @@ void OpenGL3Presenter::DrawVideoOverlay(int32_t src_w, int32_t src_h) {
     glBindTexture(GL_TEXTURE_2D, 0);
     this->glActiveTexture_(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, 0);
-    // Restore the fullscreen-quad VAO: DrawCursorOverlay (the next pass) reads
-    // pos/uv attributes from it and does not bind a VAO of its own.
     this->glBindVertexArray_(this->vao_);
     this->glUseProgram_(0);
 }
