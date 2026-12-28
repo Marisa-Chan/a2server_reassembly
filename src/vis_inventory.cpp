@@ -272,28 +272,64 @@ void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
 }
 
 
+// Deviation from vanilla: a stack holds at most 65535 items, like on the server (MergeStackCount
+// in inventory.cpp). Moves as much of `add` into `count` as fits and returns the remainder.
+static uint32_t MergeIntoStack(uint32_t* count, uint32_t add) {
+    uint32_t room = (*count < 0xFFFFu) ? 0xFFFFu - *count : 0u;
+    uint32_t moved = (std::min)(add, room);
+    *count += moved;
+    return add - moved;
+}
+
+
+void RestoreTakenEntry(std::vector<TokenEntry*>& list, TokenEntry* entry, int32_t slot) {
+    TokenEntry* source = nullptr;
+    if (slot >= 0 && slot < IntSize(list)) {
+        source = list[slot];
+    }
+    if (source != nullptr && entry->gap_0x1c == slot && source->IsStackableWith(entry) != 0) {
+        // Split from the stack that still sits in this slot: the items go back into it.
+        source->AddCount(entry->count);
+        delete entry;
+        return;
+    }
+    if (slot >= 0 && slot < IntSize(list)) {
+        VecInsertAt(list, slot, entry);
+    } else if (!list.empty() && list.back()->IsEmpty() != 0) {
+        VecInsertAt(list, IntSize(list) - 1, entry);
+    } else {
+        list.push_back(entry);
+    }
+}
+
+
 // 4a58dc (client: 4a990b)
 TokenEntry* VisInvBase::SplitItem(TokenEntry* o, int32_t num) {
     for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
-        if (!o->IsStackableWith(entry)) {
+        // Deviation from vanilla: take from the entry the player clicked. Only relevant because we can have two stacks of the same item.
+        if (entry != o) {
             continue;
         }
         if (entry->RemoveCount(num)) {
             o = new TokenEntry();
             *o = *entry;
             o->count = num;
+            // gap_0x1c = slot of the stack the units came from, see RestoreTakenEntry.
+            o->gap_0x1c = i;
             return o;
         }
         if (entry->IsEmpty()) {
             o = new TokenEntry();
             *o = *entry;
             entry->count = 0;
+            o->gap_0x1c = i;
             return o;
         }
         o = entry;
         VecRemoveAt(*this->grid_source, i);
         o->count = num;
+        o->gap_0x1c = -1;
         return o;
     }
     return nullptr;
@@ -307,9 +343,13 @@ int32_t VisInvBase::InsertItem(TokenEntry* o, int32_t idx) {
         if (!o->IsStackableWith(entry)) {
             continue;
         }
-        entry->AddCount(o->count);
-        delete o;
-        return i;
+        // Deviation from vanilla: fill the stacks of this item up to 65535 each; what is left
+        // becomes an entry of its own, the same way the server puts it into the bag.
+        o->count = MergeIntoStack(&entry->count, o->count);
+        if (o->count == 0) {
+            delete o;
+            return i;
+        }
     }
     if (idx >= 0 && idx < IntSize(*this->grid_source)) {
         VecInsertAt(*this->grid_source, idx, o);
@@ -355,9 +395,12 @@ int32_t VisInvBase::AppendItem(TokenEntry* o) {
         if (!entry->IsStackableWith(o)) {
             continue;
         }
-        entry->AddCount(o->count);
-        delete o;
-        return i;
+        // Deviation from vanilla: 65535 cap, see InsertItem.
+        o->count = MergeIntoStack(&entry->count, o->count);
+        if (o->count == 0) {
+            delete o;
+            return i;
+        }
     }
     this->grid_source->push_back(o);
     return (IntSize(*this->grid_source) - 1);
@@ -449,18 +492,23 @@ int32_t VisInvBase::PlaceDraggedItem(int32_t idx) {
         same_tab = 1;
     }
 
-    idx = this->InsertItem(main_wnd->drag_entry, idx);
+    // Deviation from vanilla: dropped back onto the slot it was taken from, so undo the take and
+    // send nothing (also keeps the double-click weapon swap from blinking when click 1 triggers
+    // a 1px drag-and-drop). Retail merged into the first stack with the same key and skipped the
+    // packet when that stack's index equalled the source slot; that is not the source stack any
+    // more once a drop can fill several stacks.
+    bool returned = (tab == main_wnd->drag_src_tab && idx == main_wnd->drag_src_slot);
+    if (returned) {
+        RestoreTakenEntry(*this->grid_source, main_wnd->drag_entry, idx);
+    } else {
+        idx = this->InsertItem(main_wnd->drag_entry, idx);
+    }
     if (this->GetTransferTab() == 2) {
         this->BindUnitInventory(main_wnd->vis_map_context->primary_selected_object);
     } else {
         this->BindGridSource(this->grid_source);
     }
-    // Skip sending a no-op move back to the same slot (avoids double-click
-    // weapon swap blinking when click 1 triggers a 1px drag-and-drop).
-    if (tab == main_wnd->drag_src_tab && idx == main_wnd->drag_src_slot) {
-        same_tab = 0;
-    }
-    if (same_tab != 0) {
+    if (same_tab != 0 && !returned) {
         main_wnd->vis_map_context->SendItemOperation(main_wnd->drag_src_tab, main_wnd->drag_src_slot, this->GetTransferTab(), idx, count);
     }
     main_wnd->ResetItemCursor();
@@ -1629,7 +1677,9 @@ int32_t VisInvExtBase::EndItemDrag() {
 TokenEntry* VisShopShelfGrid::SplitItem(TokenEntry* o, int32_t num) {
     for (int32_t i = 0; i < IntSize(*this->grid_source); i++) {
         TokenEntry* entry = (*this->grid_source)[i];
-        if (!o->IsStackableWith(entry)) {
+        // Deviation from vanilla: take from the entry the player clicked, so its list_index is
+        // the stack the server picks from. Retail took from the first entry with the same key.
+        if (entry != o) {
             continue;
         }
         if (entry->IsDepleted()) {
@@ -2542,7 +2592,8 @@ int32_t VisShopBuyGrid::IsBuyGridFull(TokenEntry* o) {
         copy.slot_code = 2;
     }
     for (TokenEntry* entry : *this->grid_source) {
-        if (copy.IsStackableWith(entry)) {
+        // Deviation from vanilla: a full stack (65535) cannot take any more, see VisInvBase::InsertItem.
+        if (copy.IsStackableWith(entry) && entry->count < 0xFFFFu) {
             return 0;
         }
     }

@@ -1179,28 +1179,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             // Partial inventory update only replaces a slice of tokenEntries:
                             // restore the dragged item locally before applying the slice so
                             // indices and count stay in sync with the server.
-                            TokenEntry* restored = wnd->drag_entry;
-                            restored->slot_code = 2;
-                            bool stacked = false;
-                            for (int32_t i = 0; i < IntSize(drag_unit->tokenEntries); i++) {
-                                TokenEntry* existing = drag_unit->tokenEntries[i];
-                                if (existing != nullptr && restored->IsStackableWith(existing) != 0) {
-                                    existing->AddCount(restored->count);
-                                    delete restored;
-                                    stacked = true;
-                                    break;
-                                }
-                            }
-                            if (!stacked) {
-                                int32_t slot = wnd->drag_src_slot;
-                                if (slot >= 0 && slot < IntSize(drag_unit->tokenEntries)) {
-                                    VecInsertAt(drag_unit->tokenEntries, slot, restored);
-                                } else if (!drag_unit->tokenEntries.empty() && drag_unit->tokenEntries.back()->IsEmpty() != 0) {
-                                    VecInsertAt(drag_unit->tokenEntries, IntSize(drag_unit->tokenEntries) - 1, restored);
-                                } else {
-                                    drag_unit->tokenEntries.push_back(restored);
-                                }
-                            }
+                            // Deviation from vanilla: the item goes back to where it was taken
+                            // from (RestoreTakenEntry). Retail stacked it onto the first entry
+                            // with the same key, which is another stack when an item has several.
+                            wnd->drag_entry->slot_code = 2;
+                            RestoreTakenEntry(drag_unit->tokenEntries, wnd->drag_entry, wnd->drag_src_slot);
                             restored_bag_drag = true;
                         } else {
                             delete wnd->drag_entry;

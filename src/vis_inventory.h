@@ -5,6 +5,10 @@
 #include "core/vec_util.h"
 #include "vis_core.h"
 
+// Puts `entry` back into `list` the way VisInvBase::SplitItem took it from `slot`: units return
+// to the stack still sitting in that slot, a wholly taken entry is inserted back into it.
+void RestoreTakenEntry(std::vector<TokenEntry*>& list, TokenEntry* entry, int32_t slot);
+
 //60c9b0
 class VisInvBase : public CVisualObject {
 public:
