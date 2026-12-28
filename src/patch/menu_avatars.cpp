@@ -14,6 +14,7 @@
 #include "../file.h"
 #include "../game_app.h"
 #include "../gfx.h"
+#include "../gfx_render_pipeline.h"
 #include "../gfx_terrain_gl3.h"
 #include "../gfx_sprite_gl3.h"
 #include "../item.h"
@@ -476,10 +477,11 @@ void Load() {
 
     // Painting goes through the game's draw target and clip rectangle, which
     // may be whatever the last drawn control left behind: both are put back
-    // once every hero is painted, whatever became of the files.
+    // once every hero is painted, whatever became of the files. The offscreen
+    // scope restores the pipeline and draw target; clip is restored manually.
     Rect saved_clip;
     GetClipRect(&saved_clip);
-    const DrawSurfaceDesc saved_target = g_selDrawBitmap;
+    RenderCpuOffscreenScope offscreen;
 
     int32_t slot = 0;
     for (size_t i = 0; i < files.size() && slot < kMedallionCount; i++) {
@@ -500,7 +502,6 @@ void Load() {
         }
     }
     SetClipRect(saved_clip);
-    g_selDrawBitmap = saved_target;
     // The first highlight comes one period after the menu is shown.
     g_highlight_deadline = GetTicksMs() + kHighlightPeriod;
 }

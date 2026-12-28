@@ -3394,6 +3394,15 @@ void __cdecl gfxFlushRect(const Rect& rect) {
             return;
         }
 
+        // rawgl3 presenters composite GPU layers directly: no CPU back→primary
+        // surface copy is needed, only dirty tracking/frame wakeup.
+        if (g_active_presenter != nullptr && !g_active_presenter->RequiresComposeBuffer()) {
+            std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+            UnionDirtyRect(g_dirty_rect, r);
+            MarkFrameDirty();
+            return;
+        }
+
         LockBackSurface();
 
         void* sv = g_selDrawBitmap.lpSurface;

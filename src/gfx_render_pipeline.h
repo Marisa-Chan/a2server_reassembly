@@ -232,6 +232,22 @@ private:
     RenderPipeline* prev_ = nullptr;
 };
 
+// RAII: явный CPU-рисунок в offscreen-битмап (SelectBitmapForDraw).
+// Сохраняет/восстанавливает активный пайплайн и g_selDrawBitmap, чтобы
+// GPU-пайплайн и последующие CPU-примитивы возвращались к прежней цели.
+class RenderCpuOffscreenScope {
+public:
+    RenderCpuOffscreenScope();
+    ~RenderCpuOffscreenScope();
+
+    RenderCpuOffscreenScope(const RenderCpuOffscreenScope&) = delete;
+    RenderCpuOffscreenScope& operator=(const RenderCpuOffscreenScope&) = delete;
+
+private:
+    RenderCpuScope cpu_;
+    DrawSurfaceDesc prev_target_{};
+};
+
 // RAII: явный GPU-рисунок (переключает только активный пайплайн, без слоёв).
 // Нужен там, где кадр SpriteGL3 открыт вручную (BeginFrame/EndFrame), но
 // текст/примитивы обязаны идти через GPU-пайплайн, а не в CPU back surface.

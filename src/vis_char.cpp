@@ -2401,26 +2401,21 @@ void VisCharInfo::Draw() {
                     strcpy(this->picturename, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                         // Портрет рисуется CPU-примитивами в буфер этого
-                        // bitmap (SelectBitmapForDraw), не в GUI FBO. RenderHeroPortrait
-                        // перенастраивает g_selDrawBitmap под битмап — сохраняем
-                        // текущий дескриптор поверхности и восстанавливаем его.
-                        DrawSurfaceDesc saved_surf = g_selDrawBitmap;
+                        // bitmap (SelectBitmapForDraw), не в GUI FBO. Скоуп сам
+                        // сохраняет/восстанавливает цель и активный пайплайн.
                         {
-                            RenderCpuScope cpu_pipe;
+                            RenderCpuOffscreenScope cpu_offscreen;
                             unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
                         }
-                        g_selDrawBitmap = saved_surf;
                     } else {
                         this->bitmap->LoadFile(fname, this->hitmap);
                     }
                     GetSpriteGL3().InvalidateBmp(this->bitmap);
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                    DrawSurfaceDesc saved_surf = g_selDrawBitmap;
                     {
-                        RenderCpuScope cpu_pipe;
+                        RenderCpuOffscreenScope cpu_offscreen;
                         unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
                     }
-                    g_selDrawBitmap = saved_surf;
                     GetSpriteGL3().InvalidateBmp(this->bitmap);
                 }
             } else {

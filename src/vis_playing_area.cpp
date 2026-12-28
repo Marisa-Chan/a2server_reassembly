@@ -5882,7 +5882,6 @@ void VisPlayingArea::RenderWorldFrame() {
     // clip_rect для UI: игровая область управляет своим локальным clip_rect,
     // поэтому обновляем сохранённый прямоугольник перед отрисовкой UI.
     GetClipRect(&clip_rect);
-    LockBackSurface();
     // GPU: GUI-FBO очищается каждый кадр (BeginGuiFrame), поэтому грань правой
     // панели (panel_draws ниже) должна перерисовываться каждый кадр. Clip=
     // dirty_rect на статичных кадрах пуст → грань исчезает → мерцание. На GPU
@@ -5890,6 +5889,9 @@ void VisPlayingArea::RenderWorldFrame() {
     // игровой области). CPU-путь не меняется: back surface persistent, клип=
     // dirty_rect (грань доживается с предыдущего кадра).
     const bool gpu_panel_ui = GetTerrainGL3().initialized() != 0;
+    if (!gpu_panel_ui) {
+        LockBackSurface();
+    }
     SetClipRect(gpu_panel_ui ? local_rect : this->dirty_rect);
 
 #ifdef A2CLIENT
@@ -6073,7 +6075,9 @@ void VisPlayingArea::RenderWorldFrame() {
     }
     SetClipRect(clip_rect);
     CVisualObject::Draw();
-    UnlockBackSurface();
+    if (!gpu_panel_ui) {
+        UnlockBackSurface();
+    }
     this->UpdateMapCursor();
     if (childs_size == this->cached_msg_count) {
         this->dirty_rect.SubtractRect(&this->dirty_rect, &childs_rect);
@@ -6228,7 +6232,6 @@ void VisPlayingArea::RenderGameAreaCPU(uint32_t anim_redraw) {
 void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     (void)anim_redraw;
     Rect clip_rect;
-    LockTerrainSurface();
     GetClipRect(&clip_rect);
     // --- rawgl3: begin shader terrain frame (one per RenderWorldFrame).
     GetTerrainGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom, clip_rect);
@@ -6246,14 +6249,7 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
     this->DrawTerrainFullGPU();
     SetClipRect(clip_rect);
-    UnlockTerrainSurface();
     g_mousept.Update();
-    SetClipRect(this->dirty_rect);
-    CopyScreenBlock(this->tile_scroll_x, this->tile_scroll_y, this->view_tiles_x << 5, this->view_tiles_y << 5);
-    SetClipRect(clip_rect);
-    g_mousept.Update();
-    LockBackSurface();
-    GetClipRect(&clip_rect);
     SetClipRect(this->dirty_rect);
     // Динамическое освещение ландшафта (молнии/вспышки) учитывается прямо
     // в DrawTerrainFullGPU при формировании инстансов (см. lit_pass).
@@ -6331,7 +6327,6 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     // с CPU, где ComposePresentBuffer рисует hint последним через DrawOverlays).
     GetTerrainGL3().BeginGuiFrame();
     SetClipRect(clip_rect);
-    UnlockBackSurface();
     g_mousept.Update();
 }
 
@@ -7411,6 +7406,9 @@ int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, Point pos) {
 
 // 41da52 (client: 41f2d4)
 CGameBitmap* VisPlayingArea::BuildUnitPortrait(int32_t serv_id) {
+    // Композиция портрета идёт CPU-примитивами в CBmp64/CBmp256, а не в
+    // активный GPU-таргет; скоуп сохраняет/восстанавливает цель и пайплайн.
+    RenderCpuOffscreenScope cpu_offscreen;
     // 630e28: portrait top-left inside the 0xa0*0xf0 infowindow picture, indexed by typeId - 0x40
     static const POINT projectile_portrait_pos[39] = {
         { 0x1e, 0x48 }, { 0x1a, 0x17 }, { 0x0a, 0x2c }, { -1, -1 },     { 0x0f, 0x15 },

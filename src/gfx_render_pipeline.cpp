@@ -52,6 +52,15 @@ RenderCpuScope::~RenderCpuScope() {
     g_RenderPipeline = prev_;
 }
 
+RenderCpuOffscreenScope::RenderCpuOffscreenScope()
+    : cpu_()
+    , prev_target_(g_selDrawBitmap) {
+}
+
+RenderCpuOffscreenScope::~RenderCpuOffscreenScope() {
+    g_selDrawBitmap = prev_target_;
+}
+
 RenderGpuScope::RenderGpuScope(bool enabled)
     : prev_(g_RenderPipeline)
     , active_(enabled) {

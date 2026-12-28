@@ -804,7 +804,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     strcpy(this->picture_name, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                         {
-                            RenderCpuScope cpu_pipe;
+                            RenderCpuOffscreenScope cpu_offscreen;
                             unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
                         }
                         GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
@@ -814,7 +814,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     }
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                     {
-                        RenderCpuScope cpu_pipe;
+                        RenderCpuOffscreenScope cpu_offscreen;
                         unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
                     }
                     GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
@@ -867,7 +867,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         strcpy(this->picture_name, fname);
                         if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                             {
-                                RenderCpuScope cpu_pipe;
+                                RenderCpuOffscreenScope cpu_offscreen;
                                 target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
                             }
                             GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
@@ -877,7 +877,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         }
                     } else if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
                         {
-                            RenderCpuScope cpu_pipe;
+                            RenderCpuOffscreenScope cpu_offscreen;
                             target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
                         }
                         GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
