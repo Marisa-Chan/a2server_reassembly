@@ -4,6 +4,9 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
+#include "gfx_render_pipeline.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -189,9 +192,8 @@ void VisShop::DrawBackground(Rect* rect) {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active != 0) {
-        LockBackSurface();
+        RenderScope scope(RenderLayer::Gui);
         FillRectColorSimple(screen_rect.left, screen_rect.top + 0x184, screen_rect.right + 0x1d0, screen_rect.bottom + 0x188, GetColorRGB(0, 0, 0));
-        UnlockBackSurface();
     }
 }
 
@@ -609,9 +611,19 @@ void VisShop::DoOpen() {
     this->to_sell->LoadGridSfx();
     this->to_buy->LoadGridSfx();
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     VisScreen::DoOpen();
@@ -912,6 +924,7 @@ void VisShop::DrawInfoPanelEdge() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     if (this->dialog_active && this->select_info_panel) {
+        RenderScope scope(RenderLayer::Gui);
         if (((VisCharInfo*)this->select_info_panel)->info_mode == 0) {
             g_bmp_textbackl->DrawSubRectMasked(screen_rect.left + 0x1D0, screen_rect.top + 0xEE, 0, 0, 0x10, 0xF2);
         } else {
@@ -1006,7 +1019,8 @@ void VisShopCompass::Draw() {
             }
         }
     }
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     if (this->frame_sprite != nullptr) {
         this->frame_sprite->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     }
@@ -1040,7 +1054,7 @@ void VisShopCompass::Draw() {
         color = no_rect.PtInRect(pt) ? clrsh_DullGold : clrsh_ShockingBlack;
         g_font2->DrawTxt(no_rect.left + no_rect.Width() / 2, no_rect.top + 1, "No", CGameFont::ALIGN_HCENTER, color);
     }
-    UnlockBackSurface();
+    }
     CVisualObject::Draw();
 }
 
@@ -1345,7 +1359,8 @@ void VisShopCompassDruid::Draw() {
             }
         }
     }
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     if (this->frame_sprite != nullptr) {
         this->frame_sprite->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     }
@@ -1375,7 +1390,7 @@ void VisShopCompassDruid::Draw() {
     } else if (this->trigger_bmp != nullptr) {
         this->trigger_bmp->Draw(topleft.x + this->rect.left + 0xC5, topleft.y + this->rect.top + 0x5C, 0, 0, 0);
     }
-    UnlockBackSurface();
+    }
     CVisualObject::Draw();
 }
 
@@ -1573,7 +1588,8 @@ void VisShopCompassKaarg::Draw() {
             }
         }
     }
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     if (this->frame_sprite != nullptr) {
         this->frame_sprite->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     }
@@ -1604,7 +1620,7 @@ void VisShopCompassKaarg::Draw() {
     } else {
         this->tail_frames[this->tail_frame]->Draw(topleft.x + this->rect.left + 0xC1, topleft.y + this->rect.top + 0xCC, 0, 0, 0);
     }
-    UnlockBackSurface();
+    }
     CVisualObject::Draw();
 }
 
@@ -2057,7 +2073,8 @@ void VisShopButtons::Draw() {
     if (this->button_bmps[0] == nullptr || this->button_bmps[1] == nullptr || this->button_bmps[2] == nullptr || this->button_bmps[3] == nullptr || this->menu_bmp == nullptr) {
         return;
     }
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     this->menu_bmp->DrawSubRectMasked(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
     uint16_t* pal;
     if (this->hovered_btn == 0) {
@@ -2135,7 +2152,7 @@ void VisShopButtons::Draw() {
             break;
         }
     }
-    UnlockBackSurface();
+    }
 }
 
 
@@ -2345,9 +2362,19 @@ void OpenShopCommon(VisShop* self, int32_t& timer1_next, int32_t& timer1_tick,
     self->to_sell->LoadGridSfx();
     self->to_buy->LoadGridSfx();
 
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
 
     self->VisScreen::DoOpen();

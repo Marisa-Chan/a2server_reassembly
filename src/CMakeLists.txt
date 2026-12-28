@@ -3,7 +3,6 @@ project(rea2 LANGUAGES C CXX)
 if(WIN32)
   enable_language(RC)
 endif()
-
 set(CMAKE_CXX_STANDARD 17)
 if(MSVC)
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
@@ -16,6 +15,18 @@ option(A2_BUILD_CLIENT "Build game client executables (rea2cp, rea2ct)" ON)
 
 if(A2_ASAN AND A2_LEAK_TRACKER)
   message(FATAL_ERROR "A2_ASAN and A2_LEAK_TRACKER are mutually exclusive (both hook global operator new/delete). Configure separate build directories, e.g. build-asan and build-leak.")
+endif()
+
+# Optional: build only a single target instead of all executables.
+# Example: cmake -B build -DA2_ONLY=rea2st
+set(A2_ALL_TARGETS rea2sp rea2st rea2cp rea2ct rea2mep)
+set(A2_ONLY "" CACHE STRING "Build only this target by default (one of: ${A2_ALL_TARGETS}); empty builds all")
+set_property(CACHE A2_ONLY PROPERTY STRINGS "" ${A2_ALL_TARGETS})
+if(A2_ONLY AND NOT A2_ONLY IN_LIST A2_ALL_TARGETS)
+  message(FATAL_ERROR "A2_ONLY='${A2_ONLY}' is invalid; expected one of: ${A2_ALL_TARGETS}")
+endif()
+if(A2_ONLY)
+  message(STATUS "A2_ONLY=${A2_ONLY}: default build will produce only this target")
 endif()
 
 if(A2_ASAN AND MSVC)
@@ -269,6 +280,9 @@ set(A2_CLIENT_SOURCES
   gfx_presenter.cpp
   gfx_presenter_gl.cpp
   gfx_presenter_gl3.cpp
+  gfx_render_pipeline.cpp
+  gfx_terrain_gl3.cpp
+  gfx_sprite_gl3.cpp
   ingame.cpp
   main_window.cpp
   mouse.cpp
@@ -496,3 +510,13 @@ foreach(TARGET rea2sp rea2st)
     target_link_options(${TARGET} PRIVATE /DELAYLOAD:libmysql.dll)
   endif()
 endforeach()
+
+# Keep every target configured, but drop the non-selected ones from the
+# default `all` target so `cmake --build .` builds only A2_ONLY.
+if(A2_ONLY)
+  foreach(TGT ${A2_ALL_TARGETS})
+    if(NOT A2_ONLY STREQUAL TGT AND TARGET ${TGT})
+      set_target_properties(${TGT} PROPERTIES EXCLUDE_FROM_ALL TRUE)
+    endif()
+  endforeach()
+endif()

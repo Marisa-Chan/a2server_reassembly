@@ -641,6 +641,9 @@ public:
     int32_t is_active = 0;
     int32_t exit_code = 0;
     CGameBitmap* bitmap = nullptr;
+    // Popup-экран (PopUpScreen): перерисовывать поддерево на каждый
+    // VIS_MSG_FRAME_TICK, чтобы элементы попадали в GUI FBO (GPU).
+    bool redraw_on_frame_tick = false;
 };
 
 

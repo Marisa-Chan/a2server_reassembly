@@ -29,7 +29,14 @@ class ResArchiveFile;
 
 extern Rect g_ScreenSize; //65fb78
 
+// True, когда активный презентер потребляет CPU compose-буфер (CPU-пути);
+// rawgl3 композитит GPU-слои сам и возвращает false.
+bool GfxUsesComposeBuffer();
 
+// rawgl3: если != 0, CGameFont::DrawTxt использует GPU-путь (SpriteGL3
+// DrawGlyph8/16) вместо CPU-блита в back surface. Включается только вокруг
+// world-space текста (health-bar) ВНУТРИ окна SpriteGL3 BeginFrame/EndFrame;
+// UI-текст остаётся на CPU.
 extern CBmp64* g_bmp_t_back; //0066512c
 extern CBmp64* g_bmp_crystalr; //00665348
 extern CBmp64* g_bmp_crystall; //0066534c
@@ -210,6 +217,13 @@ void __cdecl PlotPixelBlend(int32_t x, int32_t y, int32_t r, int32_t g, int32_t 
 void __cdecl PlotGlowDot(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, int32_t alpha); // 4588ec (client: 45c51a)
 
 void __cdecl gfxFlushRect(const Rect& rect); // 454c74 (client: 4588b4)
+
+// Accessors to the CPU compose buffer (RGB565, screen size).  Used by the
+// shader-based terrain renderer (rawgl3) to read the GPU-rendered terrain back
+// into the buffer that the presenter uploads.
+uint16_t* GetComposeBuffer();
+int32_t   GetComposeWidth();
+int32_t   GetComposeHeight();
 void __cdecl DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr); // 458035 (client: 45bc73)
 
 void __cdecl FlushScreen(); // 454e18 (client: 458a58)
@@ -263,6 +277,9 @@ void UnloadGraphics(); // 47961c (client: 47d439)
 void FreeFontData(); // 460d7f (client: 464991)
 void FreeDDraw(); // 454219 (client: 457e59)
 void SaveScreenshot(); // 453d33 (client: 457973)
+// Capture current frame as top-down RGBA8 via the active GPU presenter. Returns
+// false for CPU presenters (callers fall back to CPU surfaces/compose buffer).
+bool GfxCaptureFrameRGBA(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba);
 void UnloadUnitGfxFiles(); // 47c6cd (client: 480587)
 void FlushRect(int32_t l, int32_t t, int32_t r, int32_t b); // 454a1e (client: 45865e)
 
@@ -298,6 +315,8 @@ public:
     virtual ~CGameFont(); // 45e0f9 (client: 461d19)
 
     virtual void DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh); // 460f60 (client: 464b40)
+    virtual void DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh); // CPU-тело (RenderPipeline)
+    virtual void DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh); // GPU-тело (RenderPipeline)
     virtual uint16_t* GetShadowColors(); // 460f70 (client: 464b50)
 
 public:
@@ -435,6 +454,9 @@ public:
     virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // 428d60 (client: 42a820)
     virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode); // 428d50 (client: 42a810)
     virtual void DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode); // 428d70 (client: 42a830)
+    virtual void DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // CPU-тело
+    virtual void DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode); // CPU-тело
+    virtual void DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode); // CPU-тело
     virtual int32_t GetWidth(int frame = 0); // 424ce6 (client: 426c16)
     virtual int32_t GetHeight(int frame = 0); // 424d11 (client: 426c41)
     virtual void SelectBitmapForDraw(); // 424d57 (client: 426c87)
@@ -466,7 +488,7 @@ class CBmp256 : public CGameBitmap {
 public:
     virtual ~CBmp256(); // 428a40 (client: 42aba0)
 
-    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4263df (client: 42830d)
+    virtual void DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4263df (client: 42830d)
     virtual int32_t GetWidth(int frame = 0) override; // 4264c0 (client: 4283ee)
     virtual int32_t GetHeight(int frame = 0) override; // 4264d5 (client: 428403)
     virtual void FlipVertical() override; // 4261a6 (client: 4280d4)
@@ -474,6 +496,8 @@ public:
 
     virtual void DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid); // 426385 (client: 4282b3)
     virtual void DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid); // 426440 (client: 42836e)
+    virtual void DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid); // CPU-тело
+    virtual void DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid); // CPU-тело
 
     CBmp256(const char* fname); // 425f8c (client: 427eba)
     CBmp256(uint32_t w, uint32_t h); // 4262d1 (client: 4281ff)
@@ -484,7 +508,7 @@ class CBmp64 : public CGameBitmap {
 public:
     virtual ~CBmp64(); // 4289f0 (client: 42ab40)
 
-    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 425e0c (client: 427d3a)
+    virtual void DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) override; // 425e0c (client: 427d3a)
     virtual int32_t GetWidth(int frame = 0) override; // 425f61 (client: 427e8f)
     virtual int32_t GetHeight(int frame = 0) override; // 425f76 (client: 427ea4)
     virtual void FlipVertical() override; // 425cdb (client: 427c09)
@@ -492,6 +516,9 @@ public:
     virtual void DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // 425e5d (client: 427d8b)
     virtual void DrawSubRectMasked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // 425ea7 (client: 427dd5)
     virtual void DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // 425ef1 (client: 427e1f)
+    virtual void DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // CPU-тело
+    virtual void DrawSubRectMaskedCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // CPU-тело
+    virtual void DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b); // CPU-тело
 
 
     CBmp64(const char* fname); // 42576d (client: 42769b)
@@ -505,14 +532,18 @@ class CSprite256 : public CGameBitmap {
 public:
     virtual ~CSprite256(); // 4289a0 (client: 42aaf0)
 
-    virtual void DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) override; // 425210 (client: 427140)
-    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4250e4 (client: 427014)
-    virtual void DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) override; // 425330 (client: 427260)
+    virtual void DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) override; // 425210 (client: 427140)
+    virtual void DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) override; // 4250e4 (client: 427014)
+    virtual void DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode) override; // 425330 (client: 427260)
 
     virtual void DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // 4252a0 (client: 4271d0)
     virtual void DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode); // 42517a (client: 4270aa)
     virtual void DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode); // 425414 (client: 427344)
     virtual void DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv); // 425508 (client: 427438)
+    virtual void DrawWithPaletteBlendCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode); // CPU-тело
+    virtual void DrawBlendCpu(int32_t x, int32_t y, int frame, int palid, int mode); // CPU-тело
+    virtual void DrawShadowedCpu(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode); // CPU-тело
+    virtual void DrawIndexMaskCpu(int32_t x, int32_t y, int frame, uint32_t mv); // CPU-тело
 
     CSprite256(const char* fname); // 424e79 (client: 426da9)
     CSprite256(const CSprite256& b); // 4250bf (client: 426fef)
@@ -530,7 +561,7 @@ class CA16 : public CSprite256 {
 public:
     virtual ~CA16() {}; // 428b10 (client: 42acb0)
 
-    virtual void Draw(int32_t x, int32_t y, int frame, int palid, int mode) override; // 428824 (client: 42a740)
+    virtual void DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) override; // 428824 (client: 42a740)
     void DrawWithPalettePtr(int32_t x, int32_t y, int frame, uint16_t* pal, int mode);
 
     CA16(const char* fname); // 4287ff (client: 42a71b)
@@ -554,6 +585,8 @@ class CSpriteFont16 : public CGameFont {
 public:
     virtual ~CSpriteFont16() {}; // 460fb0 (client: 464bc0)
     virtual void DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) override; // 45fbd7 (client: 4637f1)
+    virtual void DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) override; // CPU-тело
+    virtual void DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) override; // GPU-тело
     virtual uint16_t* GetShadowColors() override; // 45fdf2 (client: 463a06)
 
 public:
@@ -565,6 +598,8 @@ class CSpriteFont16a : public CGameFont {
 public:
     virtual ~CSpriteFont16a(); // 461000 (client: 464c10)
     virtual void DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) override; // 45ffa9 (client: 463bbd)
+    virtual void DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) override; // CPU-тело
+    virtual void DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) override; // GPU-тело
     virtual uint16_t* GetShadowColors() override; // 460106 (client: 463d18)
 
 public:

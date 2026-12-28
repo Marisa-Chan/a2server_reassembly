@@ -12,6 +12,7 @@ public:
     virtual ~VisCharSelect(); // 431f18 (client: 434046)
 
     virtual void DrawBackground(Rect* rect) override; // 438d50 (client: 43abf0)
+    virtual void Draw() override;
     virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 4326a4 (client: 4347d5)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 4326ea (client: 43481b)
 

@@ -23,6 +23,9 @@
 #include "vis_hat.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
+#include "gfx_render_pipeline.h"
 #include "patch/flags.h"
 
 #include "patch/stats_level.h"
@@ -1063,6 +1066,15 @@ void VisHatSession::Draw() {
     local_20.bottom -= 8;
     local_20.right -= 8;
 
+    // Панель рисуется через общий render-пайплайн: GPU — в GUI-FBO, CPU — в
+    // back surface (RenderScope(Gui) открывает нужный слой и лок поверхностей).
+    Rect saved_clip;
+    GetClipRect(&saved_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope(RenderLayer::Gui);
+
     gfx_interface_lm->DrawBrightened(local_20.right - 24, local_20.top + 8,     12, 6, 0);
     gfx_interface_lm->DrawBrightened(local_20.left  + 8,  local_20.bottom - 24, 15, 6, 0);
     gfx_interface_lm->DrawBrightened(local_20.right - 24, local_20.bottom - 24, 17, 6, 0);
@@ -1096,7 +1108,6 @@ void VisHatSession::Draw() {
 
     int32_t xoff = rect.left + 32;
     int32_t yoff = rect.top + 32;
-    LockBackSurface();
     if (mwnd->vis_map_context->hat_item_slot12 == 0) {
         g_font2->DrawTextWithShadow(rect.left + rect.Width() / 2, yoff, txt_patch.GetLine(181), CGameFont::ALIGN_HCENTER, clrsh_TechBlack, 1);
     }
@@ -1148,5 +1159,6 @@ void VisHatSession::Draw() {
 
         yoff += 11;
     }
-    UnlockBackSurface();
+    }
+    SetClipRect(saved_clip);
 }

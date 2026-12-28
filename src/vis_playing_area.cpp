@@ -15,6 +15,9 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_terrain_gl3.h"
+#include "gfx_render_pipeline.h"
+#include "gfx_sprite_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -52,7 +55,6 @@ int g_ActionDirDy[16] = { -1, 0, -1, 0,   0, 0, 1, 0,   1, 0, 1, 0,   0, 0, -1, 
 int32_t g_SpellOffensive[24] = {1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1};
 
 CUnit g_CUnitStatic; //642a48
-
 
 // 4216b0 (client: 423270)
 void __cdecl ReadKillStats(uint8_t* data, int32_t datasz, uint8_t** out, int32_t* outsz) {
@@ -110,7 +112,6 @@ void __cdecl ReadKillStats(uint8_t* data, int32_t datasz, uint8_t** out, int32_t
         }
     }
 }
-
 
 // client: 41748d-4175da (packet 0x5c) / 417902-417a1b (packet 0xc3) — close shop/tavern/
 // popup/dialog-1200 overlays before showing a hat DM window
@@ -1431,7 +1432,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                                 this->hero_inventory[i]->StoreToPacket(packet_state, 0);
                             }
 
-
                             if (wnd->net_session.internet_game == 0 || wnd->hat_settings.ishat == 0 || wnd->hat_settings.deathmatch == 0)
                             {
                                 std::string fname = wnd->m_GameSession.GetSelectedRosterPath();
@@ -1537,7 +1537,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
         }
             break;
-
 
         case SACK_STATE: {
             CGameObject* ct = nullptr;
@@ -2595,13 +2594,22 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
             try {
                 if (packet_file->offset == 0) {
-                    LockBackSurface();
-                    FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+                    // GPU/CPU-паритет: экран "загрузка файла" через render-пайплайн
+                    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+                    {
+                        Rect saved_clip;
+                        GetClipRect(&saved_clip);
+                        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                        SetClipRect(full_clip);
+                        {
+                            RenderScope scope(RenderLayer::Gui);
+                            FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
 
-                    std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + preamble_str;
-                    g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
-
-                    UnlockBackSurface();
+                            std::string cstr = std::string(TxtFile::AllLines[0x16b]) + " " + preamble_str;
+                            g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2, cstr.c_str(), CGameFont::ALIGN_CENTER, clrsh_ShockingBlack);
+                        }
+                        SetClipRect(saved_clip);
+                    }
 
                     if (wnd->has_focus != 0) {
                         FlushScreen();
@@ -2617,15 +2625,23 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 fl.Write(packet_file->var_data, chunk_len);
                 fl.Close();
 
-                LockBackSurface();
-                FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
+                // GPU/CPU-паритет: прогресс-бар загрузки через render-пайплайн.
+                {
+                    Rect saved_clip;
+                    GetClipRect(&saved_clip);
+                    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+                    SetClipRect(full_clip);
+                    {
+                        RenderScope scope(RenderLayer::Gui);
+                        FillRectColorSimple(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40, 0);
 
-                std::string progress_str;
-                int32_t pct = (packet_file->total_length > 0) ? (int32_t)(packet_file->offset + chunk_len) * 100 / (int32_t)packet_file->total_length : 100;
-                progress_str = StrFormat(TxtFile::AllLines[0x16c], pct);
-                g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
-
-                UnlockBackSurface();
+                        std::string progress_str;
+                        int32_t pct = (packet_file->total_length > 0) ? (int32_t)(packet_file->offset + chunk_len) * 100 / (int32_t)packet_file->total_length : 100;
+                        progress_str = StrFormat(TxtFile::AllLines[0x16c], pct);
+                        g_font1->DrawTxt(g_ScreenSize.right / 2, g_ScreenSize.bottom / 2 + 20, progress_str.c_str(), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack);
+                    }
+                    SetClipRect(saved_clip);
+                }
 
                 if (wnd->has_focus != 0) {
                     gfxFlushRect(Rect(0, g_ScreenSize.bottom / 2 + 20, g_ScreenSize.right, g_ScreenSize.bottom / 2 + 40));
@@ -2745,7 +2761,6 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
 
                 g_WwwServerList.push_back( std::string(bbuf) + '|');
             }
-
 
             while (g_Director->net_local.ReceiveAnyPacket() != nullptr)
             {}
@@ -2906,7 +2921,6 @@ void VisPlayingArea::SendShopClose() {
     GetMainWindow()->dialogsMask &= ~DIALOG_MASK_SHOP;
 }
 
-
 // 40d7f3 (client: 40d87a)
 int32_t VisPlayingArea::SendEnterGameAndWait() {
     MainWindow* wnd = GetMainWindow();
@@ -2975,7 +2989,6 @@ int32_t VisPlayingArea::SendEnterGameAndWait() {
     return 1;
 }
 
-
 // 40d4e2 (client: 40d569)
 int VisPlayingArea::ConnectAndJoinSession() {
     g_GameStatusCode = SESSION_ERROR_NONE;
@@ -3012,8 +3025,6 @@ int VisPlayingArea::ConnectAndJoinSession() {
     }
     return 0;
 }
-
-
 
 // 41cbb8 (client: 41e43c) - 0041cbb8
 void VisPlayingArea::SendJoinMap() {
@@ -3055,8 +3066,6 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
 
     g_Director->net_local.QueuePacketSend(pkt);
 }
-
-
 
 // 41d2da (client: 41eb5c)
 void VisPlayingArea::ResetWorldState(int32_t arg) {
@@ -3211,7 +3220,6 @@ void VisPlayingArea::StopAmbientSounds() {
         ch2->Stop();
     }
 }
-
 
 // 41ce5a (client: 41e6de)
 void VisPlayingArea::CleanupCompletedMissionMapState() {
@@ -3589,7 +3597,6 @@ void VisPlayingArea::SendAutoCastSetting(int32_t unused) {
     g_Director->net_local.QueuePacketSend(pkt);
 }
 
-
 // 41b6e0 (client: 41cf68)
 void VisPlayingArea::RecalcVisibleMapHeight() {
     MainWindow* mwnd = GetMainWindow();
@@ -3650,7 +3657,6 @@ void VisPlayingArea::CloseSpellBook() {
 
     this->RecalcVisibleMapHeight();
 }
-
 
 // 41b509 (client: 41cd91)
 void VisPlayingArea::OpenSpellBook() {
@@ -5659,8 +5665,121 @@ void VisPlayingArea::DrawTerrainFull() {
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(x * 0x20, (x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
+        }
+    }
+}
+
+// GPU-версия отрисовки тайлов террейна (presenter rawgl3): вместо CPU-блицов
+// ставит инстансы тайлов в FBO террейна. Вызывается только из RenderGameAreaGPU.
+// Логика цикла идентична DrawTerrainFull (клиент 404e1a).
+void VisPlayingArea::DrawTerrainFullGPU() {
+    Rect clip;
+    GetClipRect(&clip);
+    if (clip.IsRectEmpty()) {
+        return;
+    }
+    const bool lit_pass = (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0);
+    const bool has_border = this->IsMapEdgeEnabled();
+    uint8_t* f18map = this->scenario->GetOverlayMap();
+    uint16_t* landscape = this->scenario->GetLandscape();
+    int32_t h_row = this->view_tiles_x + 7;
+    int32_t x_min = (std::max)(0, clip.left >> 5);
+    int32_t x_max = (std::min)(this->view_tiles_x - 1, (clip.right - 1) >> 5);
+    int32_t y_start = (std::max)(0, (clip.top - 129) >> 5);
+    int32_t y_end = (std::min)(this->view_tiles_y + 4, ((clip.bottom + 126) >> 5) + 1);
+
+    // Построить статический буфер для всего поля (x, высоты, UV, mode, dirt —
+    // пересчитываются только при изменении размера поля).
+    GetTerrainGL3().BuildStaticBuffer(this->view_tiles_x, this->view_tiles_y + 4);
+
+    for (int32_t y = y_start; y < y_end; y++) {
+        int32_t tile_y = y + this->view_y;
+        int32_t h_idx = (y + 3) * h_row + 3;
+        int32_t h_idx2 = h_idx + h_row;
+        int32_t row_cell = tile_y * this->map_width;
+        for (int32_t x = x_max; x >= x_min; x--) {
+            int32_t h1 = this->tile_corner_y[x + h_idx];
+            int32_t h2 = this->tile_corner_y[x + h_idx + 1];
+            int32_t h3 = this->tile_corner_y[x + h_idx2];
+            int32_t h4 = this->tile_corner_y[x + h_idx2 + 1];
+            if ((h1 >= clip.bottom && h2 >= clip.bottom) || (h3 < clip.top && h4 < clip.top)) {
+                continue;
+            }
+            int32_t tile_x = x + this->view_x;
+            int32_t tx = x;
+            int32_t ty = y;
+            int32_t tile_index = ty * this->view_tiles_x + tx;
+
+            bool in_playable = has_border
+                ? (tile_x >= 8 && tile_x < this->map_width - 8 && tile_y >= 8 && tile_y < this->map_height - 8)
+                : (tile_x >= 0 && tile_x + 1 < this->map_width && tile_y >= 0 && tile_y + 1 < this->map_height);
+
+            if (!in_playable) {
+                GfxTerrainTile tt{};
+                tt.x0 = x * 0x20;
+                tt.x1 = (x + 1) * 0x20;
+                tt.h0 = h1;  tt.h1 = h2;
+                tt.h2 = h3;  tt.h3 = h4;
+                tt.mode = 1;
+                tt.dirt_variant = -1;
+                GetTerrainGL3().UpdateStaticTile(tx, ty, tt);
+                GetTerrainGL3().DrawTileIndexed(tile_index, 0, 0, 0, 0);
+                continue;
+            }
+
+            int32_t cell = tile_x + row_cell;
+            int32_t cell2 = cell + this->map_width;
+            uint16_t land_val = landscape[cell];
+            uint16_t tile_id = land_val & LandscapeTile::CLIENT_TERRAIN_MASK;
+            int32_t ter_type = tile_id >> 6;
+            int32_t ter_var = (tile_id >> 4) & 3;
+            bool animated = ter_type >= 8 && ter_type < 12;
+            if (animated) {
+                int32_t frame = (ter_type + (tile_x + 1) * tile_y + (this->anim_tick >> 2)) & 3;
+                if (g_Animation == 0) {
+                    frame = 0;
+                }
+                ter_type = frame + 8;
+            }
+            int32_t subtile_orig = (int32_t)(tile_id & 0xF);
+            int32_t l1 = f18map[cell];
+            int32_t l2 = f18map[cell + 1];
+            int32_t l3 = f18map[cell2];
+            int32_t l4 = f18map[cell2 + 1];
+            if (lit_pass) {
+                // Динамический свет (молнии/вспышки): min(corner_light, f18map),
+                // как в CPU RedrawLitTerrain.
+                int32_t vis_idx = x + 3 + (y + 3) * h_row;
+                int32_t vis_idx2 = vis_idx + h_row;
+                l1 = (std::min)(l1, (int32_t)this->corner_light[vis_idx]);
+                l2 = (std::min)(l2, (int32_t)this->corner_light[vis_idx + 1]);
+                l3 = (std::min)(l3, (int32_t)this->corner_light[vis_idx2]);
+                l4 = (std::min)(l4, (int32_t)this->corner_light[vis_idx2 + 1]);
+            }
+
+            // Обновить статические данные тайла (x0, h0-h3, mode, dirt).
+            GfxTerrainTile tt{};
+            tt.x0 = x * 0x20;
+            tt.x1 = (x + 1) * 0x20;
+            tt.h0 = h1;  tt.h1 = h2;
+            tt.h2 = h3;  tt.h3 = h4;
+            tt.tileset = ter_type;
+            tt.variant = ter_var;
+            tt.subtile = subtile_orig;
+            if ((land_val & LandscapeTile::SCORCHED_OR_IMP_FLAG) != 0 && !animated) {
+                tt.mode = 2;
+                tt.dirt_variant = (tile_x + tile_y * 5) & 3;
+            } else {
+                tt.mode = 0;
+                tt.dirt_variant = -1;
+            }
+            GetTerrainGL3().UpdateStaticTile(tx, ty, tt);
+
+            // Отрисовать с динамическим освещением (только l0-l3 передаются каждый кадр).
+            GetTerrainGL3().DrawTileIndexed(tile_index, l1, l2, l3, l4);
         }
     }
 }
@@ -5711,7 +5830,8 @@ void VisPlayingArea::DrawTerrainAnimated(int32_t arg) {
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(map_x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
         }
     }
@@ -5759,7 +5879,8 @@ void VisPlayingArea::DrawTerrainScrolled(int32_t arg) {
             if (h1 == h2 && h3 == h4 && h1 + 0x20 == h3) {
                 DrawFlatTile(map_x * 0x20, h1, l1, l2, l3, l4, tile_data, pal);
             } else {
-                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4, l1, l2, l3, l4, tile_data, pal);
+                DrawDeformedTile(map_x * 0x20, (map_x + 1) * 0x20, h1, h2, h3, h4,
+                                 l1, l2, l3, l4, tile_data, pal);
             }
         }
     }
@@ -5903,6 +6024,193 @@ void VisPlayingArea::RenderWorldFrame() {
         this->dirty_rect = local_rect;
     }
     g_mousept.Update();
+    // --- Игровая область: единственная точка диспетча CPU vs GPU.
+    if (GfxGpuRenderingEnabled()) {
+        this->RenderGameAreaGPU(anim_redraw);
+    } else {
+        this->RenderGameAreaCPU(anim_redraw);
+    }
+    // clip_rect для UI: игровая область управляет своим локальным clip_rect,
+    // поэтому обновляем сохранённый прямоугольник перед отрисовкой UI.
+    GetClipRect(&clip_rect);
+    // GPU: GUI-FBO очищается каждый кадр (BeginGuiFrame), поэтому грань правой
+    // панели (panel_draws ниже) должна перерисовываться каждый кадр. Clip=
+    // dirty_rect на статичных кадрах пуст → грань исчезает → мерцание. На GPU
+    // клип = local_rect (всегда покрывает 16px-колонку грани у правого края
+    // игровой области). CPU-путь не меняется: back surface persistent, клип=
+    // dirty_rect (грань доживается с предыдущего кадра).
+    const bool gpu_panel_ui = GfxGpuRenderingEnabled();
+    if (!gpu_panel_ui) {
+        LockBackSurface();
+    }
+    SetClipRect(gpu_panel_ui ? local_rect : this->dirty_rect);
+
+    if (child3 != nullptr) {
+        FillRectColorSimple(local_rect.left, child3->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
+    } else if (child2 != nullptr) {
+        FillRectColorSimple(local_rect.left, child2->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
+    }
+    // Правые панели-фоны (crystall/cmdbarl/headsl/textbackl/humanbackl/extra)
+    // мигрируют в GUI-слой (gui_fbo) через SpriteGL3, когда terrain GL3
+    // инициализирован; иначе CPU-путь в surf1_buf. Паритет:
+    // CBmp64::DrawSubRectMasked == SpriteGL3::DrawBmpSubRectMasked (пиксель 0 =
+    // ключ прозрачности). Список отрисовки строим один раз (включая A2CLIENT
+    // gap-логику), затем рисуем в нужный таргет.
+    struct PanelDraw { CBmp64* bmp; int32_t x, y, l, t, r, b; };
+    std::vector<PanelDraw> panel_draws;
+    panel_draws.push_back({g_bmp_crystall, local_rect.right - 0x10, local_rect.top, 0, 0, 0x10, 0x9e});
+    uint32_t top_panel_kind = (uint32_t)(this->selected_object_count == 0) | (this->selection_flags & SEL_NON_CONTROLLABLE);
+    if (top_panel_kind == 0) {
+        panel_draws.push_back({g_bmp_cmdbarl, local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50});
+    } else {
+        panel_draws.push_back({g_bmp_headsl, local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50});
+    }
+    int32_t info_mode = wnd->vis_charinfo->info_mode;
+    if (info_mode == 0) {
+        panel_draws.push_back({g_bmp_textbackl, local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2});
+    } else {
+        panel_draws.push_back({g_bmp_humanbackl, local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2});
+    }
+    int32_t sidestatus_h = wnd->vis_sidestatus->GetRect().Height();
+    int32_t charinfo_h = wnd->vis_charinfo->GetRect().Height();
+    uint32_t panel_cmp = charinfo_h <= sidestatus_h;
+    {
+        int32_t gap_top = local_rect.top + 480;
+        int32_t gap_end = (panel_cmp != 0) ? (local_rect.bottom - charinfo_h) : local_rect.bottom;
+        int32_t gap = gap_end - gap_top;
+        int32_t top_used = 0;
+        if (g_bmp_extra800l != nullptr && gap >= g_bmp_extra800l->GetHeight(0)) {
+            panel_draws.push_back({g_bmp_extra800l, local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0)});
+            top_used = g_bmp_extra800l->GetHeight(0);
+        } else if (g_bmp_extra1024l != nullptr && gap >= g_bmp_extra1024l->GetHeight(0)) {
+            panel_draws.push_back({g_bmp_extra1024l, local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0)});
+            top_used = g_bmp_extra1024l->GetHeight(0);
+        }
+        if (panel_cmp != 0) {
+            int32_t rem = gap - top_used;
+            if (g_bmp_extra800l != nullptr && rem >= g_bmp_extra800l->GetHeight(0)) {
+                int32_t h = g_bmp_extra800l->GetHeight(0);
+                panel_draws.push_back({g_bmp_extra800l, local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h});
+            } else if (g_bmp_extra1024l != nullptr && rem >= g_bmp_extra1024l->GetHeight(0)) {
+                int32_t h = g_bmp_extra1024l->GetHeight(0);
+                panel_draws.push_back({g_bmp_extra1024l, local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h});
+            }
+            // Tangar info_panel_left_sprite (40A939): lower text strip pinned to bottom.
+            panel_draws.push_back({g_bmp_textbackl, local_rect.right - 0x10, gap_end, 0, 0, 0x10, charinfo_h});
+        }
+    }
+    {
+    RenderScope scope(RenderLayer::Gui);
+    for (const PanelDraw& pd : panel_draws) {
+        // CBmp64::DrawSubRectMasked маршрутизирует через GetRenderPipeline():
+        // в RenderScope(Gui) на GPU это GUI-FBO, на CPU — back surface.
+        pd.bmp->DrawSubRectMasked(pd.x, pd.y, pd.l, pd.t, pd.r, pd.b);
+    }
+    }
+    SetClipRect(local_rect);
+    TakeDamage::DrawDamages(&this->damage_labels);
+    // msglog.Draw() перенесён в текстовый GPU-проход ниже (GUI-FBO).
+    this->fps_frames++;
+    uint32_t now = GetTicksMs();
+    if (this->fps_last_tick == 0) {
+        this->fps_last_tick = now;
+    }
+    this->fps_time_ms += now - this->fps_last_tick;
+    this->fps_last_tick = now;
+    if ((uint32_t)this->fps_time_ms > 1000) {
+        this->fps = ((double)(uint32_t)this->fps_frames * 1000.0) / (double)(uint32_t)this->fps_time_ms;
+        this->fps_time_ms -= 1000;
+        this->fps_frames = 0;
+    }
+    // --- Текстовая группа (fps/time/stopwatch, net stats) → GUI-слой ---
+    // GPU-текст рисуется через SpriteGL3 в текущий render target;
+    // фон net stats — DrawRect (в GUI-FBO) вместо FillRectColorSimple (CPU).
+    {
+    RenderScope scope(RenderLayer::Gui);
+    this->msglog.Draw(); // чат/лог: текст в тот же GUI-FBO (GPU-ветка шрифта)
+    auto info_fill = [&](int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+        FillRectColorSimple(l, t, r, b, clr);
+    };
+    {
+        // Tangar INFO_fps: config-gated fps/time rows replace the retail
+        // g_ShowFps box (patch hook 40AAF5..40ABDA).
+        int32_t info_top = local_rect.top + 16;
+        if (tangar_cfg::r_fps) {
+            char fps_buf[32];
+            sprintf(fps_buf, "%3.1f", this->fps);
+            g_font1->DrawTextWithShadow(local_rect.right - 136, info_top, "fps:", CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
+            g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, fps_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+            info_top += 16;
+        }
+        if (tangar_cfg::r_time) {
+            time_t now = time(NULL);
+            struct tm tmv = {};
+            if (A2LocalTime(now, &tmv)) {
+                char time_buf[32];
+                sprintf(time_buf, "%02u:%02u:%02u", tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+                g_font1->DrawTextWithShadow(local_rect.right - 136, info_top, "time:", CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
+                g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, time_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+            }
+            info_top += 16;
+        }
+    }
+    if (wnd->sessionMode == SESSION_SINGLEPLAYER && g_ShowNetStats != 0) {
+        NetClientPeer* client = g_Director->net_local.GetClientByPlayerID(0);
+        if (client != nullptr) {
+            uint32_t uid = client->GetUid();
+            ConnStatInfo* stat;
+            if (MapLookup(g_Director->net_local.client_stat, uid, stat)) {
+                info_fill(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
+                    GetColorRGB(8, 8, 8));
+                g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
+                std::string str;
+                int32_t speed = 0;
+                if (stat->time != 0) {
+                    speed = (int32_t)stat->total_bytes / (int32_t)stat->time;
+                }
+                str = StrFormat("%s %d %s", txt_patch.GetLine(75), stat->cur_bs, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x34, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                str = StrFormat("%s %d %s", txt_patch.GetLine(76), speed, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x45, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+                str = StrFormat("%s %d %s", txt_patch.GetLine(77), stat->max_bs, txt_patch.GetLine(61));
+                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x56, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
+            }
+        }
+    }
+
+    }
+    SetClipRect(clip_rect);
+    CVisualObject::Draw();
+    if (!gpu_panel_ui) {
+        UnlockBackSurface();
+    }
+    this->UpdateMapCursor();
+    if (childs_size == this->cached_msg_count) {
+        this->dirty_rect.SubtractRect(&this->dirty_rect, &childs_rect);
+        if (!childs_rect.IsRectEmpty()) {
+            gfxFlushRect(childs_rect);
+        }
+    }
+    this->cached_msg_count = childs_size;
+    gfxFlushRect(this->dirty_rect);
+    Rect fps_area;
+    Rect fps_flush(0x168, 0, 0x1c2, 0x18);
+    Rect net_flush(300, 0x1e, 0x1c2, 0x69);
+    if (g_ShowFps != 0) {
+        gfxFlushRect(fps_flush);
+    }
+    if (g_ShowNetStats != 0 && wnd->sessionMode == SESSION_SINGLEPLAYER) {
+        gfxFlushRect(net_flush);
+    }
+    this->force_full_redraw = 0;
+    this->scroll_dx = 0;
+    this->scroll_dy = 0;
+    this->prev_view_x = this->view_x;
+    this->prev_view_y = this->view_y;
+}
+
+void VisPlayingArea::RenderGameAreaCPU(uint32_t anim_redraw) {
+    Rect clip_rect;
     LockTerrainSurface();
     GetClipRect(&clip_rect);
     if (this->force_full_redraw != 0) {
@@ -6019,6 +6327,114 @@ void VisPlayingArea::RenderWorldFrame() {
     if (this->lightning_active != 0 && (g_VideoOptionFlags & 2) == 0 && g_Lightning != 0) {
         this->RedrawLitTerrain();
     }
+    this->DrawWorldEntitiesCPU(clip_rect);
+    SetClipRect(clip_rect);
+    UnlockBackSurface();
+    g_mousept.Update();
+}
+
+void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
+    (void)anim_redraw;
+    Rect clip_rect;
+    GetClipRect(&clip_rect);
+    // --- rawgl3: begin shader terrain frame (one per RenderWorldFrame).
+    GetTerrainGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom, clip_rect);
+    // Параметры солнца для самозатенения ландшафта (тень от самого рельефа).
+    double sa = g_DeltaCLR.sun_angle;
+    float sdx = (float)cos(sa);
+    float sdy = (float)sin(sa);
+    float elev = (float)((sa + 0.78539815) / 1.5707963); // приближённое возвышение 0..1
+    if (elev < 0.0f) elev = 0.0f;
+    if (elev > 1.0f) elev = 1.0f;
+    GetTerrainGL3().SetSunParams(sdx, sdy, elev, 0.5f);
+
+    // Force terrain draw every frame when GPU renderer is active, so the
+    // terrain FBO is always populated even on static frames.
+    SetClipRect(0, 0, this->view_tiles_x << 5, this->view_tiles_y << 5);
+    this->DrawTerrainFullGPU();
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+    // Динамическое освещение ландшафта (молнии/вспышки) учитывается прямо
+    // в DrawTerrainFullGPU при формировании инстансов (см. lit_pass).
+    // --- rawgl3: flush queued tile instances into the terrain FBO.
+    GetTerrainGL3().EndFrame(nullptr, g_ScreenSize.right, g_ScreenSize.bottom);
+    // GPU-сущности (тени + спрайты) рисуются в тот же terrain FBO поверх тайлов,
+    // в правильном порядке: тень объекта → спрайт объекта → тень следующего …
+    // render_fbo_ принудительно сбрасывается в terrain FBO (0): предыдущие
+    // GUI-проходы (VisSideStatus/VisMiniMap/VisCharInfo и т.п.) могли оставить
+    // его равным gui_fbo — тогда сущности рисовались бы в GUI-FBO и стирались
+    // BeginGuiFrame ниже (мерцание персонажей/деревьев/построек при неподвижном
+    // ландшафте).
+    GetSpriteGL3().SetRenderTarget(0);
+    GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+    this->DrawWorldEntitiesGPU(clip_rect);
+    GetSpriteGL3().EndFrame();
+    // DistortMap-эффекты (CProjectile case 7): GPU-постпроход по terrain FBO.
+    // Выполняется СРАЗУ после сущностей и ДО health bar / FOW: на CPU
+    // RenderDistort идёт инлайн при отрисовке снарядов, то есть до health bar
+    // и FOW, поэтому они не искажаются.
+    GetTerrainGL3().ApplyDistortRequests();
+    // Health bar + подписи: отдельный проход ПОСЛЕ distort (паритет с CPU —
+    // health bar рисуются после distort и не искажаются молниями).
+    GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+    this->DrawWorldHealthBarsGPU();
+    GetSpriteGL3().EndFrame();
+
+    // FOW overlay поверх мира (как финальный проход в CPU DrawWorldEntitiesCPU).
+    {
+        const int32_t stride7 = this->view_tiles_x + 7;
+        const int32_t clip_bottom = this->view_tiles_y << 5;
+        for (int32_t ty = 0; ty < this->view_tiles_y + 4; ty++) {
+            const int32_t base = 3 + (ty + 3) * stride7;
+            for (int32_t tx = 0; tx < this->view_tiles_x; tx++) {
+                const int32_t ci = tx + base;
+                const int32_t t0 = this->corner_tile_kind[ci];
+                const int32_t t1 = this->corner_tile_kind[ci + 1];
+                const int32_t t2 = this->corner_tile_kind[ci + stride7];
+                const int32_t t3 = this->corner_tile_kind[ci + stride7 + 1];
+                if ((t0 | t1 | t2 | t3) == 0) continue;
+                const int32_t h1 = this->tile_corner_y[ci];
+                const int32_t h2 = this->tile_corner_y[ci + 1];
+                const int32_t h3 = this->tile_corner_y[ci + stride7];
+                const int32_t h4 = this->tile_corner_y[ci + stride7 + 1];
+                if ((h1 >= clip_bottom && h2 >= clip_bottom) ||
+                    (h3 < 0 && h4 < 0)) continue;
+                GetTerrainGL3().DrawFowTileIndexed(ty * this->view_tiles_x + tx,
+                                                   t0, t1, t2, t3);
+            }
+        }
+        GetTerrainGL3().FlushFowOverlay();
+    }
+    // Рамка выделения: рисуется в gameplay-слой (terrain FBO) поверх мира,
+    // как на CPU (рамка обрамляет выделенных юнитов на ландшафте). 1px белая.
+    // Отдельный проход SpriteGL3 (BeginFrame/EndFrame) в terrain FBO.
+    if (g_mousept.GetSelectState() != 0) {
+        Rect sel = g_mousept.GetSelectFrame();
+        sel.NormalizeRect();
+        if (sel.Width() > 0 && sel.Height() > 0) {
+            const uint16_t white = GetColorRGB(0xff, 0xff, 0xff);
+            GetSpriteGL3().SetRenderTarget(0); // terrain FBO
+            GetSpriteGL3().BeginFrame(g_ScreenSize.right, g_ScreenSize.bottom);
+            GetSpriteGL3().DrawRect(sel.left, sel.top, sel.Width(), 1, white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.left, sel.bottom - 1, sel.Width(), 1, white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.left, sel.top, 1, sel.Height(), white, 1.0f);
+            GetSpriteGL3().DrawRect(sel.right - 1, sel.top, 1, sel.Height(), white, 1.0f);
+            GetSpriteGL3().EndFrame();
+        }
+    }
+    // GUI-слой: отдельный RGBA8 FBO (прозрачный старт). GUI рисуется в него
+    // через SpriteGL3 (SetRenderTarget), презентер композитит поверх terrain.
+    // Tip/hint-окошко НЕ рисуется здесь: оно должно лежать поверх всего GUI
+    // (правая панель, side status, char info, миникарта и т.д.), поэтому
+    // отрисовывается в PresentFrameIfDirty после всех GUI-элементов (паритет
+    // с CPU, где ComposePresentBuffer рисует hint последним через DrawOverlays).
+    GetTerrainGL3().BeginGuiFrame();
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+}
+
+void VisPlayingArea::DrawWorldEntitiesGPU(Rect& clip_rect) {
     int32_t tick = this->anim_tick;
     uint8_t* gfx_cells = this->scenario->GetObjectMap();
     uint16_t* landscape = this->scenario->GetLandscape();
@@ -6034,7 +6450,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 CGameObject* obj = this->tile_structures[x + row6];
                 if (obj != nullptr && obj->IsBlocked() < 2) {
                     uint32_t hgt = this->height_cells[x + row8];
-                    obj->DrawShadow(x, y, hgt);
+                    obj->DrawShadowGPU(x, y, (int32_t)hgt);
                 }
             }
         }
@@ -6049,7 +6465,7 @@ void VisPlayingArea::RenderWorldFrame() {
             if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
                 uint8_t light = this->tile_light[idx];
                 uint32_t hgt = this->height_cells[x + row8];
-                obj94->Draw(x, y, light);
+                obj94->DrawGPU(x, y, (int32_t)light);
                 StructureInfo* si = g_StructuresInfo[obj94->typeId];
                 Rect sel = si->selection;
                 sel.OffsetRect(obj94->mapBoundsLeft << 5,
@@ -6071,9 +6487,9 @@ void VisPlayingArea::RenderWorldFrame() {
             if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
                 uint8_t light = this->tile_light[idx];
                 if (g_Shadows != 0) {
-                    obj9c->DrawShadow(x, y, light);
+                    obj9c->DrawShadowGPU(x, y, (int32_t)light);
                 }
-                obj9c->Draw(x, y, light);
+                obj9c->DrawGPU(x, y, (int32_t)light);
             }
             // Draw unconscious/fallen ground units (death_state == 1, e.g. 0 HP) in the corpse
             // pass so standing units next to them render on top, while keeping them in tile_units
@@ -6089,16 +6505,16 @@ void VisPlayingArea::RenderWorldFrame() {
                     this->AddHitRect(&sel, fallen->unit_id);
                 }
                 if (g_Shadows != 0) {
-                    fallen->DrawShadow(x, y, light);
+                    fallen->DrawShadowGPU(x, y, light);
                 }
-                fallen->Draw(x, y, light);
+                fallen->DrawGPU(x, y, light);
             }
             if (obj98 != nullptr && obj98->IsBlocked() == 0) {
                 uint8_t light = this->tile_light[idx];
                 if (g_Shadows != 0) {
-                    obj98->DrawShadow(x, y, light);
+                    obj98->DrawShadowGPU(x, y, (int32_t)light);
                 }
-                obj98->Draw(x, y, light);
+                obj98->DrawGPU(x, y, (int32_t)light);
             }
         }
     }
@@ -6130,7 +6546,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
                     uint8_t light = this->tile_light[idx];
                     uint32_t hgt = this->height_cells[x + row8];
-                    bld->Draw(x, y, light);
+                    bld->DrawGPU(x, y, (int32_t)light);
                     StructureInfo* si = g_StructuresInfo[bld->typeId];
                     Rect sel = si->selection;
                     sel.OffsetRect(bld->mapBoundsLeft << 5,
@@ -6150,9 +6566,376 @@ void VisPlayingArea::RenderWorldFrame() {
                         this->AddHitRect(&sel, unit->unit_id);
                     }
                     if (g_Shadows != 0) {
-                        unit->DrawShadow(x, y, light);
+                        unit->DrawShadowGPU(x, y, (int32_t)light);
                     }
-                    unit->Draw(x, y, light);
+                    unit->DrawGPU(x, y, (int32_t)light);
+                }
+                if (has_lightning_water && in_map) {
+                    uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                    uint32_t lval;
+                    if (MapLookup(this->lightning_cells, lkey, lval)) {
+                        int32_t terrain = (uint16_t)(landscape[cell] & LandscapeTile::CLIENT_TERRAIN_MASK) >> 6;
+                        if (lval < 0x12 && terrain > 7 && terrain < 0xC) {
+                            uint32_t hgt = this->height_cells[x + row8];
+                            ProjectileInfo* proj = g_ProjectileInfos[8];
+                            GetSpriteGL3().DrawSprite((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt) - proj->height / 2, (int32_t)(lval >> 1),
+                                proj->GetSprite(), nullptr, 0, false);
+                        }
+                    }
+                }
+            }
+            bool in_playable = this->IsMapEdgeEnabled()
+                ? (tile_y >= 8 && tile_y < this->map_height - 8 && tile_x >= 8 && tile_x < this->map_width - 8)
+                : in_map;
+            uint8_t gfxb = in_playable ? gfx_cells[cell] : 0;
+            if (gfxb != 0) {
+                uint32_t hgt2 = this->height_cells[x + row8];
+                gfxb--;
+                if (gfxb < IntSize(g_GfxObjects) && g_GfxObjects[gfxb] != nullptr && this->IsGfxObjectHidden(gfxb, x, y, hgt2) == 0) {
+                    int32_t lx = (std::max)(-3, (std::min)(x, this->view_tiles_x + 2));
+                    int32_t ly = (std::max)(-3, (std::min)(y, this->view_tiles_y + 6));
+                    int32_t gidx = lx + 3 + (ly + 3) * stride6;
+                    uint8_t light2 = this->tile_light[gidx];
+                    GfxObject* gobj = g_GfxObjects[gfxb];
+                    int32_t file = gobj->file;
+                    int32_t index = gobj->index;
+                    int32_t frame_count = gobj->frame_count;
+                    int32_t frame;
+                    uint16_t land_cell = landscape[cell];
+                    bool can_animate = false;
+                    if (frame_count != 0 && in_map_quad) {
+                        uint16_t lflags = (land_cell & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                            (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                        can_animate = (lflags == LandscapeTile::FOW_VISIBLE);
+                    }
+                    bool has_dead_object = (gobj->dead_object >= 0 && gobj->dead_object < IntSize(g_GfxObjects) && g_GfxObjects[gobj->dead_object] != nullptr);
+                    if (!can_animate) {
+                        if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || !has_dead_object) {
+                            frame = index;
+                        } else {
+                            file = g_GfxObjects[gobj->dead_object]->file;
+                            index = 0;
+                            frame = 0;
+                        }
+                    } else if ((land_cell & LandscapeTile::SCORCHED_OR_IMP_FLAG) == 0 || !has_dead_object) {
+                        int32_t fidx = (tick + x + this->view_x + (y + this->view_y) * (x + this->view_x)) % frame_count;
+                        frame = index + gobj->frames[fidx];
+                    } else {
+                        file = g_GfxObjects[gobj->dead_object]->file;
+                        index = 0;
+                        frame = 0;
+                    }
+                    if (g_Animation == 0) {
+                        frame = 0;
+                    }
+                    if (file >= 0 && file < IntSize(g_GfxFiles) && g_GfxFiles[file] != nullptr) {
+                        CSprite256* spr = g_GfxFiles[file]->GetSprite();
+                        CSprite256* spr_b = g_GfxFiles[file]->GetSpriteB();
+                        if (spr != nullptr && spr_b != nullptr) {
+                            int32_t yoff = static_cast<int32_t>(sun_tan *
+                                static_cast<double>((spr->GetHeight(frame) / 2 + gobj->height / 2) - gobj->center_y));
+                            int32_t cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(0) / 2;
+                            int32_t cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(0) / 2;
+                            int32_t draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                            int32_t draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                            CGamePalette* palette = &spr->palette;
+                            if (g_Shadows != 0) {
+                                GetSpriteGL3().DrawShadow(draw_x, draw_y, frame, spr, &spr->palette, g_DeltaCLR.shade_delta, sun_tanval, 0, false);
+                            }
+                            if (g_settings.Smoothing != 0 && g_Shadows != 0) {
+                                cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(0) / 2;
+                                cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(0) / 2;
+                                draw_x = ((x * 0x20 + 0x10) - cx) - yoff;
+                                draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                                GetSpriteGL3().DrawShadow(draw_x, draw_y, frame, spr_b, &spr_b->palette, g_DeltaCLR.lit_delta, sun_tanval, 0, false);
+                            }
+                            cx = (gobj->center_x - gobj->width / 2) + spr->GetWidth(frame) / 2;
+                            cy = (gobj->center_y - gobj->height / 2) + spr->GetHeight(frame) / 2;
+                            draw_x = (x * 0x20 + 0x10) - cx;
+                            draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                            GetSpriteGL3().DrawSprite(draw_x, draw_y, frame, spr, palette, light2, false);
+                            if (g_settings.Smoothing != 0) {
+                                cx = (gobj->center_x - gobj->width / 2) + spr_b->GetWidth(frame) / 2;
+                                cy = (gobj->center_y - gobj->height / 2) + spr_b->GetHeight(frame) / 2;
+                                draw_x = (x * 0x20 + 0x10) - cx;
+                                draw_y = ((y * 0x20 + 0x10) - cy) - hgt2;
+                                GetSpriteGL3().DrawSprite(draw_x, draw_y, frame, spr_b, palette, light2, false, 0.5f);
+                            }
+                        }
+                    }
+                    if (has_lightning) {
+                        uint16_t fkey = (x + this->view_x) | ((y + this->view_y) << 8);
+                        uint32_t fval;
+                        if (MapLookup(this->lightning_cells, fkey, fval)) {
+                            ProjectileInfo* proj = g_ProjectileInfos[0xF];
+                            GetSpriteGL3().DrawSprite((x * 0x20 + 0x10) - proj->width / 2,
+                                ((y * 0x20 + 0x10) - hgt2) - proj->height / 2, (int32_t)fval / 2,
+                                proj->GetSprite(), nullptr, 0, false);
+                        }
+                    }
+                }
+            }
+            if (has_light_override && in_inner && in_map_quad) {
+                uint16_t tkey = (this->view_x + x) | ((this->view_y + y) << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFxGPU(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 1);
+                    }
+                }
+            }
+        }
+    }
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_air_units[x + row6];
+                if (obj != nullptr && obj->IsBlocked() == 0) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadowGPU(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    auto it = this->projectiles.begin();
+    while (it != this->projectiles.end()) {
+        uint16_t key;
+        CGameObject* obj;
+        auto _cur_it = it++; key = _cur_it->first; obj = _cur_it->second;
+        obj->DrawGPU(0, 0, 0);
+    }
+
+    if (has_light_override) {
+        for (int32_t y = 0; y < this->view_tiles_y + 4; y++) {
+            int32_t tile_y = y + this->view_y;
+            if (tile_y < 0 || tile_y + 1 >= this->map_height) {
+                continue;
+            }
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row_cell = this->map_width * tile_y;
+            for (int32_t x = this->view_tiles_x - 1; x >= 0; x--) {
+                int32_t tile_x = x + this->view_x;
+                if (tile_x < 0 || tile_x + 1 >= this->map_width) {
+                    continue;
+                }
+                uint16_t tkey = tile_x | (tile_y << 8);
+                uint32_t tval;
+                if (MapLookup(this->terrain_light_override_cells, tkey, tval) && tval != 0) {
+                    int32_t cell = tile_x + row_cell;
+                    uint16_t lflags = (landscape[cell] & LandscapeTile::FOW_MASK) | (landscape[cell + 1] & LandscapeTile::FOW_MASK) |
+                        (landscape[cell + this->map_width] & LandscapeTile::FOW_MASK) | (landscape[cell + this->map_width + 1] & LandscapeTile::FOW_MASK);
+                    if (lflags == LandscapeTile::FOW_VISIBLE) {
+                        int32_t tidx = x + row6;
+                        this->DrawTileOverlayFxGPU(x * 0x20 + 0x10,
+                            (int32_t)(this->tile_top_y[tidx] + this->tile_bottom_y[tidx]) / 2, tval, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj = this->tile_air_units[idx];
+            if (obj != nullptr && obj->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                UnitVFXInfo* vfx = g_VFX_info[obj->typeId];
+                Rect sel = vfx->selection;
+                sel.OffsetRect(obj->centerScreenX - vfx->center_x,
+                    (obj->centerScreenY - vfx->center_y) - obj->terrainHeightOffset - obj->z_pos);
+                if (((CUnit*)obj)->death_state < 2) {
+                    this->AddHitRect(&sel, obj->unit_id);
+                }
+                obj->DrawGPU(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    SetClipRect(clip_rect);
+    g_mousept.Update();
+    SetClipRect(this->dirty_rect);
+}
+
+// Health bar + подписи (номер контрольной группы, имя/клан) — отдельный
+// GPU-проход. Вызывается в RenderGameAreaGPU ПОСЛЕ ApplyDistortRequests: на
+// CPU health bar рисуются после инлайн-distort снарядов и не искажаются,
+// здесь сохранён тот же порядок.
+void VisPlayingArea::DrawWorldHealthBarsGPU() {
+    const int32_t stride6 = this->view_tiles_x + 6;
+    const int32_t stride8 = this->view_tiles_x + 8;
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj8c = this->tile_units[idx];
+            CGameObject* obj90 = this->tile_air_units[idx];
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 == nullptr && obj8c == nullptr && obj90 == nullptr) {
+                continue;
+            }
+            uint32_t hgt = this->height_cells[x + row8];
+            if (obj94 != nullptr && obj94->IsSelected()) {
+                obj94->DrawHealthBarGPU(x, y, hgt);
+            }
+            if (obj8c != nullptr && (obj8c->IsSelected() || (this->show_hp != 0 && obj8c->IsBlocked() == 0))) {
+                obj8c->DrawHealthBarGPU(x, y, hgt);
+            }
+            if (obj90 != nullptr && (obj90->IsSelected() || (this->show_hp != 0 && obj90->IsBlocked() == 0))) {
+                obj90->DrawHealthBarGPU(x, y, hgt);
+            }
+        }
+    }
+}
+void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
+    int32_t tick = this->anim_tick;
+    uint8_t* gfx_cells = this->scenario->GetObjectMap();
+    uint16_t* landscape = this->scenario->GetLandscape();
+    int32_t stride6 = this->view_tiles_x + 6;
+    int32_t stride8 = this->view_tiles_x + 8;
+    this->hit_count = 0;
+
+    if (g_Shadows != 0) {
+        for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+            int32_t row6 = (y + 3) * stride6 + 3;
+            int32_t row8 = (y + 4) * stride8 + 4;
+            for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+                CGameObject* obj = this->tile_structures[x + row6];
+                if (obj != nullptr && obj->IsBlocked() < 2) {
+                    uint32_t hgt = this->height_cells[x + row8];
+                    obj->DrawShadow(x, y, (int32_t)hgt);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj94 = this->tile_structures[idx];
+            if (obj94 != nullptr && obj94->IsBlocked() < 2 && g_StructuresInfo[obj94->typeId]->flat != 0) {
+                uint8_t light = this->tile_light[idx];
+                uint32_t hgt = this->height_cells[x + row8];
+                obj94->Draw(x, y, (int32_t)light);
+                StructureInfo* si = g_StructuresInfo[obj94->typeId];
+                Rect sel = si->selection;
+                sel.OffsetRect(obj94->mapBoundsLeft << 5,
+                    ((obj94->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                if (obj94->IsBlocked() == 0) {
+                    this->AddHitRect(&sel, obj94->unit_id);
+                }
+            }
+        }
+    }
+
+    for (int32_t y = -3; y < this->view_tiles_y + 7; y++) {
+        int32_t row6 = (y + 3) * stride6 + 3;
+        for (int32_t x = this->view_tiles_x + 2; x > -4; x--) {
+            int32_t idx = x + row6;
+            CGameObject* obj9c = this->tile_special_units[idx];
+            CGameObject* obj98 = this->tile_backpacks[idx];
+            CUnit* fallen = static_cast<CUnit*>(this->tile_units[idx]);
+            if (obj9c != nullptr && obj9c->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj9c->DrawShadow(x, y, (int32_t)light);
+                }
+                obj9c->Draw(x, y, (int32_t)light);
+            }
+            // Draw unconscious/fallen ground units (death_state == 1, e.g. 0 HP) in the corpse
+            // pass so standing units next to them render on top, while keeping them in tile_units
+            // for hit-testing, health bars, and avoiding collisions with tile_special_units.
+            if (fallen != nullptr && fallen->death_state != 0 && fallen->IsBlocked() == 0 &&
+                (fallen->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(fallen->map_player->index) != 0)) {
+                uint8_t light = this->tile_light[idx];
+                UnitVFXInfo* vfx = g_VFX_info[fallen->typeId];
+                Rect sel = vfx->selection;
+                sel.OffsetRect(fallen->centerScreenX - vfx->center_x,
+                    (fallen->centerScreenY - vfx->center_y) - fallen->terrainHeightOffset - fallen->z_pos);
+                if (fallen->death_state < 2) {
+                    this->AddHitRect(&sel, fallen->unit_id);
+                }
+                if (g_Shadows != 0) {
+                    fallen->DrawShadow(x, y, light);
+                }
+                fallen->Draw(x, y, light);
+            }
+            if (obj98 != nullptr && obj98->IsBlocked() == 0) {
+                uint8_t light = this->tile_light[idx];
+                if (g_Shadows != 0) {
+                    obj98->DrawShadow(x, y, (int32_t)light);
+                }
+                obj98->Draw(x, y, (int32_t)light);
+            }
+        }
+    }
+
+    const bool has_lightning = !this->lightning_cells.empty();
+    const bool has_lightning_water = (g_Lightning != 0 && has_lightning);
+    const bool has_light_override = !this->terrain_light_override_cells.empty();
+    const double sun_tan = tan(this->scenario->GetRenderSunAngle());
+    const int32_t sun_tanval = static_cast<int32_t>(sun_tan * 65536.0);
+
+    for (int32_t y = -4; y < this->view_tiles_y + 8; y++) {
+        bool y_inner = (y > -4 && y < this->view_tiles_y + 7);
+        int32_t row6 = (y + 3) * stride6 + 3;
+        int32_t row8 = (y + 4) * stride8 + 4;
+        int32_t tile_y = y + this->view_y;
+        bool y_in_map = (tile_y >= 0 && tile_y < this->map_height);
+        bool y_in_map_quad = (tile_y >= 0 && tile_y + 1 < this->map_height);
+        int32_t row_cell = this->map_width * tile_y;
+        for (int32_t x = this->view_tiles_x + 3; x > -5; x--) {
+            int32_t tile_x = x + this->view_x;
+            bool in_map = (y_in_map && tile_x >= 0 && tile_x < this->map_width);
+            bool in_map_quad = (y_in_map_quad && tile_x >= 0 && tile_x + 1 < this->map_width);
+            int32_t cell = tile_x + row_cell;
+            bool in_inner = (y_inner && x > -4 && x < this->view_tiles_x + 3);
+            if (in_inner) {
+                int32_t idx = x + row6;
+                CUnit* unit = (CUnit*)this->tile_units[idx];
+                CGameObject* bld = this->tile_structures[idx];
+                if (bld != nullptr && bld->IsBlocked() < 2 && g_StructuresInfo[bld->typeId]->flat == 0) {
+                    uint8_t light = this->tile_light[idx];
+                    uint32_t hgt = this->height_cells[x + row8];
+                    bld->Draw(x, y, (int32_t)light);
+                    StructureInfo* si = g_StructuresInfo[bld->typeId];
+                    Rect sel = si->selection;
+                    sel.OffsetRect(bld->mapBoundsLeft << 5,
+                        ((bld->mapBoundsTop + si->tile_height) - si->full_height) * 0x20 - hgt);
+                    if (bld->IsBlocked() == 0) {
+                        this->AddHitRect(&sel, bld->unit_id);
+                    }
+                }
+                if (unit != nullptr && unit->death_state == 0 && unit->IsBlocked() == 0 &&
+                    (unit->FindEffectTimer(0x20) < 0 || this->my_main_unit->SharesVisionWithUs(unit->map_player->index) != 0)) {
+                    uint8_t light = this->tile_light[idx];
+                    UnitVFXInfo* vfx = g_VFX_info[unit->typeId];
+                    Rect sel = vfx->selection;
+                    sel.OffsetRect(unit->centerScreenX - vfx->center_x,
+                        (unit->centerScreenY - vfx->center_y) - unit->terrainHeightOffset - unit->z_pos);
+                    if (unit->death_state < 2) {
+                        this->AddHitRect(&sel, unit->unit_id);
+                    }
+                    if (g_Shadows != 0) {
+                        unit->DrawShadow(x, y, (int32_t)light);
+                    }
+                    unit->Draw(x, y, (int32_t)light);
                 }
                 if (has_lightning_water && in_map) {
                     uint16_t lkey = (x + this->view_x) | ((y + this->view_y) << 8);
@@ -6287,7 +7070,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 CGameObject* obj = this->tile_air_units[x + row6];
                 if (obj != nullptr && obj->IsBlocked() == 0) {
                     uint32_t hgt = this->height_cells[x + row8];
-                    obj->DrawShadow(x, y, hgt);
+                    obj->DrawShadow(x, y, (int32_t)hgt);
                 }
             }
         }
@@ -6344,7 +7127,7 @@ void VisPlayingArea::RenderWorldFrame() {
                 if (((CUnit*)obj)->death_state < 2) {
                     this->AddHitRect(&sel, obj->unit_id);
                 }
-                obj->Draw(x, y, light);
+                obj->Draw(x, y, (int32_t)light);
             }
         }
     }
@@ -6437,145 +7220,6 @@ void VisPlayingArea::RenderWorldFrame() {
             }
         }
     }
-    SetClipRect(clip_rect);
-    UnlockBackSurface();
-    g_mousept.Update();
-    LockBackSurface();
-    SetClipRect(this->dirty_rect);
-
-    if (child3 != nullptr) {
-        FillRectColorSimple(local_rect.left, child3->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
-    } else if (child2 != nullptr) {
-        FillRectColorSimple(local_rect.left, child2->GetRect().top + 2, local_rect.right, local_rect.bottom, 0);
-    }
-    g_bmp_crystall->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top, 0, 0, 0x10, 0x9e);
-    uint32_t top_panel_kind = (uint32_t)(this->selected_object_count == 0) | (this->selection_flags & SEL_NON_CONTROLLABLE);
-    if (top_panel_kind == 0) {
-        g_bmp_cmdbarl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50);
-    } else {
-        g_bmp_headsl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0x9e, 0, 0, 0x10, 0x50);
-    }
-    int32_t info_mode = wnd->vis_charinfo->info_mode;
-    if (info_mode == 0) {
-        g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2);
-    } else {
-        g_bmp_humanbackl->DrawSubRectMasked(local_rect.right - 0x10, local_rect.top + 0xee, 0, 0, 0x10, 0xf2);
-    }
-    int32_t sidestatus_h = wnd->vis_sidestatus->GetRect().Height();
-    int32_t charinfo_h = wnd->vis_charinfo->GetRect().Height();
-    uint32_t panel_cmp = charinfo_h <= sidestatus_h;
-    {
-        int32_t gap_top = local_rect.top + 480;
-        int32_t gap_end = (panel_cmp != 0) ? (local_rect.bottom - charinfo_h) : local_rect.bottom;
-        int32_t gap = gap_end - gap_top;
-        int32_t top_used = 0;
-        if (g_bmp_extra800l != nullptr && gap >= g_bmp_extra800l->GetHeight(0)) {
-            g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra800l->GetHeight(0));
-            top_used = g_bmp_extra800l->GetHeight(0);
-        } else if (g_bmp_extra1024l != nullptr && gap >= g_bmp_extra1024l->GetHeight(0)) {
-            g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, gap_top, 0, 0, 0x10, g_bmp_extra1024l->GetHeight(0));
-            top_used = g_bmp_extra1024l->GetHeight(0);
-        }
-        if (panel_cmp != 0) {
-            int32_t rem = gap - top_used;
-            if (g_bmp_extra800l != nullptr && rem >= g_bmp_extra800l->GetHeight(0)) {
-                int32_t h = g_bmp_extra800l->GetHeight(0);
-                g_bmp_extra800l->DrawSubRectMasked(local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h);
-            } else if (g_bmp_extra1024l != nullptr && rem >= g_bmp_extra1024l->GetHeight(0)) {
-                int32_t h = g_bmp_extra1024l->GetHeight(0);
-                g_bmp_extra1024l->DrawSubRectMasked(local_rect.right - 0x10, gap_end - h, 0, 0, 0x10, h);
-            }
-            // Tangar info_panel_left_sprite (40A939): lower text strip pinned to bottom.
-            g_bmp_textbackl->DrawSubRectMasked(local_rect.right - 0x10, gap_end, 0, 0, 0x10, charinfo_h);
-        }
-    }
-    SetClipRect(local_rect);
-    TakeDamage::DrawDamages(&this->damage_labels);
-    this->msglog.Draw();
-    this->fps_frames++;
-    uint32_t now = GetTicksMs();
-    if (this->fps_last_tick == 0) {
-        this->fps_last_tick = now;
-    }
-    this->fps_time_ms += now - this->fps_last_tick;
-    this->fps_last_tick = now;
-    if ((uint32_t)this->fps_time_ms > 1000) {
-        this->fps = ((double)(uint32_t)this->fps_frames * 1000.0) / (double)(uint32_t)this->fps_time_ms;
-        this->fps_time_ms -= 1000;
-        this->fps_frames = 0;
-    }
-    {
-        // Tangar INFO_fps: config-gated fps/time rows replace the retail
-        // g_ShowFps box (patch hook 40AAF5..40ABDA).
-        int32_t info_top = local_rect.top + 16;
-        if (tangar_cfg::r_fps) {
-            char fps_buf[32];
-            sprintf(fps_buf, "%3.1f", this->fps);
-            g_font1->DrawTextWithShadow(local_rect.right - 136, info_top, "fps:", CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
-            g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, fps_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-            info_top += 16;
-        }
-        if (tangar_cfg::r_time) {
-            time_t now = time(NULL);
-            struct tm tmv = {};
-            if (A2LocalTime(now, &tmv)) {
-                char time_buf[32];
-                sprintf(time_buf, "%02u:%02u:%02u", tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
-                g_font1->DrawTextWithShadow(local_rect.right - 136, info_top, "time:", CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
-                g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, time_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-            }
-            info_top += 16;
-        }
-    }
-    if (wnd->sessionMode == SESSION_SINGLEPLAYER && g_ShowNetStats != 0) {
-        NetClientPeer* client = g_Director->net_local.GetClientByPlayerID(0);
-        if (client != nullptr) {
-            uint32_t uid = client->GetUid();
-            ConnStatInfo* stat;
-            if (MapLookup(g_Director->net_local.client_stat, uid, stat)) {
-                FillRectColorSimple(local_rect.right - 0xb4, local_rect.top + 0x1e, local_rect.right - 0x1e, local_rect.top + 0x69,
-                    GetColorRGB(8, 8, 8));
-                g_font1->DrawTextWithShadow(local_rect.right - 0x69, local_rect.top + 0x23, txt_patch.GetLine(74), CGameFont::ALIGN_HCENTER, clrsh_ShockingBlack, 1);
-                std::string str;
-                int32_t speed = 0;
-                if (stat->time != 0) {
-                    speed = (int32_t)stat->total_bytes / (int32_t)stat->time;
-                }
-                str = StrFormat("%s %d %s", txt_patch.GetLine(75), stat->cur_bs, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x34, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-                str = StrFormat("%s %d %s", txt_patch.GetLine(76), speed, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x45, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-                str = StrFormat("%s %d %s", txt_patch.GetLine(77), stat->max_bs, txt_patch.GetLine(61));
-                g_font1->DrawTextWithShadow(local_rect.right - 0xaf, local_rect.top + 0x56, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
-            }
-        }
-    }
-    SetClipRect(clip_rect);
-    CVisualObject::Draw();
-    UnlockBackSurface();
-    this->UpdateMapCursor();
-    if (childs_size == this->cached_msg_count) {
-        this->dirty_rect.SubtractRect(&this->dirty_rect, &childs_rect);
-        if (!childs_rect.IsRectEmpty()) {
-            gfxFlushRect(childs_rect);
-        }
-    }
-    this->cached_msg_count = childs_size;
-    gfxFlushRect(this->dirty_rect);
-    Rect fps_area;
-    Rect fps_flush(0x168, 0, 0x1c2, 0x18);
-    Rect net_flush(300, 0x1e, 0x1c2, 0x69);
-    if (g_ShowFps != 0) {
-        gfxFlushRect(fps_flush);
-    }
-    if (g_ShowNetStats != 0 && wnd->sessionMode == SESSION_SINGLEPLAYER) {
-        gfxFlushRect(net_flush);
-    }
-    this->force_full_redraw = 0;
-    this->scroll_dx = 0;
-    this->scroll_dy = 0;
-    this->prev_view_x = this->view_x;
-    this->prev_view_y = this->view_y;
 }
 
 // 406f1a (client: 406f89)
@@ -6671,6 +7315,27 @@ void VisPlayingArea::DrawTileOverlayFx(int32_t x, int32_t y, uint32_t flags, int
         ProjectileInfo* proj = g_ProjectileInfos[0x2B];
         int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
         proj->GetSprite()->Draw(x - proj->width / 2, y - proj->height / 2, phase, 0, 0);
+    }
+}
+
+// GPU-версия DrawTileOverlayFx: те же спрайты-оверлеи, но через SpriteGL3.
+void VisPlayingArea::DrawTileOverlayFxGPU(int32_t x, int32_t y, uint32_t flags, int32_t flag) {
+    if ((flags & 8) != 0 && flag != 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0xF];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % 5 + 3;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
+    }
+    if ((flags & 0x40) != 0 && flag == 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0x15];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
+    } else if ((flags & 0x20000) != 0 && flag != 0) {
+        ProjectileInfo* proj = g_ProjectileInfos[0x2B];
+        int32_t phase = abs(this->anim_tick / 2 + x * y) % proj->phases;
+        GetSpriteGL3().DrawSprite(x - proj->width / 2, y - proj->height / 2, phase,
+                                  proj->GetSprite(), nullptr, 0, false);
     }
 }
 
@@ -6947,6 +7612,9 @@ int32_t VisPlayingArea::OnRButtonUp(uint32_t wparam, Point pos) {
 
 // 41da52 (client: 41f2d4)
 CGameBitmap* VisPlayingArea::BuildUnitPortrait(int32_t serv_id) {
+    // Композиция портрета идёт CPU-примитивами в CBmp64/CBmp256, а не в
+    // активный GPU-таргет; скоуп сохраняет/восстанавливает цель и пайплайн.
+    RenderCpuOffscreenScope cpu_offscreen;
     // 630e28: portrait top-left inside the 0xa0*0xf0 infowindow picture, indexed by typeId - 0x40
     static const POINT projectile_portrait_pos[39] = {
         { 0x1e, 0x48 }, { 0x1a, 0x17 }, { 0x0a, 0x2c }, { -1, -1 },     { 0x0f, 0x15 },
@@ -8019,6 +8687,13 @@ void ReloadPalettes() {
     g_mousept.Update();
     g_spr_backpack->palette.Free();
     g_spr_backpack->ResetPalette(0x10, 2, 1);
+
+    // terreno-палитры перестроены под новый g_DeltaCLR (цикл день/ночь).
+    // GPU-рендер (TerrainGL3) ничего не перестраивает: он хранит в атласе
+    // исходные RGB пикселей, а затемнение считает в шейдере формулой
+    // (rgb + delta) * j / 32, где delta = g_DeltaCLR приходит юниформом
+    // каждый кадр.  SpriteGL3 запекает палитру в атлас, поэтому сбрасываем кэш.
+    GetSpriteGL3().MarkCacheDirty();
 }
 
 // 477b59 (client: 47b899)
@@ -8096,6 +8771,10 @@ void __cdecl LoadTerrainTiles(uint32_t val) {
 #ifdef A2TANGAR_HAT
     SyncEdgeTerrainTiles(val != 0 && tangar_cfg::map_edge);
 #endif
+    // Тайлы перезагружены (индексы пикселей и palette_data изменились).
+    // GPU-рендер должен перестроить атлас с исходными RGB — лениво, в BeginFrame.
+    GetTerrainGL3().MarkAtlasDirty();
+    GetSpriteGL3().MarkCacheDirty();
 }
 
 // 47b24e (client: 47f108)
@@ -8218,7 +8897,6 @@ void LoadVfxData() {
             reg.GetInt32Array(ptmp.c_str(), "MoveAnimTime", &local_2b4);
         }
 
-
         reg.GetInt32Array(tmp.c_str(), "MoveAnimFrame", &local_4d0);
         if (local_4d0.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "MoveAnimFrame", &local_4d0);
@@ -8233,12 +8911,10 @@ void LoadVfxData() {
         }
         inf->move_anim_frame_cnt = IntSize(inf->move_anim_frames);
 
-
         reg.GetInt32Array(tmp.c_str(), "IdleAnimTime", &local_2b4);
         if (local_2b4.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "IdleAnimTime", &local_2b4);
         }
-
 
         reg.GetInt32Array(tmp.c_str(), "IdleAnimFrame", &local_4d0);
         if (local_4d0.empty() && pinfo) {
@@ -8254,13 +8930,10 @@ void LoadVfxData() {
         }
         inf->idle_anim_frame_cnt = IntSize(inf->idle_anim_frames);
 
-
-
         reg.GetInt32Array(tmp.c_str(), "AttackAnimTime", &local_2b4);
         if (local_2b4.empty() && pinfo) {
             reg.GetInt32Array(ptmp.c_str(), "AttackAnimTime", &local_2b4);
         }
-
 
         reg.GetInt32Array(tmp.c_str(), "AttackAnimFrame", &local_4d0);
         if (local_4d0.empty() && pinfo) {
@@ -8582,8 +9255,6 @@ void VisPlayingArea::MakeHeightCells() {
         }
     }
 }
-
-
 
 // 406340 (client: 4063c5)
 void VisPlayingArea::ApplyDynamicLight(int32_t tx, int32_t ty, int32_t radius, int32_t brightness) {

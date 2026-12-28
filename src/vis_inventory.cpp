@@ -8,6 +8,9 @@
 #include "main_window.h"
 #include "sdl_platform.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
+#include "gfx_render_pipeline.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -264,7 +267,7 @@ void VisInvBase::DrawGlowTrail(int32_t x, int32_t y, int32_t idx) {
             break;
         }
         int32_t j = (i - k) % 1024;
-        PlotGlowDot(x + this->random_offsets1[j], y + this->random_offsets2[j], 0xFF, 0, 0xFF, trail_alpha[k]);
+        GetRenderPipeline()->PlotGlowDot(x + this->random_offsets1[j], y + this->random_offsets2[j], trail_alpha[k]);
     }
 }
 
@@ -419,6 +422,7 @@ VisInvBase::~VisInvBase() {
     for (int32_t i = 0; i < this->visible_columns * this->visible_rows; i++) {
         CSprite256* sprite = this->spr_cells[i];
         if (sprite != nullptr) {
+            GetSpriteGL3().InvalidateSprite(sprite);
             delete sprite;
         }
     }
@@ -630,6 +634,7 @@ void VisInvBase::RefreshCellSprites() {
         }
         CSprite256* sprite = this->spr_cells[i];
         if (sprite != nullptr) {
+            GetSpriteGL3().InvalidateSprite(sprite);
             delete sprite;
         }
         std::string name = entry->GetSpriteName();
@@ -700,7 +705,9 @@ void VisBagInventory::Draw() {
 
     int32_t edge_width = ((g_ScreenSize.right - 0xf0) % 0x50) / 2;
 
-    g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width, screen_rect.top, 0, 0, 0x110, g_bmp_invframe->GetHeight(0));
+    RenderScope scope(RenderLayer::Gui);
+
+        g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width, screen_rect.top, 0, 0, 0x110, g_bmp_invframe->GetHeight(0));
 
     for (int32_t i = 0; i < (g_ScreenSize.right - 0x280) / 0x50; i++) {
         g_bmp_invframe->DrawSubRectMasked(screen_rect.left + edge_width + 0x110 + i * 0x50, screen_rect.top, 0xc0, 0, 0x110, g_bmp_invframe->GetHeight(0));
@@ -1174,7 +1181,8 @@ void VisInvExtBase::Draw() {
         draw_count = total_cells;
     }
 
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     this->TickCellAnims();
 
     for (int32_t i = 0; i < total_cells; i++) {
@@ -1269,7 +1277,7 @@ void VisInvExtBase::Draw() {
     }
 
     shop->DrawInfoPanelEdge();
-    UnlockBackSurface();
+    }
     shop->dirty |= 0x40;
 }
 
@@ -1659,10 +1667,13 @@ void VisShopShelfGrid::Draw() {
         return;
     }
 
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     this->shop_inv->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
-    UnlockBackSurface();
+    }
     VisInvExtBase::Draw();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     if (*this->visible_startref > 0) {
         Point pos(g_mousept.GetX(), g_mousept.GetY());
@@ -1683,6 +1694,7 @@ void VisShopShelfGrid::Draw() {
         } else {
             this->DrawDownArrowIdle();
         }
+    }
     }
 }
 
@@ -2084,10 +2096,13 @@ void VisShopBagGrid::Draw() {
         return;
     }
 
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     g_bmp_invframe->DrawSubRectMasked(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
-    UnlockBackSurface();
+    }
     VisInvExtBase::Draw();
+    {
+    RenderScope scope(RenderLayer::Gui);
 
     if (*this->visible_startref > 0) {
         Point pos(g_mousept.GetX(), g_mousept.GetY());
@@ -2108,6 +2123,7 @@ void VisShopBagGrid::Draw() {
         } else {
             this->DrawDownArrowIdle();
         }
+    }
     }
 }
 
@@ -2511,9 +2527,10 @@ void VisShopBuyGrid::Draw() {
         return;
     }
 
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     this->shoptable->DrawSubRectMasked(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, this->rect.Width(), this->rect.Height());
-    UnlockBackSurface();
+    }
     VisInvExtBase::Draw();
 }
 
@@ -2888,7 +2905,8 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) 
 void VisSpellBook::Draw() {
     Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
-    LockBackSurface();
+        {
+    RenderScope scope(RenderLayer::Gui);
     MainWindow* main_wnd = GetMainWindow();
     VisPlayingArea* mc = main_wnd->vis_map_context;
     int32_t left = vis_scr_rect.left;
@@ -2901,16 +2919,32 @@ void VisSpellBook::Draw() {
         SetClipRect(rc.left, rc.top, rc.right - 0x10, rc.bottom);
         CBmp64* spb_l = (g_ScreenSize.right > 800) ? g_bmp_spb1024l : g_bmp_spb800l;
         CBmp64* spb_r = (g_ScreenSize.right > 800) ? g_bmp_spb1024r : g_bmp_spb800r;
+        const int32_t clip_l = rc.left;
+        const int32_t clip_t = rc.top;
+        const int32_t clip_r = rc.right - 0x10;
+        const int32_t clip_b = rc.bottom;
+        auto draw_clipped = [&](CBmp64* bmp, int32_t x, int32_t y,
+                                int32_t l, int32_t t, int32_t r, int32_t b) {
+            int32_t dx0 = x, dy0 = y, dx1 = x + (r - l), dy1 = y + (b - t);
+            int32_t cx0 = (dx0 < clip_l) ? clip_l : dx0;
+            int32_t cy0 = (dy0 < clip_t) ? clip_t : dy0;
+            int32_t cx1 = (dx1 > clip_r) ? clip_r : dx1;
+            int32_t cy1 = (dy1 > clip_b) ? clip_b : dy1;
+            if (cx1 <= cx0 || cy1 <= cy0) return;
+            l += cx0 - dx0;
+            t += cy0 - dy0;
+            r = l + (cx1 - cx0);
+            b = t + (cy1 - cy0);
+            bmp->DrawSubRectMasked(cx0, cy0, l, t, r, b);
+        };
         if (spb_l != nullptr && spb_r != nullptr) {
             int32_t spb_l_x = rc.left + left - spb_l->GetWidth(0);
             int32_t spb_r_x = rc.left + left + g_bmp_spellbook->GetWidth(0) - 0x10;
             int32_t spb_r_end = spb_r_x + spb_r->GetWidth(0);
             FillRectColorSimple(rc.left, rc.top + 2, spb_l_x + 0x10, rc.bottom, 0);
             FillRectColorSimple(spb_r_end - 0x20, rc.top + 2, rc.right - 0x10, rc.bottom, 0);
-            spb_l->DrawSubRectMasked(spb_l_x, rc.top, 0, 0,
-                spb_l->GetWidth(0), spb_l->GetHeight(0));
-            spb_r->DrawSubRectMasked(spb_r_x, rc.top, 0, 0,
-                spb_r->GetWidth(0), spb_r->GetHeight(0));
+            draw_clipped(spb_l, spb_l_x, rc.top, 0, 0, spb_l->GetWidth(0), spb_l->GetHeight(0));
+            draw_clipped(spb_r, spb_r_x, rc.top, 0, 0, spb_r->GetWidth(0), spb_r->GetHeight(0));
         } else {
             FillRectColorSimple(rc.left, rc.top + 2, rc.left + left, rc.bottom, 0);
             FillRectColorSimple(rc.left + left + g_bmp_spellbook->GetWidth(0) - 0x10, rc.top + 2, rc.right - 0x10, rc.bottom, 0);
@@ -2953,7 +2987,7 @@ void VisSpellBook::Draw() {
                 rc.top + 0x22 + off + (i / 0xC) * 0x26, buf, CGameFont::ALIGN_LEFT_TOP, clrsh_TechBlack, 1);
         }
     }
-    UnlockBackSurface();
+    }
 }
 
 

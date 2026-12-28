@@ -8,6 +8,8 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_terrain_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -29,6 +31,7 @@
 #include "vis_menu.h"
 #include "vis_shop.h"
 #include "vis_inventory.h"
+#include "gfx_render_pipeline.h"
 
 // Blink-cycle state (binary: 659530, 659518, 62CCF4, 62CCF8, 659550, 65953C)
 static uint32_t blink_hover_time = 0;
@@ -147,12 +150,11 @@ void VisCharSelectButtons::UpdateMouseOverBox(uint32_t wparam, Point pos) {
     }
 }
 
-
 // 43005f (client: 431f52)
 void VisCharSelectButtons::Draw() {
     Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_area->Draw(top_left.x + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
         for (int32_t i = 0; i < 4; i++) {
             uint16_t* pal;
@@ -173,10 +175,8 @@ void VisCharSelectButtons::Draw() {
                                  this->captions[i].c_str(), CGameFont::ALIGN_CENTER, pal);
             }
         }
-        UnlockBackSurface();
     }
 }
-
 
 // 430a1a (client: 432ae6)
 void VisCharSelectButtons::FreeBitmaps() {
@@ -198,7 +198,6 @@ void VisCharSelectButtons::FreeBitmaps() {
     this->bmp_area = nullptr;
 }
 
-
 // 430850 (client: 43291c)
 void VisCharSelectButtons::LoadBitmaps() {
     this->FreeBitmaps();
@@ -218,7 +217,6 @@ void VisCharSelectButtons::LoadBitmaps() {
     g_mousept.Update();
 }
 
-
 // 430318 (client: 43220b)
 int32_t VisCharSelectButtons::OnLButtonDown(uint32_t wparam, Point pos) {
     (void)wparam;
@@ -237,20 +235,17 @@ int32_t VisCharSelectButtons::OnLButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
-
 // 4302f5 (client: 4321e8)
 int32_t VisCharSelectButtons::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateMouseOverBox(wparam, pos);
     return 0;
 }
 
-
 // 43072b (client: 4327f7)
 void VisCharSelectButtons::ResetMouseBoxes() {
     this->mouse_down_box = -1;
     this->mouse_over_box = -1;
 }
-
 
 // 42fe62 (client: 431d56)
 void VisCharSelectButtons::Init() {
@@ -273,7 +268,6 @@ void VisCharSelectButtons::Init() {
     this->flags |= FLAG_CAN_FOCUS;
 }
 
-
 // 42fd5c (client: 431c50)
 VisCharSelectButtons::VisCharSelectButtons(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisCharSelect* parent_screen)
 : CVisualObject(_id, l, t, r, b, nullptr) {
@@ -281,13 +275,11 @@ VisCharSelectButtons::VisCharSelectButtons(int32_t _id, int32_t l, int32_t t, in
     this->Init();
 }
 
-
 // 42fdf8 (client: 431cec) - (scalar deleting dtor ??_G at 4385B0)
 VisCharSelectButtons::~VisCharSelectButtons() {
     this->FreeBitmaps();
     this->parent_screen = nullptr;
 }
-
 
 // 430fec (client: 433143)
 void VisCharSelectList::Draw() {
@@ -297,7 +289,8 @@ void VisCharSelectList::Draw() {
         if (visible_end > this->parent_screen->session->GetCharacterRosterCount()) {
             visible_end = this->parent_screen->session->GetCharacterRosterCount();
         }
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_center_area->Draw(top_left.x + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
         if (this->bmp_arrow_up != nullptr) {
             this->bmp_arrow_up->Draw(top_left.x + 0x78 + this->rect.left, top_left.y + this->rect.top, 0, 0, 0);
@@ -325,11 +318,10 @@ void VisCharSelectList::Draw() {
                                             this->parent_screen->session->characterRosterNames[i].c_str(), CGameFont::ALIGN_HCENTER, pal, 1);
             }
         }
-        UnlockBackSurface();
+        }
         this->CVisualObject::Draw();
     }
 }
-
 
 // 43148a (client: 4335e1)
 void VisCharSelectList::FreeBitmaps() {
@@ -357,7 +349,6 @@ void VisCharSelectList::FreeBitmaps() {
     this->bmp_arrow_down = nullptr;
 }
 
-
 // 4312b7 (client: 43340e)
 void VisCharSelectList::LoadBitmaps() {
     this->FreeBitmaps();
@@ -373,7 +364,6 @@ void VisCharSelectList::LoadBitmaps() {
     g_mousept.Update();
 }
 
-
 // 4316c4 (client: 43381b)
 void VisCharSelectList::SelectRow(int32_t row) {
     if (row != -1) {
@@ -388,7 +378,6 @@ void VisCharSelectList::SelectRow(int32_t row) {
         this->selected_row = row;
     }
 }
-
 
 // 431872 (client: 4339c9)
 int32_t VisCharSelectList::HitTest(Point pos) {
@@ -408,7 +397,6 @@ int32_t VisCharSelectList::HitTest(Point pos) {
     return -1;
 }
 
-
 // 431a05 (client: 433b5c)
 int32_t VisCharSelectList::SelectPrevRow() {
     if (this->selected_row - 1 < 0) {
@@ -423,7 +411,6 @@ int32_t VisCharSelectList::SelectPrevRow() {
     this->SelectRow(this->selected_row);
     return 1;
 }
-
 
 // 431a93 (client: 433bea)
 int32_t VisCharSelectList::SelectNextRow() {
@@ -443,7 +430,6 @@ int32_t VisCharSelectList::SelectNextRow() {
     this->SelectRow(this->selected_row);
     return 1;
 }
-
 
 // 431c97 (client: 433dee)
 void VisCharSelectList::UpdateArrows(Point pos, bool is_down) {
@@ -474,7 +460,6 @@ void VisCharSelectList::UpdateArrows(Point pos, bool is_down) {
     }
 }
 
-
 // 431609 (client: 433760)
 int32_t VisCharSelectList::OnMouseMove(uint32_t wparam, Point pos) {
     if (this->renaming != 0) {
@@ -489,7 +474,6 @@ int32_t VisCharSelectList::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateArrows(pos, (wparam & 1) != 0);
     return this->CVisualObject::OnMouseMove(wparam, pos);
 }
-
 
 // 431764 (client: 4338bb)
 int32_t VisCharSelectList::OnLButtonDown(uint32_t wparam, Point pos) {
@@ -507,7 +491,6 @@ int32_t VisCharSelectList::OnLButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
-
 // 43182c (client: 433983)
 int32_t VisCharSelectList::OnLButtonUp(uint32_t wparam, Point pos) {
     if (this->renaming != 0) {
@@ -517,12 +500,10 @@ int32_t VisCharSelectList::OnLButtonUp(uint32_t wparam, Point pos) {
     return 1;
 }
 
-
 // 4316a0 (client: 4337f7)
 int32_t VisCharSelectList::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return this->OnLButtonDown(wparam, pos);
 }
-
 
 // 431b95 (client: 433cec)
 int32_t VisCharSelectList::OnKeyDown(uint32_t wparam) {
@@ -553,7 +534,6 @@ int32_t VisCharSelectList::OnKeyDown(uint32_t wparam) {
     }
 }
 
-
 // 430fad (client: 433104)
 void VisCharSelectList::ResetListState() {
     this->top_row = 0;
@@ -563,7 +543,6 @@ void VisCharSelectList::ResetListState() {
     this->bmp_arrow_up = nullptr;
     this->bmp_arrow_down = nullptr;
 }
-
 
 // 430cb3 (client: 432d7f)
 void VisCharSelectList::Init() {
@@ -583,14 +562,12 @@ void VisCharSelectList::Init() {
     this->ResetListState();
 }
 
-
 // 430bbb (client: 432c87)
 VisCharSelectList::VisCharSelectList(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisCharSelect* parent_screen)
 : CVisualObject(_id, l, t, r, b, nullptr) {
     this->parent_screen = parent_screen;
     this->Init();
 }
-
 
 // 430c62 (client: 432d2e) - (scalar deleting dtor ??_G at 4385E0)
 VisCharSelectList::~VisCharSelectList() {
@@ -613,7 +590,6 @@ void VisCharSelectStats::FreeBitmaps() {
     this->cube_sprites = nullptr;
 }
 
-
 // 42f4df (client: 4313db)
 void VisCharSelectStats::LoadBitmaps() {
     this->FreeBitmaps();
@@ -625,7 +601,6 @@ void VisCharSelectStats::LoadBitmaps() {
     this->cube_sprites->ResetPalette(0x10, 4, 0);
     g_mousept.Update();
 }
-
 
 // 42f6f3 (client: 4315ef)
 void VisCharSelectStats::ReadUnitStats() {
@@ -642,16 +617,14 @@ void VisCharSelectStats::ReadUnitStats() {
     }
 }
 
-
 // 42f7b9 (client: 4316ad)
 void VisCharSelectStats::Draw() {
     Point top_left = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_left_up->Draw(top_left.x, top_left.y, 0, 0, 0);
         this->bmp_full_stats->Draw(top_left.x, top_left.y + 0xEE, 0, 0, 0);
         if (this->parent_screen->roster_list->selected_row == this->parent_screen->session->GetCharacterRosterCount() - 1) {
-            UnlockBackSurface();
             return;
         }
         std::string str;
@@ -683,10 +656,8 @@ void VisCharSelectStats::Draw() {
         rc.top = top_left.y + 0xEE;
         rc.bottom = top_left.y + 0x1E0;
         this->parent_screen->selected_unit->DrawStatsPanel(&rc);
-        UnlockBackSurface();
     }
 }
-
 
 // 42fc61 (client: 431b55)
 const char* VisCharSelectStats::GetHint() {
@@ -697,7 +668,6 @@ const char* VisCharSelectStats::GetHint() {
     Point pos(g_mousept.GetX() - rc.left - 0xC, g_mousept.GetY() - rc.top - 0xEE);
     return this->parent_screen->selected_unit->GetStatsHint(pos.x, pos.y);
 }
-
 
 // 42f1e8 (client: 4310e4)
 void VisCharSelectStats::Init() {
@@ -719,7 +689,6 @@ void VisCharSelectStats::Init() {
     this->shadow_spirit = 0x21;
 }
 
-
 // 42f0ec (client: 430fe8)
 VisCharSelectStats::VisCharSelectStats(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, VisCharSelect* parent_screen)
 : CVisualObject(_id, l, t, r, b, nullptr) {
@@ -727,12 +696,10 @@ VisCharSelectStats::VisCharSelectStats(int32_t _id, int32_t l, int32_t t, int32_
     this->Init();
 }
 
-
 // 42f188 (client: 431084) - (scalar deleting dtor ??_G at 438580)
 VisCharSelectStats::~VisCharSelectStats() {
     this->FreeBitmaps();
 }
-
 
 // 431fdf (client: 43410d)
 void VisCharSelect::OnCreate() {
@@ -760,12 +727,10 @@ void VisCharSelect::OnCreate() {
     this->active_flag = 0;
 }
 
-
 // 438d30 (client: 43ac30)
 CUnit* VisCharSelect::GetSelectedMapUnit() {
     return this->map_context->GetMyUnit();
 }
-
 
 // 432280 (client: 4343b1)
 void VisCharSelect::LoadSfx() {
@@ -776,7 +741,6 @@ void VisCharSelect::LoadSfx() {
     ReloadSfx(&this->snd_cancel, "SFX\\Undo.wav");
 }
 
-
 // 4322ed (client: 43441e)
 void VisCharSelect::FreeSfx() {
     FreeSfxSample(&this->snd_ok);
@@ -784,7 +748,6 @@ void VisCharSelect::FreeSfx() {
     FreeSfxSample(&this->snd_delete);
     FreeSfxSample(&this->snd_cancel);
 }
-
 
 // 432933 (client: 434a64)
 void VisCharSelect::CloseRenameWindow() {
@@ -795,7 +758,6 @@ void VisCharSelect::CloseRenameWindow() {
         this->roster_list->cursor_over_obj = nullptr;
     }
 }
-
 
 // 43233e (client: 43446f)
 void VisCharSelect::DoOpen() {
@@ -824,16 +786,26 @@ void VisCharSelect::DoOpen() {
     this->buttons->LoadBitmaps();
     this->roster_list->LoadBitmaps();
     this->roster_list->ResetListState();
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO
+    // (иначе stale-контент предыдущего экрана проступал бы через прозрачные
+    // зоны), на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     g_Cursors[0]->Use();
     this->active_flag = 1;
     g_mousept.EnableHint();
 }
-
 
 // 43251c (client: 43464d)
 void VisCharSelect::DoClose(uint32_t code) {
@@ -859,7 +831,6 @@ void VisCharSelect::DoClose(uint32_t code) {
     this->VisScreen::DoClose(code);
 }
 
-
 // 4327f3 (client: 434924)
 void VisCharSelect::OpenRenameWindow() {
     if ((IntSize(this->session->characterRosterNames) - 1) == this->roster_list->selected_row) {
@@ -878,7 +849,6 @@ void VisCharSelect::OpenRenameWindow() {
     this->FocusTo(this->rename_txt, 1);
     this->roster_list->renaming = 1;
 }
-
 
 // 4326ea (client: 43481b)
 int32_t VisCharSelect::OnMouseMove(uint32_t wparam, Point pos) {
@@ -900,7 +870,6 @@ int32_t VisCharSelect::OnMouseMove(uint32_t wparam, Point pos) {
     return this->CVisualObject::OnMouseMove(wparam, pos);
 }
 
-
 // 4326a4 (client: 4347d5)
 int32_t VisCharSelect::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     if (msg == VIS_MSG_FRAME_TICK) {
@@ -909,7 +878,6 @@ int32_t VisCharSelect::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam)
     }
     return this->VisScreen::MsgProc(msg, wparam, lparam);
 }
-
 
 // 432655 (client: 434786)
 void VisCharSelect::SelectCharacter(CUnit* unit) {
@@ -921,19 +889,34 @@ void VisCharSelect::SelectCharacter(CUnit* unit) {
     this->map_context->UpdateSelectionState();
 }
 
-
 // 438d50 (client: 43abf0)
 void VisCharSelect::DrawBackground(Rect* rect) {
     (void)rect;
 }
 
+// GPU/CPU-паритет: всё поддерево экрана рисуется через render-пайплайн.
+// На GPU (RenderScope(Gui)) элементы дочерних окон попадают в GUI-FBO,
+// который презентер композитит поверх terrain; на CPU — в back surface.
+// Раньше дочерние окна (VisCharSelectStats/Buttons/List) рисовали напрямую
+// в CPU back surface (LockBackSurface без RenderScope) — на GPU невидимо.
+// Клип = весь экран, чтобы инстансы не отбрасывались g_clipRect.
+void VisCharSelect::Draw() {
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+        RenderScope scope(RenderLayer::Gui);
+        VisScreen::Draw();
+    }
+    SetClipRect(old_clip);
+}
 
 // 431eac (client: 433fda)
 VisCharSelect::VisCharSelect(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 : VisScreen(_id, l, t, r, b, nullptr) {
     this->OnCreate();
 }
-
 
 // 431f18 (client: 434046)
 VisCharSelect::~VisCharSelect() {
@@ -959,7 +942,6 @@ void VisCharGen::FreeSamples() {
     FreeSfxSample(&this->snd_back);
 }
 
-
 // 42efb4 (client: 430eb0)
 void VisCharGen::LoadSamples() {
     this->FreeSamples();
@@ -969,18 +951,15 @@ void VisCharGen::LoadSamples() {
     ReloadSfx(&this->snd_back, "SFX\\Back.wav");
 }
 
-
 // 42ebab (client: 430aa9)
 void VisCharGen::OnClickBack() {
     this->MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
 }
 
-
 // 42eb8c (client: 430a8a)
 void VisCharGen::OnClickFwd() {
     this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
 }
-
 
 // 42ea87 (client: 430985)
 void VisCharGen::ShowTipHint() {
@@ -991,7 +970,6 @@ void VisCharGen::ShowTipHint() {
         this->tips_step = this->tips_step + 1;
     }
 }
-
 
 // 42e92a (client: 43083e)
 void VisCharGen::RollStats() {
@@ -1008,7 +986,6 @@ void VisCharGen::RollStats() {
         this->skills_panel->slot_states[this->skills_panel->selected_slot] = 1;
     }
 }
-
 
 // 42ebe0 (client: 430ade)
 void VisCharGen::OnNextFace() {
@@ -1038,7 +1015,6 @@ void VisCharGen::OnNextFace() {
     main_wnd->m_GameSession.face = this->current_char->face;
 }
 
-
 // 42edc2 (client: 430cbf)
 void VisCharGen::OnPrevFace() {
     MainWindow* main_wnd = GetMainWindow();
@@ -1067,13 +1043,11 @@ void VisCharGen::OnPrevFace() {
     main_wnd->m_GameSession.face = this->current_char->face;
 }
 
-
 // 42dcd9 (client: 42fbed)
 VisCharGen::VisCharGen(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
 : VisScreen(_id, l, t, r, b, nullptr) {
     this->OnCreate();
 }
-
 
 // 42dd66 (client: 42fc7a)
 VisCharGen::~VisCharGen() {
@@ -1081,7 +1055,6 @@ VisCharGen::~VisCharGen() {
     this->info_panel = nullptr;
     this->FreeSamples();
 }
-
 
 // 42ddec (client: 42fd00)
 void VisCharGen::OnCreate() {
@@ -1106,7 +1079,6 @@ void VisCharGen::OnCreate() {
     this->active_flag = 0;
 }
 
-
 // 42eb29 (client: 430a27)
 void VisCharGen::Draw() {
     CSprite256* cursor_sprite = g_mousept.GetCursorSprite();
@@ -1118,15 +1090,27 @@ void VisCharGen::Draw() {
             g_Cursors[CURSOR_DEFAULT]->Use();
         }
     }
-    this->VisScreen::Draw();
+    // GPU/CPU-паритет: поддерево char-gen рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU элементы панелей попадают в GUI-FBO,
+    // на CPU — в back surface. Иначе дочерние панели (Stats/FullStats/Action/
+    // Skills), рисующие через LockBackSurface, на GPU невидимы.
+    {
+        Rect old_clip;
+        GetClipRect(&old_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            this->VisScreen::Draw();
+        }
+        SetClipRect(old_clip);
+    }
 }
-
 
 // 42eb7f (client: 430a7d)
 void VisCharGen::DrawBackground(Rect* rect) {
     (void)rect;
 }
-
 
 // 42ea01 (client: 4308ff)
 int32_t VisCharGen::OnLButtonUp(uint32_t wparam, Point pos) {
@@ -1137,7 +1121,6 @@ int32_t VisCharGen::OnLButtonUp(uint32_t wparam, Point pos) {
     return 0;
 }
 
-
 // 42ea4f (client: 43094d)
 int32_t VisCharGen::OnKeyDown(uint32_t wparam) {
     if (wparam == VK_RETURN) {
@@ -1147,7 +1130,6 @@ int32_t VisCharGen::OnKeyDown(uint32_t wparam) {
     return this->VisScreen::OnKeyDown(wparam);
 }
 
-
 // 42e196 (client: 4300aa)
 int32_t VisCharGen::OnMouseMove(uint32_t wparam, Point pos) {
     Rect area = this->action_panel->GetRect() + this->rect.TopLeft();
@@ -1156,7 +1138,6 @@ int32_t VisCharGen::OnMouseMove(uint32_t wparam, Point pos) {
     }
     return this->CVisualObject::OnMouseMove(wparam, pos);
 }
-
 
 // 42e058 (client: 42ff6c)
 int32_t VisCharGen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
@@ -1180,7 +1161,6 @@ int32_t VisCharGen::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     }
     return this->VisScreen::MsgProc(msg, wparam, lparam);
 }
-
 
 // 42e7bc (client: 4306d0)
 void VisCharGen::DoClose(uint32_t code) {
@@ -1208,7 +1188,6 @@ void VisCharGen::DoClose(uint32_t code) {
     this->current_char = nullptr;
     this->VisScreen::DoClose(code);
 }
-
 
 // 42e218 (client: 43012c)
 void VisCharGen::DoOpen() {
@@ -1275,15 +1254,24 @@ void VisCharGen::DoOpen() {
     }
     this->selected_face_set = 0;
     this->active_flag = 1;
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->VisScreen::DoOpen();
     g_Cursors[CURSOR_DEFAULT]->Use();
     g_mousept.EnableHint();
 }
-
 
 // 429475 (client: 42b395)
 void VisCharGenStats::LoadBitmaps() {
@@ -1326,7 +1314,6 @@ void VisCharGenStats::LoadBitmaps() {
     }
 }
 
-
 // 4298b6 (client: 42b7d6)
 void VisCharGenStats::FreeBitmaps() {
     if (this->bmp != nullptr) {
@@ -1344,7 +1331,6 @@ void VisCharGenStats::FreeBitmaps() {
         this->stat_btn_pairs[i][1] = nullptr;
     }
 }
-
 
 // 42a96d (client: 42c883)
 int32_t VisCharGenStats::StatUpCost(int32_t stat) {
@@ -1392,7 +1378,6 @@ const char* VisCharGenStats::GetHint() {
     return nullptr;
 }
 
-
 // 429d03 (client: 42bc1b)
 void VisCharGenStats::Draw() {
     static std::string str;
@@ -1401,7 +1386,7 @@ void VisCharGenStats::Draw() {
     if (this->parent_screen->active_flag == 0) {
         return;
     }
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     for (int32_t i = 0; i < 4; i++) {
         str = StrFormat("%d", (&this->stat_body)[i]);
@@ -1425,9 +1410,7 @@ void VisCharGenStats::Draw() {
             screen_rect.top + this->points_rect.top + this->points_rect.Height() / 2 + 2,
             str.c_str(), CGameFont::ALIGN_CENTER, pal, 1);
     }
-    UnlockBackSurface();
 }
-
 
 // 42a02a (client: 42bf42)
 int32_t VisCharGenStats::HitTest(Point pt) {
@@ -1500,7 +1483,6 @@ uint32_t VisCharGenStats::HandleClick(int32_t mode, Point pt) {
 #endif
 }
 
-
 // 42a778 (client: 42c68e)
 int32_t VisCharGenStats::OnStatUp(int32_t idx) {
     int32_t cost = this->StatUpCost((&this->stat_body)[idx]);
@@ -1557,7 +1539,6 @@ int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, Point pos) {
 #endif
 }
 
-
 // 429c39 (client: 42bb59)
 void VisCharGenStats::ReadUnitStats() {
     this->stat_body = this->parent_screen->current_char->body;
@@ -1591,7 +1572,6 @@ int32_t VisCharGenStats::OnWmUser(uint32_t wparam, Point pos) {
     }
     return CVisualObject::OnWmUser(wparam, pos);
 }
-
 
 // 428f7f (client: 42ae9f)
 void VisCharGenStats::Init() {
@@ -1634,20 +1614,17 @@ VisCharGenStats::VisCharGenStats(int32_t _id, int32_t l, int32_t t, int32_t r, i
     this->parent_screen = parent;
 }
 
-
 // 42abea (client: 42cb00)
 void VisCharGenFullStats::Draw() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->bmp->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     Rect unit_rect = screen_rect;
     unit_rect.left += 0xC;
     unit_rect.right += 0xC;
     this->parent_screen->current_char->DrawStatsPanel(&unit_rect);
-    UnlockBackSurface();
 }
-
 
 // 42ab18 (client: 42ca2e)
 void VisCharGenFullStats::LoadBitmaps() {
@@ -1655,7 +1632,6 @@ void VisCharGenFullStats::LoadBitmaps() {
     this->bmp = new CBmp64("graphics\\Interface\\chrgen\\FullStatsL.bmp");
     g_mousept.Update();
 }
-
 
 // 42ac85 (client: 42cb9b)
 const char* VisCharGenFullStats::GetHint() {
@@ -1668,7 +1644,6 @@ const char* VisCharGenFullStats::GetHint() {
     return this->parent_screen->current_char->GetStatsHint(pt.x, pt.y);
 }
 
-
 // 42ab9c (client: 42cab2)
 void VisCharGenFullStats::FreeBitmaps() {
     if (this->bmp != nullptr) {
@@ -1676,7 +1651,6 @@ void VisCharGenFullStats::FreeBitmaps() {
     }
     this->bmp = nullptr;
 }
-
 
 // 42aaa0 (client: 42c9b6)
 VisCharGenFullStats::~VisCharGenFullStats() {
@@ -1691,14 +1665,13 @@ VisCharGenFullStats::VisCharGenFullStats(int32_t _id, int32_t l, int32_t t, int3
     this->bmp = nullptr;
 }
 
-
 // 42b028 (client: 42cf3e)
 void VisCharGenAction::Draw() {
     Point topleft = this->parent_screen->rect.TopLeft();
     if (this->parent_screen->active_flag == 0) {
         return;
     }
-    LockBackSurface();
+    RenderScope scope(RenderLayer::Gui);
     this->area_bmp->Draw(topleft.x + this->rect.left, topleft.y + this->rect.top, 0, 0, 0);
     for (int32_t i = 0; i < 3; i++) {
         uint16_t* pal;
@@ -1719,9 +1692,7 @@ void VisCharGenAction::Draw() {
                              this->texts[i].c_str(), CGameFont::ALIGN_CENTER, pal);
         }
     }
-    UnlockBackSurface();
 }
-
 
 // 42b57e (client: 42d494)
 void VisCharGenAction::LoadBitmaps() {
@@ -1742,7 +1713,6 @@ void VisCharGenAction::LoadBitmaps() {
     g_mousept.Update();
 }
 
-
 // 42b7ee (client: 42d704)
 void VisCharGenAction::FreeBitmaps() {
     for (int32_t i = 0; i < 3; i++) {
@@ -1760,7 +1730,6 @@ void VisCharGenAction::FreeBitmaps() {
     }
     this->area_bmp = nullptr;
 }
-
 
 // 42b392 (client: 42d2a8)
 int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, Point pos) {
@@ -1782,7 +1751,6 @@ int32_t VisCharGenAction::OnLButtonUp(uint32_t wparam, Point pos) {
     return 1;
 }
 
-
 // 42b303 (client: 42d219)
 int32_t VisCharGenAction::OnLButtonDown(uint32_t wparam, Point pos) {
     this->mouse_down_box = this->HitTest(pos);
@@ -1796,20 +1764,17 @@ int32_t VisCharGenAction::OnLButtonDown(uint32_t wparam, Point pos) {
     return 1;
 }
 
-
 // 42b2e0 (client: 42d1f6)
 int32_t VisCharGenAction::OnMouseMove(uint32_t wparam, Point pos) {
     this->UpdateMouseOver(wparam, pos);
     return 0;
 }
 
-
 // 42b455 (client: 42d36b)
 void VisCharGenAction::ResetMouseBoxes() {
     this->mouse_down_box = -1;
     this->mouse_over_box = -1;
 }
-
 
 // 42b47a (client: 42d390)
 int32_t VisCharGenAction::HitTest(Point pt) {
@@ -1822,7 +1787,6 @@ int32_t VisCharGenAction::HitTest(Point pt) {
     return -1;
 }
 
-
 // 42b505 (client: 42d41b)
 void VisCharGenAction::UpdateMouseOver(uint32_t wparam, Point pos) {
     int32_t hit = this->HitTest(pos);
@@ -1834,7 +1798,6 @@ void VisCharGenAction::UpdateMouseOver(uint32_t wparam, Point pos) {
         this->mouse_over_box = -1;
     }
 }
-
 
 // 42ae83 (client: 42cd99)
 void VisCharGenAction::Init() {
@@ -1855,7 +1818,6 @@ void VisCharGenAction::Init() {
     this->flags |= FLAG_CAN_FOCUS;
 }
 
-
 // 42ae19 (client: 42cd2f)
 VisCharGenAction::~VisCharGenAction() {
     this->FreeBitmaps();
@@ -1868,7 +1830,6 @@ VisCharGenAction::VisCharGenAction(int32_t _id, int32_t l, int32_t t, int32_t r,
     this->parent_screen = parent;
     this->Init();
 }
-
 
 // 42c1cc (client: 42e0e0)
 void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
@@ -1993,7 +1954,6 @@ void VisCharGenSkills::LoadBitmaps(uint32_t mage_flag) {
     }
 }
 
-
 // 42d6ed (client: 42f601)
 void VisCharGenSkills::FreeBitmaps() {
     if (this->bmp_column != nullptr) {
@@ -2033,14 +1993,14 @@ void VisCharGenSkills::FreeBitmaps() {
     }
 }
 
-
 // 42bb5a (client: 42da70)
 void VisCharGenSkills::Draw() {
     Rect screen_rect;
     this->ClientRectToScreen(&screen_rect, this->rect);
     this->slot_states[4] |= 1;
     if (this->parent_screen->active_flag != 0) {
-        LockBackSurface();
+        {
+        RenderScope scope(RenderLayer::Gui);
         this->bmp_column->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
         if (tangar_cfg::IsA1Interface()) {
             if (this->bmp_roll_stats != nullptr) {
@@ -2070,11 +2030,10 @@ void VisCharGenSkills::Draw() {
             }
         }
         this->DrawBlinkSlot();
-        UnlockBackSurface();
+        }
     }
     CVisualObject::Draw();
 }
-
 
 // 42c072 (client: 42df86)
 int32_t VisCharGenSkills::OnLButtonDown(uint32_t wparam, Point pos) {
@@ -2098,7 +2057,6 @@ int32_t VisCharGenSkills::OnLButtonDown(uint32_t wparam, Point pos) {
     return this->CVisualObject::OnLButtonDown(wparam, pos);
 }
 
-
 // 42d963 (client: 42f877)
 void VisCharGenSkills::LoadSamples(uint32_t mage_flag) {
     if (mage_flag == 0) {
@@ -2116,7 +2074,6 @@ void VisCharGenSkills::LoadSamples(uint32_t mage_flag) {
     }
 }
 
-
 // 42bfcc (client: 42dee1)
 int32_t VisCharGenSkills::OnMouseMove(uint32_t wparam, Point pos) {
     for (int32_t i = 0; i < 5; i++) {
@@ -2129,7 +2086,6 @@ int32_t VisCharGenSkills::OnMouseMove(uint32_t wparam, Point pos) {
     this->slot_states[hit] |= 2;
     return this->CVisualObject::OnMouseMove(wparam, pos);
 }
-
 
 // 42dbce (client: 42fae2)
 const char* VisCharGenSkills::GetHint() {
@@ -2147,7 +2103,6 @@ const char* VisCharGenSkills::GetHint() {
     return TxtFile::AllLines[hit + 0xB0];
 }
 
-
 // 42da5a (client: 42f96e)
 void VisCharGenSkills::FreeSamples() {
     FreeSfxSample(&this->skill_sounds[0]);
@@ -2156,7 +2111,6 @@ void VisCharGenSkills::FreeSamples() {
     FreeSfxSample(&this->skill_sounds[3]);
     FreeSfxSample(&this->skill_sounds[4]);
 }
-
 
 // 42c1ab (client: 42e0bf) - (Ghidra-labeled accHitTest)
 int32_t VisCharGenSkills::OnLButtonUp(uint32_t wparam, Point pos) {
@@ -2241,7 +2195,6 @@ int32_t VisCharGenSkills::HitTest(Point pt) {
     return -1;
 }
 
-
 // 42ba81 (client: 42d997)
 void VisCharGenSkills::Init() {
     this->bmp_column = nullptr;
@@ -2261,7 +2214,6 @@ void VisCharGenSkills::Init() {
     this->slot_states[this->selected_slot] = 1;
 }
 
-
 // 42ba30 (client: 42d946)
 VisCharGenSkills::~VisCharGenSkills() {
     this->FreeBitmaps();
@@ -2274,8 +2226,6 @@ VisCharGenSkills::VisCharGenSkills(int32_t _id, int32_t l, int32_t t, int32_t r,
     this->parent_screen = parent;
     this->Init();
 }
-
-
 
 // 4b2b3d (client: 4b746f)
 void VisCharInfo::Draw() {
@@ -2295,44 +2245,66 @@ void VisCharInfo::Draw() {
     }
 
     VisPlayingArea* map = this->map_context;
-    LockBackSurface();
+    // Рисуем через общий render-пайплайн в RenderScope(Gui): так VisCharInfo
+    // можно вызывать как отдельно (in-game HUD), так и вложенным в RenderScope
+    // экрана (VisCharGen/VisCharSelect/таверна/магазин) без ручного
+    // BeginFrame/EndFrame, который стирал бы уже накопленные инстансы кадра.
+    Rect saved_clip;
+    GetClipRect(&saved_clip);
+    struct CharInfoClipRestore {
+        Rect r;
+        ~CharInfoClipRestore() { SetClipRect(r); }
+    } clip_restore{saved_clip};
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope(RenderLayer::Gui);
+    auto finish_draw = [&]() {
+        this->dirty = 0;
+    };
+    auto draw_bmp_opaque = [&](CBmp64* bmp, int32_t x, int32_t y) {
+        bmp->Draw(x, y, 0, 0, 0);
+    };
+    auto draw_bmp_masked = [&](CBmp64* bmp, int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+        bmp->DrawSubRectMasked(x, y, l, t, r, b);
+    };
     if (moved_up != 0) {
         this->info_mode = 1;
     }
 
     if (this->info_mode != 0) {
-        g_bmp_humanbackr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp_opaque(g_bmp_humanbackr, screen_rect.left, screen_rect.top);
     } else {
-        g_bmp_textbackr->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
+        draw_bmp_opaque(g_bmp_textbackr, screen_rect.left, screen_rect.top);
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP)) != 0 && (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) == 0) {
         if (map->IsBookOpen()) {
-            g_bmp_bookopened->DrawSubRectMasked(screen_rect.left, screen_rect.top, 0, 0, 0x1C, 0x26);
+            draw_bmp_masked(g_bmp_bookopened, screen_rect.left, screen_rect.top, 0, 0, 0x1C, 0x26);
         } else {
-            g_bmp_bookclosed->DrawSubRectMasked(screen_rect.left, screen_rect.top + 4, 0, 0, 0x1C, 0x25);
+            draw_bmp_masked(g_bmp_bookclosed, screen_rect.left, screen_rect.top + 4, 0, 0, 0x1C, 0x25);
         }
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP)) != 0) {
         if ((main_wnd->dialogsMask & DIALOG_MASK_CHARGEN) == 0 || main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-            g_bmp_ar1->DrawSubRectMasked(screen_rect.left + 1, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
-            g_bmp_ar2->DrawSubRectMasked(screen_rect.left + 0x77, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
+            draw_bmp_masked(g_bmp_ar1, screen_rect.left + 1, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
+            draw_bmp_masked(g_bmp_ar2, screen_rect.left + 0x77, screen_rect.top + 0xCD, 0, 0, 0x20, 0x20);
         }
     } else if ((main_wnd->dialogsMask & DIALOG_MASK_CHAR_SELECT) == 0) {
         if (map->IsBagOpen()) {
-            g_bmp_backpackop->DrawSubRectMasked(screen_rect.left, screen_rect.top + 0xD0, 0, 0, 0x20, 0x1F);
+            draw_bmp_masked(g_bmp_backpackop, screen_rect.left, screen_rect.top + 0xD0, 0, 0, 0x20, 0x1F);
         } else {
-            g_bmp_backpackcl->DrawSubRectMasked(screen_rect.left + 1, screen_rect.top + 0xC9, 0, 0, 0x1C, 0x1E);
+            draw_bmp_masked(g_bmp_backpackcl, screen_rect.left + 1, screen_rect.top + 0xC9, 0, 0, 0x1C, 0x1E);
         }
-        g_bmp_diskette->DrawSubRectMasked(screen_rect.left + 0x7E, screen_rect.top + 0xCE, 0, 0, 0x20, 0x20);
+        draw_bmp_masked(g_bmp_diskette, screen_rect.left + 0x7E, screen_rect.top + 0xCE, 0, 0, 0x20, 0x20);
     }
 
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN)) == 0 && moved_up == 0) {
         if (this->info_mode != 0) {
-            g_bmp_humanmode->DrawSubRectMasked(screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
+            draw_bmp_masked(g_bmp_humanmode, screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
         } else {
-            g_bmp_textmode->DrawSubRectMasked(screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
+            draw_bmp_masked(g_bmp_textmode, screen_rect.left + 0x80, screen_rect.top + 4, 0, 0, 0x1C, 0x20);
         }
     }
 
@@ -2375,8 +2347,7 @@ void VisCharInfo::Draw() {
             g_font2->DrawTextWithShadow(screen_rect.right - 0x58, screen_rect.top + 0x36, hp_text, CGameFont::ALIGN_HCENTER, clrsh_Oxley, 1);
         } else {
             if (structure->typeId < 0 || structure->typeId >= IntSize(g_StructuresInfo) || g_StructuresInfo[structure->typeId] == nullptr) {
-                UnlockBackSurface();
-                this->dirty = 0;
+                finish_draw();
                 return;
             }
             if (strcmp(this->picturename, g_StructuresInfo[structure->typeId]->picture) != 0) {
@@ -2384,9 +2355,10 @@ void VisCharInfo::Draw() {
                 char path[0x100];
                 sprintf(path, "graphics\\infowindow\\%s.bmp", this->picturename);
                 this->bitmap->LoadFile(path, nullptr);
+                GetSpriteGL3().InvalidateBmp(this->bitmap);
                 memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
             }
-            this->bitmap->DrawSubRectMasked(screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
+            draw_bmp_masked(this->bitmap, screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
             int32_t text_y = 0x36;
             if (map->quest_landmark_some_id != 0) {
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + text_y, TxtFile::AllLines[0x15B], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -2412,16 +2384,23 @@ void VisCharInfo::Draw() {
                 if (strcmp(this->picturename, fname) != 0) {
                     strcpy(this->picturename, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        UnlockBackSurface();
-                        unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
-                        LockBackSurface();
+                        // Портрет рисуется CPU-примитивами в буфер этого
+                        // bitmap (SelectBitmapForDraw), не в GUI FBO. Скоуп сам
+                        // сохраняет/восстанавливает цель и активный пайплайн.
+                        {
+                            RenderCpuOffscreenScope cpu_offscreen;
+                            unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                        }
                     } else {
                         this->bitmap->LoadFile(fname, this->hitmap);
                     }
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                    UnlockBackSurface();
-                    unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
-                    LockBackSurface();
+                    {
+                        RenderCpuOffscreenScope cpu_offscreen;
+                        unit->RenderHeroPortrait(full_path, this->bitmap, this->hitmap);
+                    }
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                 }
             } else {
                 char picture[0x100];
@@ -2436,10 +2415,11 @@ void VisCharInfo::Draw() {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picturename);
                     this->bitmap->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->bitmap);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
             }
-            this->bitmap->DrawSubRectMasked(screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
+            draw_bmp_masked(this->bitmap, screen_rect.left, screen_rect.top + 2, 0, 0, 0xA0, 0xF0);
             if (map->quest_some_id_2 != 0 || map->quest_some_id != 0) {
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + 0x36, TxtFile::AllLines[0x159], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
                 g_font2->DrawTextWithShadow(screen_rect.left + 0x48, screen_rect.top + 0x42, TxtFile::AllLines[0x15A], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -2458,8 +2438,8 @@ void VisCharInfo::Draw() {
         }
     }
 
-    UnlockBackSurface();
-    this->dirty = 0;
+    finish_draw();
+    }
 }
 
 // 4b19b0 (client: 4b62e2)
@@ -3008,7 +2988,7 @@ int32_t VisCharInfo::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
             break;
         case VIS_MSG_FRAME_TICK:
             if (main_wnd->dialogsMask == DIALOG_MASK_INGAME || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_SHOP) || main_wnd->dialogsMask == (DIALOG_MASK_INGAME | DIALOG_MASK_TAVERN)) {
-                if (this->dirty != 0) {
+                if (this->dirty != 0 || GfxGpuRenderingEnabled()) {
                     this->Redraw();
                 }
             }

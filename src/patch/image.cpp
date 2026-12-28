@@ -11,6 +11,8 @@
 #include "../gfx.h"
 #include "core/fs_util.h"
 #include "core/gfx_blit.h"
+#include "../gfx_render_pipeline.h"
+#include "../gfx_sprite_gl3.h"
 #include "lodepng.h"
 #include "../sdl_platform.h"
 #include "../server.h"
@@ -125,17 +127,6 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
     if (this->myPixels == nullptr || g_IsServer != 0) {
         return;
     }
-    if (g_selDrawBitmap.lpSurface == nullptr || g_selDrawBitmap.lPitch <= 0 || g_selDrawBitmap.dwHeight == 0) {
-        return;
-    }
-
-    uint16_t* pPixels = (uint16_t*)g_selDrawBitmap.lpSurface;
-    uint32_t pPitch = g_selDrawBitmap.lPitch;
-    int32_t pTotalWidth = pPitch / 2;
-    int32_t surf_w = (g_selDrawBitmap.dwWidth > 0 && (int32_t)g_selDrawBitmap.dwWidth < pTotalWidth)
-        ? (int32_t)g_selDrawBitmap.dwWidth
-        : pTotalWidth;
-    int32_t surf_h = (int32_t)g_selDrawBitmap.dwHeight;
 
     int32_t dx = x;
     int32_t dy = y;
@@ -179,6 +170,40 @@ void PatchImage::DisplayEx(int16_t x, int16_t y, int16_t inX, int16_t inY, int16
     }
 
     const Rect& pRect = g_ScreenSize;
+    if (dx >= pRect.right || dy >= pRect.bottom) {
+        return;
+    }
+    if (dx + cw > pRect.right) {
+        cw = pRect.right - dx;
+    }
+    if (dy + ch > pRect.bottom) {
+        ch = pRect.bottom - dy;
+    }
+    if (cw <= 0 || ch <= 0) {
+        return;
+    }
+
+    // GPU/CPU-паритет: на GPU back-буфер не композитится презентером, поэтому
+    // сырые RGBA-пиксели рисуются текстурой в GUI-FBO (альфа-блендинг); на CPU —
+    // как прежде: альфа-блендинг в back surface.
+    if (GetRenderPipeline()->IsGpu()) {
+        GetSpriteGL3().DrawRgbaBuffer(this->myPixels, (int32_t)this->myWidth, (int32_t)this->myHeight,
+                                      dx, dy, sx, sy, cw, ch, no_alpha);
+        return;
+    }
+
+    if (g_selDrawBitmap.lpSurface == nullptr || g_selDrawBitmap.lPitch <= 0 || g_selDrawBitmap.dwHeight == 0) {
+        return;
+    }
+
+    uint16_t* pPixels = (uint16_t*)g_selDrawBitmap.lpSurface;
+    uint32_t pPitch = g_selDrawBitmap.lPitch;
+    int32_t pTotalWidth = pPitch / 2;
+    int32_t surf_w = (g_selDrawBitmap.dwWidth > 0 && (int32_t)g_selDrawBitmap.dwWidth < pTotalWidth)
+        ? (int32_t)g_selDrawBitmap.dwWidth
+        : pTotalWidth;
+    int32_t surf_h = (int32_t)g_selDrawBitmap.dwHeight;
+
     int32_t max_right = (pRect.right < surf_w) ? pRect.right : surf_w;
     int32_t max_bottom = (pRect.bottom < surf_h) ? pRect.bottom : surf_h;
     if (dx >= max_right || dy >= max_bottom) {

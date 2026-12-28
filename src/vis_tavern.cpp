@@ -8,6 +8,7 @@
 #include "server.h"
 #include "main_window.h"
 #include "gfx.h"
+#include "gfx_sprite_gl3.h"
 #include "mouse.h"
 #include "file.h"
 #include "game_app.h"
@@ -39,6 +40,7 @@ static void ClearTavernEntryList(std::vector<CUnit*>& entries) {
 #include "vis_playing_area.h"
 #include "vis_char.h"
 #include "vis_inventory.h"
+#include "gfx_render_pipeline.h"
 
 // Vanilla VC++ 6.0 CMap used `key >> 4` as HashKey, so all quests for the same
 // (building_id, player_id) collided in one bucket and survived server->client
@@ -249,9 +251,10 @@ void VisTav::DoOpen() {
 
     this->dialog_active = 1;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    }
     FlushScreen();
 
     VisScreen::DoOpen();
@@ -769,7 +772,8 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
     Rect screen_rect;
     Rect rect_1C(Point(0xC, 0), Size(0xA0, 0xEE));
     this->ClientRectToScreen(&screen_rect, this->rect);
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->bmp_left_stats->Draw(screen_rect.left, screen_rect.top, 0, 0, 0);
     this->bmp_left_picture->Draw(screen_rect.left, screen_rect.top + 0xEE, 0, 0, 0);
 
@@ -796,6 +800,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
             } else {
@@ -808,16 +813,21 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 if (strcmp(this->picture_name, fname) != 0) {
                     strcpy(this->picture_name, fname);
                     if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        UnlockBackSurface();
-                        unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
-                        LockBackSurface();
+                        {
+                            RenderCpuOffscreenScope cpu_offscreen;
+                            unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        }
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     } else {
                         this->portrait_bmp->LoadFile(fname, this->hitmap);
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     }
                 } else if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                    UnlockBackSurface();
-                    unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
-                    LockBackSurface();
+                    {
+                        RenderCpuOffscreenScope cpu_offscreen;
+                        unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                    }
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                 }
             }
             this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -862,16 +872,21 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     if (strcmp(this->picture_name, fname) != 0) {
                         strcpy(this->picture_name, fname);
                         if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                            UnlockBackSurface();
-                            target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
-                            LockBackSurface();
+                            {
+                                RenderCpuOffscreenScope cpu_offscreen;
+                                target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                            }
+                            GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         } else {
                             this->portrait_bmp->LoadFile(fname, this->hitmap);
+                            GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         }
                     } else if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
-                        UnlockBackSurface();
-                        target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
-                        LockBackSurface();
+                        {
+                            RenderCpuOffscreenScope cpu_offscreen;
+                            target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
+                        }
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     }
                     unit_name = txt_npcnames.GetLine(target->serverId - 1);
                 } else {
@@ -886,6 +901,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                         char path[0x100];
                         sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                         this->portrait_bmp->LoadFile(path, nullptr);
+                        GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                         memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                     }
                     if (obj->typeId >= unit_type::zombie && obj->typeId <= unit_type::merc_troll) {
@@ -917,6 +933,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
                 this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -949,6 +966,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     char path[0x100];
                     sprintf(path, "graphics\\infowindow\\%s.bmp", this->picture_name);
                     this->portrait_bmp->LoadFile(path, nullptr);
+                    GetSpriteGL3().InvalidateBmp(this->portrait_bmp);
                     memset(this->hitmap->GetData(), 0, this->hitmap->GetWidth() * this->hitmap->GetHeight());
                 }
                 this->portrait_bmp->DrawSubRectMasked(screen_rect.left + 0xB, screen_rect.top + 0xF0, 0, 0, 0xA0, 0xF0);
@@ -956,7 +974,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
         }
     }
 
-    UnlockBackSurface();
+    }
 }
 
 
@@ -1246,7 +1264,8 @@ void VisTavRightPanel::Draw() {
         return;
     }
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     this->bmp_area->Draw(tav_topleft.x + this->rect.left, tav_topleft.y + this->rect.top, 0, 0, 0);
 
     uint16_t* pal;
@@ -1282,7 +1301,7 @@ void VisTavRightPanel::Draw() {
         }
     }
 
-    UnlockBackSurface();
+    }
 }
 
 
@@ -1387,7 +1406,8 @@ void VisTavScene::Draw() {
         tavscene_ambient_ts = now;
     }
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
@@ -1504,7 +1524,7 @@ void VisTavScene::Draw() {
     } else {
         g_bmp_textbackl->DrawSubRectMasked(tav_topleft.x + 0x1D0, tav_topleft.y + 0xEE, 0, 0, 0x10, 0xF2);
     }
-    UnlockBackSurface();
+    }
     CVisualObject::Draw();
 }
 
@@ -1910,7 +1930,8 @@ void VisTavSceneDruid::Draw() {
     }
 
     uint32_t now = GetTicksMs();
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
@@ -2053,7 +2074,7 @@ void VisTavSceneDruid::Draw() {
     } else {
         g_bmp_textbackl->DrawSubRectMasked(tav_topleft.x + 0x1D0, tav_topleft.y + 0xEE, 0, 0, 0x10, 0xF2);
     }
-    UnlockBackSurface();
+    }
     CVisualObject::Draw();
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient_last_tick > this->ambient_interval) {
@@ -2168,7 +2189,8 @@ void VisTavSceneKaarg::Draw() {
     }
 
     uint32_t now = GetTicksMs();
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     Point tav_topleft = this->vis_tav->rect.TopLeft();
     int32_t x = tav_topleft.x + this->rect.left;
     int32_t y = tav_topleft.y + this->rect.top;
@@ -2316,7 +2338,7 @@ void VisTavSceneKaarg::Draw() {
     } else {
         g_bmp_textbackl->DrawSubRectMasked(tav_topleft.x + 0x1D0, tav_topleft.y + 0xEE, 0, 0, 0x10, 0xF2);
     }
-    UnlockBackSurface();
+    }
 
     if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient2_last_tick > this->ambient2_interval) {
         switch (GetRandS16(3) + 1) {
@@ -2541,9 +2563,10 @@ void OpenTavernCommon(VisTav* self, LoadAnimsFn&& load_anims, AmbientSfxT* ambie
 
     self->dialog_active = 1;
 
-    LockBackSurface();
+    {
+    RenderScope scope(RenderLayer::Gui);
     FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    }
     FlushScreen();
 
     self->VisScreen::DoOpen();

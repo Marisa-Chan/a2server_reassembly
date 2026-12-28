@@ -327,22 +327,31 @@ void ScreenshotUploadThread(ScreenshotInfo* si) {
 
 // Ported from a2mgr/network_protocol_ext.cpp:853 (ProcLastSI / imp_MakeScreenshotNet @ 457ff4).
 void ProcLastScreenshot() {
-    if (g_selDrawBitmap.lpSurface == nullptr) {
-        return;
-    }
-
     ScreenshotInfo* si = g_last_screenshot.exchange(nullptr);
     if (si == nullptr) {
         return;
     }
 
-    uint8_t* dst = reinterpret_cast<uint8_t*>(si->data);
-    const uint8_t* src_base = static_cast<const uint8_t*>(g_selDrawBitmap.lpSurface);
-    int32_t src_pitch = g_selDrawBitmap.lPitch;
-    size_t row_bytes = static_cast<size_t>(si->width) * 2;
+    std::vector<uint8_t> gpu_rgba;
+    if (GfxCaptureFrameRGBA(si->width, si->height, gpu_rgba)) {
+        // GPU frame is top-down RGBA8; convert to RGB565 for the upload thread.
+        uint16_t* dst = si->data;
+        const uint8_t* px = gpu_rgba.data();
+        const size_t count = static_cast<size_t>(si->width) * static_cast<size_t>(si->height);
+        for (size_t i = 0; i < count; i++, px += 4) {
+            dst[i] = static_cast<uint16_t>(((px[0] & 0xF8u) << 8) |
+                                           ((px[1] & 0xFCu) << 3) |
+                                           ((px[2] & 0xF8u) >> 3));
+        }
+    } else if (g_selDrawBitmap.lpSurface != nullptr) {
+        uint8_t* dst = reinterpret_cast<uint8_t*>(si->data);
+        const uint8_t* src_base = static_cast<const uint8_t*>(g_selDrawBitmap.lpSurface);
+        int32_t src_pitch = g_selDrawBitmap.lPitch;
+        size_t row_bytes = static_cast<size_t>(si->width) * 2;
 
-    for (int32_t y = 0; y < si->height; y++) {
-        memcpy(dst + static_cast<size_t>(y) * row_bytes, src_base + y * src_pitch, row_bytes);
+        for (int32_t y = 0; y < si->height; y++) {
+            memcpy(dst + static_cast<size_t>(y) * row_bytes, src_base + y * src_pitch, row_bytes);
+        }
     }
 
     try {

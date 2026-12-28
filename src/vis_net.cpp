@@ -25,6 +25,7 @@
 #include "packet.h"
 #include "vis_net.h"
 #include "gameplay.h"
+#include "gfx_render_pipeline.h"
 #include "vis_playing_area.h"
 #include "vis_fame.h"
 
@@ -544,7 +545,14 @@ void VisServerScreenRadio::Draw() {
     POINT cursor{};
     GetLogicalCursorPos(&cursor);
 
-    LockBackSurface();
+    // GPU/CPU-паритет: список серверов рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
 
     this->parent->DrawBackground(&r);
 
@@ -578,8 +586,8 @@ void VisServerScreenRadio::Draw() {
         this->ClientRectToScreen(&r2, this->rect);
         ShadowRect(Rect(r2.left - 1, r2.top - 1, r2.right + 1, r2.bottom + 1), shadow_level::disabled);
     }
-
-    UnlockBackSurface();
+    }
+    SetClipRect(old_clip);
 }
 
 // 4db615 (client: 4dff9a)
@@ -973,7 +981,14 @@ void VisFameDocument::OnCreate() {
 void VisServerScreen::Draw() {
     MainWindow* main_wnd = GetMainWindow();
     std::string str;
-    LockBackSurface();
+    // GPU/CPU-паритет: экран сервера рисуется через render-пайплайн
+    // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back surface.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
     FillRectColorSimple(0, 0, g_ScreenSize.right, g_ScreenSize.bottom, 0);
     this->CVisualObject::Draw();
     g_font2->DrawTextWithShadow(0, 0, txt_patch.GetLine(0x39), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
@@ -1092,7 +1107,8 @@ void VisServerScreen::Draw() {
         g_font2->DrawTxt(0, row_bottom + 4, str.c_str(), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack);
     }
     this->msg_log->Draw();
-    UnlockBackSurface();
+    }
+    SetClipRect(old_clip);
 }
 
 

@@ -5,6 +5,9 @@
 #include "gfx.h"
 #include "gfx_presenter.h"
 #include "gfx_simd.h"
+#include "gfx_sprite_gl3.h"
+#include "gfx_render_pipeline.h"
+#include "gfx_terrain_gl3.h"
 #include "2darray.h"
 #include <vector>
 #include "core/fs_util.h"
@@ -33,12 +36,22 @@ uint32_t UnlockPrimarySurface();
 
 int32_t gfx_bits = 32; //65fb74
 
+// rawgl3: GPU-путь для world-space текста (см. gfx.h). По умолчанию выключен.
+
 // Lock counters for internal software surfaces.
 int32_t g_ddsurf_lock = 0; //659bfc
 int32_t g_ddsurf_lock2 = 0; //659bf4
 int32_t g_ddsurf_lock3 = 0; //659bf8
 
 static IGfxPresenter* g_active_presenter = nullptr;
+
+bool GfxUsesComposeBuffer() {
+    return g_active_presenter == nullptr || g_active_presenter->RequiresComposeBuffer();
+}
+
+// GPU video overlay descriptor (see gfx_presenter.h). Written by
+// SmackerPlayer::RenderFrame, read by OpenGL3Presenter::Present.
+GpuVideoOverlay g_gpu_video_overlay;
 
 Rect g_DisplaySize;
 static Vector2D<uint16_t> g_compose_buf;
@@ -91,6 +104,28 @@ static Rect GetCachedBuildVersionRect() {
         g_cached_ver_screen_h = g_ScreenSize.bottom;
     }
     return g_cached_ver_rect;
+}
+// В GPU-режиме презентер выводит terrain FBO + GUI FBO и не использует
+// compose-буфер, поэтому версия сборки (в CPU-пути рисуемая в ComposePresentBuffer)
+// должна быть добавлена поверх GUI-слоя.
+static void DrawBuildVersionGpuOverlay() {
+    if (!GfxGpuRenderingEnabled()) {
+        return;
+    }
+    if (g_font2 == nullptr || g_BuildVersion == nullptr || g_BuildVersion[0] == '\0') {
+        return;
+    }
+    const int32_t ver_x = (std::max)(4, static_cast<int32_t>(g_ScreenSize.right) - 296);
+    const int32_t ver_y = 2;
+    Rect saved_clip;
+    GetClipRect(&saved_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+        RenderScope scope(RenderLayer::Gui);
+        g_font2->DrawTextWithShadow(ver_x, ver_y, g_BuildVersion, CGameFont::ALIGN_LEFT_TOP, clrsh_DullGold, 1);
+    }
+    SetClipRect(saved_clip);
 }
 
 static bool RectIntersects(const Rect& a, const Rect& b) {
@@ -272,6 +307,8 @@ void PresentFrameIfDirty(bool force) {
         }
     }
 
+    const bool needs_compose = g_active_presenter->RequiresComposeBuffer();
+
     MouseRenderSnapshot mouse_snap;
     const bool anim_changed = g_mousept.SnapshotRenderState(mouse_snap);
     const bool need_software_cursor = mouse_snap.cursor_visible && !mouse_snap.gpu_cursor.visible;
@@ -286,7 +323,7 @@ void PresentFrameIfDirty(bool force) {
         return;
     }
 
-    if (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size()) {
+    if (needs_compose && (g_surf1_buf.IsNull() || g_compose_buf.size() != g_surf1_buf.size())) {
         return;
     }
 
@@ -382,7 +419,11 @@ void PresentFrameIfDirty(bool force) {
             }
         }
 
-        ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
+        // rawgl3 composits GPU layers directly: skip the CPU compose pass
+        // (back-surface copy, software cursor, overlays, build version).
+        if (needs_compose) {
+            ComposePresentBuffer(dirty, mouse_snap, draw_ver, false);
+        }
         g_compose_buf_valid = true;
         g_last_cursor_rect = new_cursor_rect;
         g_had_cursor = need_software_cursor;
@@ -395,6 +436,33 @@ void PresentFrameIfDirty(bool force) {
         }
         g_had_sel = sel_active;
         g_last_sel_rect = sel_active ? sel_rect : Rect(0, 0, 0, 0);
+    }
+
+#ifdef A2CLIENT
+    // Перерисовываем версию только когда GUI-FBO был перерисован этим
+    // кадром: при cursor-only present она уже лежит в FBO, повторное
+    // смешивание alpha-тени накапливало бы затемнение.
+    if (frame_dirty) {
+        DrawBuildVersionGpuOverlay();
+    }
+#endif
+
+    // Tip/hint-окошко поверх всего GUI (паритет с CPU: ComposePresentBuffer
+    // рисует его последним через DrawOverlays). На GPU GUI-FBO очищается
+    // каждый кадр (BeginGuiFrame), поэтому hint рисуется здесь — после всех
+    // GUI-элементов (правая панель, side status, char info, миникарта и т.д.),
+    // иначе он оказывается под ними. Фон hint'а opaque (SpriteGL3::DrawRect),
+    // поэтому повторная отрисовка при cursor-only present безопасна.
+    if (GfxGpuRenderingEnabled() && mouse_snap.hint_state) {
+        Rect hint_saved_clip;
+        GetClipRect(&hint_saved_clip);
+        Rect hint_full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(hint_full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            CMousePointer::DrawHintGPU(mouse_snap);
+        }
+        SetClipRect(hint_saved_clip);
     }
 
     const GpuCursorOverlay* gpu_cur = mouse_snap.gpu_cursor.visible ? &mouse_snap.gpu_cursor : nullptr;
@@ -860,6 +928,14 @@ void __cdecl BlitRle4(int32_t x, int32_t y, int32_t w, int32_t h, uint8_t* src, 
 
 // 4586a4 (client: 45c2d2)
 void __cdecl SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
+    // Маршрутизация через активный пайплайн: в GPU-режиме (внутри
+    // RenderScope) пиксель уходит в текущий sprite-кадр (GUI FBO),
+    // а не только в CPU back surface.
+    RenderPipeline* pipeline = GetRenderPipeline();
+    if (pipeline != nullptr) {
+        pipeline->SetPixelColor(x, y, clr);
+        return;
+    }
     if (x >= g_clipRect.left && x < g_clipRect.right &&
         y >= g_clipRect.top && y < g_clipRect.bottom) {
         ((uint16_t*)g_selDrawBitmap.lpSurface)[x + y * (g_selDrawBitmap.lPitch / 2)] = clr;
@@ -867,7 +943,7 @@ void __cdecl SetPixelColor(int32_t x, int32_t y, uint32_t clr) {
 }
 
 // 457aa6 (client: 45b6e6)
-void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
+void __cdecl FillRectClippedCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
     if (l < g_clipRect.left) {
         l = g_clipRect.left;
     }
@@ -891,7 +967,7 @@ void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_
 }
 
 // 457c5d (client: 45b89d)
-void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
+void __cdecl FillRectBrightnessCpu(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
     uint16_t add = (uint16_t)(((((brightness << 4) - 1) >> (8 - g_RBits)) << g_RBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_GBits)) << g_GBitShift) |
                               ((((brightness << 4) - 1) >> (8 - g_BBits)) << g_BBitShift));
@@ -960,7 +1036,7 @@ void __cdecl PlotGlowDot(int32_t x, int32_t y, int32_t r, int32_t g, int32_t b, 
 }
 
 // 457dcc (client: 45ba0c)
-void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+void __cdecl FillRectColorCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
     uint16_t* sp = (uint16_t*)g_selDrawBitmap.lpSurface;
 
     int32_t w = abs(r - l);
@@ -1039,7 +1115,7 @@ void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t 
 }
 
 // 4579d8 (client: 45b618)
-void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+void __cdecl FillRectColorSimpleCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
     if (g_IsServer != 0) {
         return;
     }
@@ -1070,7 +1146,7 @@ void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uin
 }
 
 // 457b6f (client: 45b7af)
-void __cdecl ShadowRect(Rect rect, int shadow) {
+void __cdecl ShadowRectCpu(Rect rect, int shadow) {
     rect.IntersectRect(rect, g_clipRect);
 
     const int32_t w = rect.Width();
@@ -1794,11 +1870,31 @@ void FillDeformedGrey(int32_t x0, int32_t x1, int32_t h0, int32_t h1, int32_t h2
 
 
 // 458035 (client: 45bc73)
+void __cdecl DrawRectangleFrameCpu(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    FillRectColorCpu(l, t, r, t, clr); //up
+    FillRectColorCpu(l, b, r, b, clr); //down
+    FillRectColorCpu(r, t, r, b, clr); //right
+    FillRectColorCpu(l, t, l, b, clr); //left
+}
+
+// --- Диспетчерские обёртки (RenderPipeline) ---
+void __cdecl FillRectColor(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    GetRenderPipeline()->FillRectColor(l, t, r, b, clr);
+}
+void __cdecl FillRectColorSimple(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
+    GetRenderPipeline()->FillRectColorSimple(l, t, r, b, clr);
+}
+void __cdecl FillRectClipped(int32_t l, int32_t t, int32_t r, int32_t b, uint16_t clr) {
+    GetRenderPipeline()->FillRectClipped(l, t, r, b, clr);
+}
+void __cdecl FillRectBrightness(int32_t l, int32_t t, int32_t r, int32_t b, int32_t brightness) {
+    GetRenderPipeline()->FillRectBrightness(l, t, r, b, brightness);
+}
+void __cdecl ShadowRect(Rect rect, int shadow) {
+    GetRenderPipeline()->ShadowRect(rect, shadow);
+}
 void __cdecl DrawRectangleFrame(int32_t l, int32_t t, int32_t r, int32_t b, uint32_t clr) {
-    FillRectColor(l, t, r, t, clr); //up
-    FillRectColor(l, b, r, b, clr); //down
-    FillRectColor(r, t, r, b, clr); //right
-    FillRectColor(l, t, l, b, clr); //left
+    GetRenderPipeline()->DrawRectangleFrame(l, t, r, b, clr);
 }
 
 // 454a54 (client: 458694)
@@ -1963,7 +2059,10 @@ int32_t SetLogicalCursorPos(int32_t x, int32_t y) {
 }
 
 void PresentPrimarySurfaceRect(const Rect& rect, bool upload_frame, const GpuCursorOverlay* cursor) {
-    if (g_IsServer != 0 || g_compose_buf.IsNull() || g_active_presenter == nullptr) {
+    if (g_IsServer != 0 || g_active_presenter == nullptr) {
+        return;
+    }
+    if (g_active_presenter->RequiresComposeBuffer() && g_compose_buf.IsNull()) {
         return;
     }
 
@@ -1989,6 +2088,22 @@ void __cdecl gfxFlushRect(const Rect& rect) {
         int32_t w = r.Width();
         int32_t h = r.Height();
         if (w < 1 || h < 1) {
+            return;
+        }
+
+        // rawgl3 presenters composite GPU layers directly: no CPU back→primary
+        // surface copy is needed, only dirty tracking/frame wakeup.
+        if (g_active_presenter != nullptr && !g_active_presenter->RequiresComposeBuffer()) {
+            {
+                std::lock_guard<std::mutex> dlock(g_dirty_mutex);
+                UnionDirtyRect(g_dirty_rect, r);
+            }
+            MarkFrameDirty();
+#ifdef A2CLIENT
+            // CPU path triggers ProcLastScreenshot from UnlockPrimarySurface;
+            // the rawgl3 flush skips primary-surface copies, so trigger it here.
+            tangar_client::ProcLastScreenshot();
+#endif
             return;
         }
 
@@ -2022,6 +2137,19 @@ void __cdecl gfxFlushRect(const Rect& rect) {
 
         MarkFrameDirty();
     }
+}
+
+// Accessors to the CPU compose buffer (RGB565).  Used by the shader-based
+// terrain renderer (rawgl3) to read GPU-rendered terrain back into the buffer
+// the presenter uploads.
+uint16_t* GetComposeBuffer() {
+    return g_compose_buf.data();
+}
+int32_t GetComposeWidth() {
+    return g_compose_buf.Width();
+}
+int32_t GetComposeHeight() {
+    return g_compose_buf.Height();
 }
 
 // 454e18 (client: 458a58)
@@ -2418,6 +2546,12 @@ CGameFont::~CGameFont() {
 
 // 460f60 (client: 464b40)
 void CGameFont::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
+}
+
+void CGameFont::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
+}
+
+void CGameFont::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* colosh) {
 }
 
 // 460f70 (client: 464b50)
@@ -3007,14 +3141,26 @@ CGameBitmap::~CGameBitmap() {
 
 // 428d60 (client: 42a820)
 void CGameBitmap::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    GetRenderPipeline()->DrawBitmapWithPalette(this, x, y, frame, palid, ppalette, mode);
 }
 
 // 428d50 (client: 42a810)
-void CGameBitmap::Draw(int32_t x, int32_t y, int frame, int mode, int palid) {
+void CGameBitmap::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+    GetRenderPipeline()->DrawBitmap(this, x, y, frame, palid, mode);
 }
 
 // 428d70 (client: 42a830)
 void CGameBitmap::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
+    GetRenderPipeline()->DrawBitmapBrightened(this, x, y, frame, blevel, mode);
+}
+
+void CGameBitmap::DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+}
+
+void CGameBitmap::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
+}
+
+void CGameBitmap::DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode) {
 }
 
 // 424ce6 (client: 426c16)
@@ -3133,10 +3279,12 @@ CBmp256::CBmp256(uint32_t w, uint32_t h) {
 
 // 428a40 (client: 42aba0)
 CBmp256::~CBmp256() {
+    // rawgl3: убрать декодированный кадр из кэша (адрес может быть переиспользован).
+    GetSpriteGL3().InvalidateSprite(this);
 }
 
 // 4263df (client: 42830d)
-void CBmp256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CBmp256::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitPaletted(x, y, 0, 0, frm->width, frm->height, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
@@ -3174,13 +3322,21 @@ int CBmp256::GetPixelSize() {
 
 // 426385 (client: 4282b3)
 void CBmp256::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+    GetRenderPipeline()->DrawBmp256SubRect(this, x, y, l, t, r, b, palid);
+}
+
+// 426440 (client: 42836e)
+void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+    GetRenderPipeline()->DrawBmp256SubRectAdd(this, x, y, l, t, r, b, palid);
+}
+
+void CBmp256::DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitPaletted(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
 }
 
-// 426440 (client: 42836e)
-void CBmp256::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
+void CBmp256::DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b, int palid) {
     const uint16_t* pal = this->palette.GetPalette(palid);
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     BlitFlipPalettedAdd(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height, pal);
@@ -3258,10 +3414,11 @@ CBmp64::CBmp64(uint32_t w, uint32_t h) {
 
 // 4289f0 (client: 42ab40)
 CBmp64::~CBmp64() {
+    GetSpriteGL3().InvalidateBmp(this);
 }
 
 // 425e0c (client: 427d3a)
-void CBmp64::Draw(int32_t x, int32_t y, int frame, int mode, int palid) {
+void CBmp64::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     Blit16(x, y, 0, 0, frm->width, frm->height, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
 }
@@ -3293,18 +3450,30 @@ void CBmp64::FlipVertical() {
 
 // 425e5d (client: 427d8b)
 void CBmp64::DrawSubRect(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
-    const BmpFrame* frm = (BmpFrame*)this->pdata;
-    Blit16(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+    GetRenderPipeline()->DrawBmpSubRect(this, x, y, l, t, r, b);
 }
 
 // 425ea7 (client: 427dd5)
 void CBmp64::DrawSubRectMasked(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
-    const BmpFrame* frm = (BmpFrame*)this->pdata;
-    Blit16Masked(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+    GetRenderPipeline()->DrawBmpSubRectMasked(this, x, y, l, t, r, b);
 }
 
 // 425ef1 (client: 427e1f)
 void CBmp64::DrawSubRectAdd(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    GetRenderPipeline()->DrawBmpSubRectAdd(this, x, y, l, t, r, b);
+}
+
+void CBmp64::DrawSubRectCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    const BmpFrame* frm = (BmpFrame*)this->pdata;
+    Blit16(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+}
+
+void CBmp64::DrawSubRectMaskedCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
+    const BmpFrame* frm = (BmpFrame*)this->pdata;
+    Blit16Masked(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
+}
+
+void CBmp64::DrawSubRectAddCpu(int32_t x, int32_t y, int32_t l, int32_t t, int32_t r, int32_t b) {
     const BmpFrame* frm = (BmpFrame*)this->pdata;
     Blit16Add(x, y, l, t, r, b, this->pdata + sizeof(BmpFrame), frm->width, frm->height);
 }
@@ -3469,10 +3638,13 @@ CSprite256::CSprite256(const CSprite256& b)
 
 // 4289a0 (client: 42aaf0)
 CSprite256::~CSprite256() {
+    // rawgl3: убрать декодированные кадры из кэша (адрес может быть
+    // переиспользован новым спрайтом с другим содержимым).
+    GetSpriteGL3().InvalidateSprite(this);
 }
 
 // 425210 (client: 427140)
-void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+void CSprite256::DrawWithPaletteCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3486,7 +3658,7 @@ void CSprite256::DrawWithPalette(int32_t x, int32_t y, int frame, int palid, CGa
 }
 
 // 4250e4 (client: 427014)
-void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CSprite256::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3500,7 +3672,7 @@ void CSprite256::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
 }
 
 // 425330 (client: 427260)
-void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int mode) {
+void CSprite256::DrawBrightenedCpu(int32_t x, int32_t y, int frame, int blevel, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3514,6 +3686,10 @@ void CSprite256::DrawBrightened(int32_t x, int32_t y, int frame, int blevel, int
 
 // 4252a0 (client: 4271d0)
 void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
+    GetRenderPipeline()->DrawSpriteWithPaletteBlend(this, x, y, frame, palid, ppalette, mode);
+}
+
+void CSprite256::DrawWithPaletteBlendCpu(int32_t x, int32_t y, int frame, int palid, CGamePalette* ppalette, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3527,6 +3703,10 @@ void CSprite256::DrawWithPaletteBlend(int32_t x, int32_t y, int frame, int palid
 
 // 42517a (client: 4270aa)
 void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode) {
+    GetRenderPipeline()->DrawSpriteBlend(this, x, y, frame, palid, mode);
+}
+
+void CSprite256::DrawBlendCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3540,6 +3720,10 @@ void CSprite256::DrawBlend(int32_t x, int32_t y, int frame, int palid, int mode)
 
 // 425414 (client: 427344)
 void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
+    GetRenderPipeline()->DrawSpriteShadowed(this, x, y, frame, blevel, tilt, mode);
+}
+
+void CSprite256::DrawShadowedCpu(int32_t x, int32_t y, int frame, int blevel, int32_t tilt, int mode) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3553,6 +3737,10 @@ void CSprite256::DrawShadowed(int32_t x, int32_t y, int frame, int blevel, int32
 
 // 425508 (client: 427438)
 void CSprite256::DrawIndexMask(int32_t x, int32_t y, int frame, uint32_t mv) {
+    GetRenderPipeline()->DrawSpriteIndexMask(this, x, y, frame, mv);
+}
+
+void CSprite256::DrawIndexMaskCpu(int32_t x, int32_t y, int frame, uint32_t mv) {
     if (this->frames == nullptr || frame < 0 || frame >= this->frames_count) {
         return;
     }
@@ -3571,7 +3759,7 @@ CA16::CA16(const char* fname)
 
 
 // 428824 (client: 42a740)
-void CA16::Draw(int32_t x, int32_t y, int frame, int palid, int mode) {
+void CA16::DrawCpu(int32_t x, int32_t y, int frame, int palid, int mode) {
     (void)palid;
     this->DrawWithPalettePtr(x, y, frame, nullptr, mode);
 }
@@ -3640,6 +3828,46 @@ CSpriteFont16::CSpriteFont16(const char* fname, int32_t _space) {
 
 // 45fbd7 (client: 4637f1)
 void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    GetRenderPipeline()->DrawText(this, x, y, txt, align, clr);
+}
+
+void CSpriteFont16::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    // rawgl3: GPU-путь (инстансы в terrain FBO). Точный паритет с CPU-циклом
+    // ниже, включая квирки ALIGN_BOTTOM/VCENTER (GetWidth) и '~'-подчёркивание.
+    if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+    if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+    if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+    if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+
+    int32_t pal_row = GetSpriteGL3().RegisterTextPalette(clr);
+    if (pal_row < 0) return;
+    CSprite16* spr = (CSprite16*)this->bitmap;
+    int32_t tlen = strlen(txt);
+    for (int32_t i = 0; i < tlen; i++) {
+        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+        uint8_t chr2 = DecodeChar(txt[i + 1]) - 0x20;
+
+        if (chr1 == 0x5e && chr2 != 0x5e) {
+            int32_t uw = this->char_widths[chr2];
+            if (uw > 0) {
+                GetSpriteGL3().DrawRect(x, y + this->bitmap->GetHeight(), uw, 1, clr[15], 1.0f);
+            }
+        } else {
+            if (chr1 == 0) {
+                x += this->bitmap->GetHeight() / 2;
+            } else {
+                GetSpriteGL3().DrawGlyph8(x, y, chr1, spr, pal_row);
+            }
+            x += this->char_widths[chr1] + this->space;
+        }
+
+        if (chr1 == 0x5e && chr2 == 0x5e) {
+            i++;
+        }
+    }
+}
+
+void CSpriteFont16::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }
@@ -3669,7 +3897,7 @@ void CSpriteFont16::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t alig
         if (chr1 == 0x5e && has_next && dec2 >= 0x20) {
             uint8_t chr2 = dec2 - 0x20;
             if (chr2 != 0x5e) {
-                FillRectColor(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
+                FillRectColorCpu(x, y + this->bitmap->GetHeight(), x + this->char_widths[chr2], y + this->bitmap->GetHeight(), clr[15]);
             } else {
                 ((CSprite16*)this->bitmap)->DrawRle4(x, y, chr1, clr);
                 x += this->char_widths[chr1] + this->space;
@@ -3723,6 +3951,31 @@ CSpriteFont16a::~CSpriteFont16a() {
 
 // 45ffa9 (client: 463bbd)
 void CSpriteFont16a::DrawTxt(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    GetRenderPipeline()->DrawText(this, x, y, txt, align, clr);
+}
+
+void CSpriteFont16a::DrawTextGpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
+    // rawgl3: GPU-путь (RLE16 глифы, premultiplied blit). Паритет с CPU-циклом
+    // ниже (здесь нет '~'-подчёркивания, в отличие от CSpriteFont16).
+    if ((align & ALIGN_RIGHT) != 0)   x -= this->GetStrWidth(txt);
+    if ((align & ALIGN_HCENTER) != 0) x -= this->GetStrWidth(txt) / 2;
+    if ((align & ALIGN_BOTTOM) != 0)  y -= this->bitmap->GetWidth();
+    if ((align & ALIGN_VCENTER) != 0) y -= this->bitmap->GetWidth() / 2;
+
+    CA16* spr = (CA16*)this->bitmap;
+    int32_t tlen = strlen(txt);
+    for (int32_t i = 0; i < tlen; i++) {
+        uint8_t chr1 = DecodeChar(txt[i]) - 0x20;
+        if (chr1 == 0) {
+            x += this->bitmap->GetHeight() / 2;
+        } else {
+            GetSpriteGL3().DrawGlyph16(x, y, chr1, spr, clr);
+        }
+        x += this->char_widths[chr1] + this->space;
+    }
+}
+
+void CSpriteFont16a::DrawTxtCpu(int32_t x, int32_t y, const char* txt, uint32_t align, uint16_t* clr) {
     if ((align & ALIGN_RIGHT) != 0) {
         x -= this->GetStrWidth(txt);
     }
@@ -4262,6 +4515,12 @@ void FreeDDraw() {
 }
 
 
+bool GfxCaptureFrameRGBA(int32_t width, int32_t height, std::vector<uint8_t>& out_rgba) {
+    if (g_IsServer != 0 || g_active_presenter == nullptr || width <= 0 || height <= 0) {
+        return false;
+    }
+    return g_active_presenter->CaptureFrame(width, height, out_rgba);
+}
 // Tangar SCREENSHOT_take (entry takeover of client 457973): save the frame as a
 // timestamped PNG (lodepng) instead of the retail numbered BMP. The surface is
 // read directly, like the patch does (no lock/unlock).
@@ -4273,31 +4532,42 @@ void SaveScreenshot() {
     uint32_t* ndata = new uint32_t[si_width * si_height];
     uint32_t* ndatap = ndata;
 
-    uint8_t* sdata = (uint8_t*)g_selDrawBitmap.lpSurface;
-    uint32_t spitch = g_selDrawBitmap.lPitch;
-    if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
-        MouseRenderSnapshot mouse_snap;
-        g_mousept.SnapshotRenderState(mouse_snap);
-        ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
-        g_compose_buf_valid = false;
-        sdata = (uint8_t*)g_compose_buf.data();
-        spitch = g_compose_buf.Width() * 2;
-    } else if (g_surf1_buf.IsNotNull()) {
-        sdata = (uint8_t*)g_surf1_buf.data();
-        spitch = g_surf1_buf.Width() * 2;
-    }
+    std::vector<uint8_t> gpu_rgba;
+    if (si_width > 0 && si_height > 0 &&
+        GfxCaptureFrameRGBA(si_width, si_height, gpu_rgba)) {
+        const uint8_t* px = gpu_rgba.data();
+        const size_t count = static_cast<size_t>(si_width) * static_cast<size_t>(si_height);
+        for (size_t i = 0; i < count; i++, px += 4) {
+            *ndatap++ = 0xFF000000 | (static_cast<uint32_t>(px[2]) << 16) |
+                        (static_cast<uint32_t>(px[1]) << 8) | static_cast<uint32_t>(px[0]);
+        }
+    } else {
+        uint8_t* sdata = (uint8_t*)g_selDrawBitmap.lpSurface;
+        uint32_t spitch = g_selDrawBitmap.lPitch;
+        if (g_surf1_buf.IsNotNull() && g_compose_buf.size() == g_surf1_buf.size()) {
+            MouseRenderSnapshot mouse_snap;
+            g_mousept.SnapshotRenderState(mouse_snap);
+            ComposePresentBuffer(g_ScreenSize, mouse_snap, true);
+            g_compose_buf_valid = false;
+            sdata = (uint8_t*)g_compose_buf.data();
+            spitch = g_compose_buf.Width() * 2;
+        } else if (g_surf1_buf.IsNotNull()) {
+            sdata = (uint8_t*)g_surf1_buf.data();
+            spitch = g_surf1_buf.Width() * 2;
+        }
 
-    for (int32_t y = 0; y < si_height; y++) {
-        uint16_t* row = (uint16_t*)(sdata + y * spitch);
-        for (int32_t x = 0; x < si_width; x++) {
-            uint16_t clr = *row++;
-            uint32_t r = (clr & 0xF800) >> 11;
-            uint32_t g = (clr & 0x07E0) >> 5;
-            uint32_t b = clr & 0x001F;
-            r = r * 255 / 31;
-            g = g * 255 / 63;
-            b = b * 255 / 31;
-            *ndatap++ = 0xFF000000 | (b << 16) | (g << 8) | r;
+        for (int32_t y = 0; y < si_height; y++) {
+            uint16_t* row = (uint16_t*)(sdata + y * spitch);
+            for (int32_t x = 0; x < si_width; x++) {
+                uint16_t clr = *row++;
+                uint32_t r = (clr & 0xF800) >> 11;
+                uint32_t g = (clr & 0x07E0) >> 5;
+                uint32_t b = clr & 0x001F;
+                r = r * 255 / 31;
+                g = g * 255 / 63;
+                b = b * 255 / 31;
+                *ndatap++ = 0xFF000000 | (b << 16) | (g << 8) | r;
+            }
         }
     }
 

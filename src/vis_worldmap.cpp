@@ -21,6 +21,7 @@
 #include "buildings_list.h"
 #include "packet.h"
 #include "vis_worldmap.h"
+#include "gfx_render_pipeline.h"
 
 // Statics for VisGlobalMap::MsgProc (65FA30, 65FA68 in the binary).
 static uint8_t gmap_repaint_init = 0;     // 65FA30 init-done flag
@@ -59,7 +60,14 @@ void VisGlobalMap::Draw() {
         return;
     }
 
-    LockBackSurface();
+    // GPU/CPU-паритет: карта рисуется через render-пайплайн (RenderScope(Gui))
+    // — на GPU она попадает в GUI-FBO, на CPU — в back surface. Клип = весь экран.
+    Rect old_clip;
+    GetClipRect(&old_clip);
+    Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+    SetClipRect(full_clip);
+    {
+    RenderScope scope_gui(RenderLayer::Gui);
     this->gmap->Draw(screen_x, screen_y, 0, 0, 0);
 
     if (this->umoirMapMode == 0) {
@@ -176,8 +184,9 @@ void VisGlobalMap::Draw() {
         }
     }
 
-    UnlockBackSurface();
     CVisualObject::Draw();
+    }
+    SetClipRect(old_clip);
     if (travel_arrived != 0) {
         this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
         GetMainWindow()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
@@ -400,9 +409,19 @@ void VisGlobalMap::DoOpen() {
     this->partyFlagAnimationFrame = 0;
     this->targetCrossAnimationFrame = 0;
     this->locationMetadata.clear();
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     VisScreen::DoOpen();
     g_Cursors[CURSOR_SELECT]->Use();

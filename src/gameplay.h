@@ -69,6 +69,13 @@ public:
     CBmp64* bitmap2;
     int32_t zoom;
     uint32_t viewer;
+    // GPU-кэш миникарты (rawgl3): готовый RGBA-виджет 160x158 (кристалл +
+    // скомпонованная bitmap2), обновляется только при minimap_dirty и
+    // рисуется в GUI-FBO отдельной стриминговой текстурой (не через атлас).
+    std::vector<uint32_t> minimap_rgba;
+    int32_t minimap_rgba_w;
+    int32_t minimap_rgba_h;
+    bool minimap_full_refresh;
 };
 
 

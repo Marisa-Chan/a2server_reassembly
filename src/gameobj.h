@@ -146,8 +146,13 @@ public:
     virtual int32_t GetTileHeight(); // 46f490 (client: 472c90)
     virtual void Draw(int32_t tile_x, int32_t tile_y, int32_t light); // 46f4a0 (client: 472ca0)
     virtual void DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light); // 46f4b0 (client: 472cb0)
+    // GPU-варианты (только для RenderGameAreaGPU через SpriteGL3). Базовые — пустые.
+    virtual void __thiscall DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light);
+    virtual void __thiscall DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light);
+    virtual void __thiscall DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt);
     virtual void DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt); // 46f4c0 (client: 472cc0)
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom); // 46f4d0 (client: 472cd0)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom); // rawgl3
     virtual void UpdateTileLayer(); // 46f4e0 (client: 472ce0)
     virtual int32_t Update(); // 461f73 (client: 465b83)
     virtual void UpdateLight(); // 46f4f0 (client: 472cf0)
@@ -170,6 +175,7 @@ public:
     void SetTileLayerCell(int32_t layer_id, CGameObject* obj); // 461c41 (client: 465851)
     int32_t GetDirTo(int32_t x, int32_t y); // 461f8e (client: 465b9e)
     void DrawBarFill(int32_t left, int32_t right, int32_t y, int32_t fill_width, uint16_t color_lo, uint16_t color_mid, uint16_t color_hi); // 46246b (client: 466071)
+    void DrawBarFillGPU(int32_t left, int32_t right, int32_t y, int32_t fill_width, uint16_t color_lo, uint16_t color_mid, uint16_t color_hi);
     void DrawControlGroupNumber(int32_t x, int32_t y); // 4627bb (client: 4663b3)
     void AddControlGroup(int32_t grp); // 41f180 (client: 420db0)
     void SetControlGroup(int32_t grp); // 41f150 (client: 420d50)
@@ -277,8 +283,13 @@ public:
     virtual int32_t GetTileHeight() override; // 4648c5 (client: 468591)
     virtual void Draw(int32_t tile_x, int32_t tile_y, int32_t light) override; // 464974 (client: 468640)
     virtual void DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) override; // 465b5a (client: 469826)
+    virtual void DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
+    virtual void DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
     virtual void DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) override; // 466a78 (client: 46a757)
+    virtual void DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) override;
+    void DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu);
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) override; // 46761e (client: 46b3b2)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) override;
     virtual void UpdateTileLayer() override; // 464765 (client: 468432)
     virtual int32_t Update() override; // 46785f (client: 46b5ef)
 
@@ -435,6 +446,8 @@ public:
     virtual int32_t GetTileHeight() override; // 46f5d0 (client: 472d50)
     virtual void Draw(int32_t tile_x, int32_t tile_y, int32_t light) override; // 462887 (client: 46647f)
     virtual void DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) override; // 46295a (client: 466629)
+    virtual void DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
+    virtual void DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
     virtual void UpdateTileLayer() override; // 462a98 (client: 46676f)
 
     CBackPack(); // 462843 (client: 46643b)
@@ -448,6 +461,7 @@ public:
     virtual int32_t GetTileWidth() override; // 46f660 (client: 4731a0)
     virtual int32_t GetTileHeight() override; // 46f670 (client: 4731b0)
     virtual void Draw(int32_t tile_x, int32_t tile_y, int32_t light) override; // 46e291 (client: 471fee)
+    virtual void DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
 
     virtual int32_t Update() override; // 46d8d8 (client: 471643)
     virtual void UpdateLight() override; // 46e805 (client: 472562)
@@ -473,8 +487,13 @@ public:
     virtual int32_t GetTileHeight() override; // 4637eb (client: 4674bc)
     virtual void Draw(int32_t tile_x, int32_t tile_y, int32_t light) override; // 462d11 (client: 4669e8)
     virtual void DrawShadow(int32_t tile_x, int32_t tile_y, int32_t light) override; // 462f58 (client: 466c2f)
+    virtual void DrawGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
+    virtual void DrawShadowGPU(int32_t tile_x, int32_t tile_y, int32_t light) override;
     virtual void DrawHealthBar(int32_t tile_x, int32_t tile_y, int32_t hgt) override; // 4631f3 (client: 466eca)
+    virtual void DrawHealthBarGPU(int32_t tile_x, int32_t tile_y, int32_t hgt) override;
+    void DrawHealthBarImpl(int32_t tile_x, int32_t tile_y, int32_t hgt, bool gpu);
     virtual void DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) override; // 46380c (client: 4674dd)
+    virtual void DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) override;
     virtual void UpdateTileLayer() override; // 462b0f (client: 4667e6)
     virtual int32_t Update() override; // 463a05 (client: 4676d2)
     virtual void UpdateLight() override; // 463a58 (client: 467725)

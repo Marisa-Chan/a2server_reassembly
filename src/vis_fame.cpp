@@ -23,12 +23,22 @@
 #include "vis_fame.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
+#include "gfx_render_pipeline.h"
 
 // 4ae7a3 (client: 4b30e3)
 void VisFameDocument::Draw() {
     Point top_left = this->rect.TopLeft();
     if (this->visible_flag != 0) {
-        LockBackSurface();
+        // GPU/CPU-паритет: документ рисуется через render-пайплайн
+        // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back
+        // surface. VisScreen::Draw() (дочерняя кнопка) тоже внутри scope,
+        // чтобы на GPU она попала в GUI-FBO. Клип = весь экран.
+        Rect old_clip;
+        GetClipRect(&old_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+        RenderScope scope_gui(RenderLayer::Gui);
         FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
         if (this->bmp_sheet != nullptr) {
             this->bmp_sheet->Draw(top_left.x, top_left.y, 0, 0, 0);
@@ -44,8 +54,9 @@ void VisFameDocument::Draw() {
         }
         FameDocumentView& doc = this->fame->m_Documents[this->selected_doc];
         doc.Draw(top_left.x, top_left.y);
-        UnlockBackSurface();
         this->VisScreen::Draw();
+        }
+        SetClipRect(old_clip);
     }
 }
 
@@ -253,9 +264,19 @@ void VisFameDocument::DoOpen() {
     this->selected_doc = 0;
     this->UpdateButtons(Point(0, 0), false);
     this->UpdateArrowStates();
-    LockBackSurface();
-    FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
-    UnlockBackSurface();
+    // Очистка экрана через render-пайплайн: на GPU чёрный фон ложится в GUI-FBO,
+    // на CPU — в back surface. Клип = весь экран.
+    {
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+            RenderScope scope(RenderLayer::Gui);
+            FillRectColorSimple(g_ScreenSize.left, g_ScreenSize.top, g_ScreenSize.right, g_ScreenSize.bottom, 0);
+        }
+        SetClipRect(saved_clip);
+    }
     FlushScreen();
     this->visible_flag = 1;
     this->VisScreen::DoOpen();
@@ -312,7 +333,15 @@ void VisFameHall::Draw() {
     Point top_left = this->rect.TopLeft();
     std::string str;
     if (this->visible_flag != 0) {
-        LockBackSurface();
+        // GPU/CPU-паритет: зал славы рисуется через render-пайплайн
+        // (RenderScope(Gui)) — на GPU попадает в GUI-FBO, на CPU — в back
+        // surface. Клип = весь экран.
+        Rect old_clip;
+        GetClipRect(&old_clip);
+        Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
+        SetClipRect(full_clip);
+        {
+        RenderScope scope_gui(RenderLayer::Gui);
         this->bmp_bkg->Draw(top_left.x, top_left.y, 0, 0, 0);
         if (this->bmp_cur_close != nullptr) {
             this->bmp_cur_close->Draw(top_left.x + this->close_rect.left, top_left.y + this->close_rect.top, 0, 0, 0);
@@ -326,7 +355,8 @@ void VisFameHall::Draw() {
             InsertThousandsSeparators(&str);
             g_font4->DrawTextWithShadow(top_left.x + this->score_rects[i].right, top_left.y + this->score_rects[i].top, str.c_str(), CGameFont::ALIGN_RIGHT, palette_tawny_port->GetPalette(0), 1);
         }
-        UnlockBackSurface();
+        }
+        SetClipRect(old_clip);
     }
 }
 
