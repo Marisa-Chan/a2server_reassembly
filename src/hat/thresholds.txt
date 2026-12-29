@@ -150,10 +150,10 @@ reborn {
                 667 = 1  // F_Skeleton.4
                 666 = 14 // F_Skeleton.3
                 659 = 7  // F_Zombie.3
-                618 = 11 // Ogre.3
-                622 = 11 // Troll.3
-                610 = 11 // Orc_Sword.3
-                614 = 11 // Orc_Bow.3
+                618 = 14 // Ogre.3
+                622 = 14 // Troll.3
+                610 = 14 // Orc_Sword.3
+                614 = 14 // Orc_Bow.3
                 631 = 14 // Ghost.4
                 603 = 14 // Goblin_Pike.4
                 717 = 14 // Dino.3
