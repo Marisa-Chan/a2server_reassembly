@@ -44,6 +44,8 @@ uint16_t Resources::GetPathType(const char* path) {
 
 // 4e5e06 (client: 4eb336)
 Resources::Resources() {
+
+#ifdef A2TANGAR_HAT
     // Tangar a2mgr DllMain_Init + BASE_setCurrentDirectory1 (client 486534, 5A4988):
     // pin the process working directory to the executable directory before search_paths[0]
     // is captured during static initialization.
@@ -51,6 +53,7 @@ Resources::Resources() {
     if (!exe_dir.empty()) {
         FsSetCurrentDir(exe_dir.c_str());
     }
+#endif
 
     const std::string cwd = FsGetCurrentDir();
     this->AddPath(cwd.c_str());
@@ -765,7 +768,7 @@ FatEntry* ResBase::Find(FatEntry* node, const char* fname) {
 
 // 4ecb78 (client: 4f2028)
 FatEntry* ResBase::FindNext(FatEntry* node, const char** fpath) {
-    
+
     // 10.02.2026
     // fix for const char use
     char buf[256];
@@ -811,7 +814,7 @@ FatEntry* ResBase::TracePath(const char* fpath) {
             return node;
         }
 
-        if (node == nullptr) { 
+        if (node == nullptr) {
             break;
         }
 
@@ -849,7 +852,7 @@ void ResBase::AccumulateSize(FatEntry* node) {
         }
     } else if ((node->flags & FatEntryFlags::DIR_OR_DELETED_MASK) == FatEntryFlags::FLAG_DIRECTORY) {
         node->flags.is_deleted = 1;
-        
+
         uint32_t cnt = 0;
         while (cnt < node->size) {
             this->AccumulateSize(this->fat_data + node->offset + cnt);
@@ -964,7 +967,7 @@ FatEntry* ResBase::AppendEntry(FatEntry** pOldNode, const char* fname) {
     if (fndNode != nullptr) {
         this->AccumulateSize(fndNode);
     }
-    
+
     this->fat_size++;
 
     FatEntry *node = this->fat_data + (*pOldNode)->offset + (*pOldNode)->size;
@@ -1015,7 +1018,7 @@ void ResBase::ReadFromFile(BinaryFile* cfile, int32_t offset) {
     if (offset != -1) {
         cfile->Seek(offset, 0);
     }
-    
+
     cfile->Read(&this->root.magic, 4);
 
     if (this->root.magic != RES_ARCHIVE_MAGIC) {
@@ -1124,7 +1127,7 @@ FatInfo* ResBase::GetFatInfo(const char* fpath) {
     if (node == nullptr) {
         return nullptr;
     }
-    
+
     if (node->flags.is_substituted != 0) {
         return FATINFO_T1;
     }
@@ -1231,7 +1234,7 @@ int ResBase::GetSizedString(const char* fpath, const char* fname, const char* de
         throw std::runtime_error("UNKNOWN TYPE. CANT CONVERT");
         break;
     }
-    
+
     return strlen(out);
 }
 
@@ -1337,7 +1340,7 @@ void ResBase::SetString(const char* fpath, const char* fname, const char* str) {
     if (node->flags.value_type != FatEntryFlags::TYPE_STRING) {
         throw std::runtime_error("not a string associated with specified key");
     }
-    
+
     uint32_t ln = static_cast<uint32_t>(strlen(str) + 1);
     if (node->size < ln) {
         this->content_size += node->size;
