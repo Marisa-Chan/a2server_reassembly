@@ -447,6 +447,7 @@ VisInvBase::VisInvBase(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
     this->visible_rows = 0;
     this->visible_startref = nullptr;
     this->grid_source = nullptr;
+    this->anim_last_tick = GetTicksMs();
     this->InitGlowOffsets();
 }
 
@@ -559,6 +560,17 @@ void VisInvBase::TickCellAnims() {
     if (count >= total_cells) {
         count = total_cells;
     }
+    // Advance animation frames by elapsed time, not once per call/draw frame.
+    // The glow trail uses anim_frames[i] >> 1, so 60 ms per increment gives
+    // a ~120 ms visual frame interval (matching the tavern sparkle timing).
+    const uint32_t kAnimStepMs = 60;
+    uint32_t now = GetTicksMs();
+    uint32_t elapsed = now - this->anim_last_tick;
+    uint32_t steps = elapsed / kAnimStepMs;
+    if (steps > 0) {
+        this->anim_last_tick += steps * kAnimStepMs;
+    }
+
     this->has_anim_visible_cells = 0;
     for (int32_t i = 0; i < total_cells; i++) {
         if (i >= count) {
@@ -578,7 +590,7 @@ void VisInvBase::TickCellAnims() {
         if (entry == nullptr || !(entry->flg & 0x20)) {
             continue;
         }
-        this->anim_frames[i]++;
+        this->anim_frames[i] += steps;
         this->has_anim_visible_cells = 1;
     }
 }

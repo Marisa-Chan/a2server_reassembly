@@ -50,6 +50,7 @@ public:
     int32_t random_offsets1[1024];
     int32_t random_offsets2[1024];
     std::vector<uint32_t> anim_frames;
+    uint32_t anim_last_tick;
     int32_t has_anim_visible_cells;
 };
 
