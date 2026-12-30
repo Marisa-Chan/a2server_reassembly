@@ -141,6 +141,7 @@ public:
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b7562 (client: 4bbf2c)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b7412 (client: 4bbddc)
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4b777c (client: 4bc146)
+    virtual int32_t OnMouseWheel(uint32_t wparam, Point pos) override;
 
     virtual int32_t InsertItem(TokenEntry* entry, int32_t idx) override; // 4b790d (client: 4bc2d7)
     virtual TokenEntry* SplitItem(TokenEntry* entry, int32_t num) override; // 4b7a9f (client: 4bc469)
@@ -202,6 +203,7 @@ public:
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4b87ce (client: 4bd198)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4b87ad (client: 4bd177)
     virtual int32_t OnKeyDown(uint32_t wparam) override;
+    virtual int32_t OnMouseWheel(uint32_t wparam, Point pos) override;
 
     virtual int32_t InsertItem(TokenEntry* entry, int32_t idx) override; // 4b9ed0 (client: 4be8a0)
     virtual int32_t AppendItem(TokenEntry* entry) override; // 4b9ea0 (client: 4be870)

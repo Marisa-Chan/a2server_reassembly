@@ -1825,6 +1825,29 @@ int32_t VisShopShelfGrid::OnLButtonDown(uint32_t wparam, Point pos) {
 }
 
 
+// new: mouse wheel over the shelf scrolls it like the up/down arrows
+int32_t VisShopShelfGrid::OnMouseWheel(uint32_t wparam, Point pos) {
+    int32_t delta = (int16_t)(wparam >> 16);
+    if (delta == 0) {
+        return 0;
+    }
+
+    int32_t notches = (delta > 0) ? (delta / 120) : (-delta / 120);
+    for (int32_t i = 0; i < notches; i++) {
+        if (delta > 0) {
+            this->ScrollCellsBack();
+            this->ScrollCellsBack();
+        } else {
+            this->ScrollCellsForward();
+            this->ScrollCellsForward();
+        }
+        StopSfx(&this->snd_scroll.sample);
+        CSound::Play(this->snd_scroll);
+    }
+    return 1;
+}
+
+
 // 4b7433 (client: 4bbdfd)
 int32_t VisShopShelfGrid::OnWmUser(uint32_t wparam, Point pos) {
     VisShop* shop = this->shop;
@@ -2223,6 +2246,27 @@ int32_t VisShopBagGrid::OnLButtonDown(uint32_t wparam, Point pos) {
         return 1;
     }
     return VisInvExtBase::OnLButtonDown(wparam, pos);
+}
+
+
+// new: mouse wheel over the bag grid scrolls it like the up/down arrows
+int32_t VisShopBagGrid::OnMouseWheel(uint32_t wparam, Point pos) {
+    int32_t delta = (int16_t)(wparam >> 16);
+    if (delta == 0) {
+        return 0;
+    }
+
+    int32_t notches = (delta > 0) ? (delta / 120) : (-delta / 120);
+    for (int32_t i = 0; i < notches; i++) {
+        if (delta > 0) {
+            this->ScrollCellsBack();
+        } else {
+            this->ScrollCellsForward();
+        }
+        StopSfx(&this->snd_scroll.sample);
+        CSound::Play(this->snd_scroll);
+    }
+    return 1;
 }
 
 

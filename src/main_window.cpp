@@ -3021,6 +3021,17 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         g_mousept.ResetUserMsgTimer();
         break;
 
+    case WM_MOUSEWHEEL:
+        if (this->vis_root) {
+            const LPARAM scaled_lp = ScaleMouseLParam(lParam);
+            if (vis_root->MsgProc(message, wParam, scaled_lp) != 0) {
+                SetLogicalCursorPos(g_mousept.GetX(), g_mousept.GetY());
+            }
+        }
+
+        g_mousept.ResetUserMsgTimer();
+        break;
+
     case WM_LBUTTONDOWN:
         if (IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
@@ -3046,7 +3057,10 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     case WM_RBUTTONDOWN:
     case WM_RBUTTONUP:
     case WM_RBUTTONDBLCLK:
-        if (message == WM_RBUTTONDOWN && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
+    case WM_MBUTTONDOWN:
+    case WM_MBUTTONUP:
+    case WM_MBUTTONDBLCLK:
+        if ((message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN) && IsWindowedClientMode() && this->has_focus != 0 && g_mousept.GetSelectState() == 0) {
             this->ApplyCursorClip();
         }
         if (this->vis_root) {

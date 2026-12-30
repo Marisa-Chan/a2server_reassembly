@@ -780,6 +780,8 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
             msg = is_dblclk ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN;
         } else if (ev.button.button == SDL_BUTTON_RIGHT) {
             msg = is_dblclk ? WM_RBUTTONDBLCLK : WM_RBUTTONDOWN;
+        } else if (ev.button.button == SDL_BUTTON_MIDDLE) {
+            msg = is_dblclk ? WM_MBUTTONDBLCLK : WM_MBUTTONDOWN;
         } else {
             return PumpEventResult::kDispatched;
         }
@@ -793,6 +795,8 @@ PumpEventResult SdlPlatformPumpOneEvent(uint32_t* out_message, bool wait, bool d
             msg = WM_LBUTTONUP;
         } else if (ev.button.button == SDL_BUTTON_RIGHT) {
             msg = WM_RBUTTONUP;
+        } else if (ev.button.button == SDL_BUTTON_MIDDLE) {
+            msg = WM_MBUTTONUP;
         } else {
             return PumpEventResult::kDispatched;
         }

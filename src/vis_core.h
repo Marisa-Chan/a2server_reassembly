@@ -198,6 +198,10 @@ public:
     virtual int32_t OnRButtonDown(uint32_t wparam, Point pos); // 438880 (client: 43a600)
     virtual int32_t OnRButtonUp(uint32_t wparam, Point pos); // 438890 (client: 43a610)
     virtual int32_t OnRButtonDblClk(uint32_t wparam, Point pos); // 41ed90 (client: 4201b0)
+    virtual int32_t OnMButtonDown(uint32_t wparam, Point pos);
+    virtual int32_t OnMButtonUp(uint32_t wparam, Point pos);
+    virtual int32_t OnMButtonDblClk(uint32_t wparam, Point pos);
+    virtual int32_t OnMouseWheel(uint32_t wparam, Point pos);
     virtual int32_t OnKeyDown(uint32_t wparam); // 4388a0 (client: 43a620)
     virtual int32_t OnKeyUp(uint32_t wparam); // 41eda0 (client: 4201c0)
     virtual int32_t OnChar(uint32_t wparam); // 4388b0 (client: 43a630)
@@ -331,6 +335,7 @@ public:
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4de701 (client: 4e3082)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4defc7 (client: 4e3948)
     virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 4e3df0 (client: 4e9c20)
+    virtual int32_t OnMouseWheel(uint32_t wparam, Point pos) override;
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4df087 (client: 4e3a08)
 
     VisScrollBar(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, const char* hint); // 4dde6a (client: 4e27eb)
@@ -378,6 +383,7 @@ public:
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 4dc73f (client: 4e10c2)
     virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override; // 4dc832 (client: 4e11b5)
     virtual int32_t OnLButtonDblClk(uint32_t wparam, Point pos) override; // 4dc86b (client: 4e11ee)
+    virtual int32_t OnMouseWheel(uint32_t wparam, Point pos) override;
     virtual int32_t OnKeyDown(uint32_t wparam) override; // 4dc8f6 (client: 4e1279)
 
     virtual int32_t IsValidIndex(int32_t idx); // 4dc528 (client: 4e0eab)

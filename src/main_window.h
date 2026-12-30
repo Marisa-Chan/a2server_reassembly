@@ -362,6 +362,7 @@ int32_t GetAppQuitCode();
 inline bool IsInterruptMessage(uint32_t message) {
     return message == WM_QUIT || message == WM_CLOSE ||
            message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN ||
+           message == WM_MBUTTONDOWN ||
            message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
 }
 

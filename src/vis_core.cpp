@@ -324,6 +324,26 @@ int32_t CVisualObject::OnRButtonDblClk(uint32_t wparam, Point pos) {
     return 0;
 }
 
+// new: middle mouse button (message dispatched like the L/R button messages)
+int32_t CVisualObject::OnMButtonDown(uint32_t wparam, Point pos) {
+    return 0;
+}
+
+// new: middle mouse button (message dispatched like the L/R button messages)
+int32_t CVisualObject::OnMButtonUp(uint32_t wparam, Point pos) {
+    return 0;
+}
+
+// new: middle mouse button double-click (message dispatched like the L/R double-click messages)
+int32_t CVisualObject::OnMButtonDblClk(uint32_t wparam, Point pos) {
+    return 0;
+}
+
+// new: mouse wheel (wparam high word = wheel delta, see GET_WHEEL_DELTA_WPARAM)
+int32_t CVisualObject::OnMouseWheel(uint32_t wparam, Point pos) {
+    return 0;
+}
+
 // 4388a0 (client: 43a620)
 int32_t CVisualObject::OnKeyDown(uint32_t wparam) {
     return 0;
@@ -352,7 +372,7 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam)
         if (!res) {
             res = this->MsgProcOnChilds(msg, wparam, lparam);
         }
-    } else if ((msg >= WM_MOUSEMOVE && msg <= WM_RBUTTONDBLCLK) || msg == WM_USER) {
+    } else if ((msg >= WM_MOUSEMOVE && msg <= WM_MOUSEWHEEL) || msg == WM_USER) {
         if (this->cursor_over_obj) {
             res = this->cursor_over_obj->MsgProc(msg, wparam, lparam);
         } else {
@@ -386,6 +406,14 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam)
             res = this->OnRButtonUp(wp, mouse);
         } else if (msg == WM_RBUTTONDBLCLK) {
             res = this->OnRButtonDblClk(wp, mouse);
+        } else if (msg == WM_MBUTTONDOWN) {
+            res = this->OnMButtonDown(wp, mouse);
+        } else if (msg == WM_MBUTTONUP) {
+            res = this->OnMButtonUp(wp, mouse);
+        } else if (msg == WM_MBUTTONDBLCLK) {
+            res = this->OnMButtonDblClk(wp, mouse);
+        } else if (msg == WM_MOUSEWHEEL) {
+            res = this->OnMouseWheel(wp, mouse);
         } else if (msg == WM_USER) {
             res = this->OnWmUser(wp, mouse);
         }
@@ -399,7 +427,7 @@ int32_t CVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam)
 int32_t CVisualObject::MsgProcOnChilds(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     Point mouse(static_cast<int32_t>(lparam & 0xffff), static_cast<int32_t>((lparam >> 16) & 0xffff));
     bool isMouseEvent = false;
-    if ((msg >= WM_MOUSEMOVE && msg <= WM_RBUTTONDBLCLK) || msg == WM_USER) {
+    if ((msg >= WM_MOUSEMOVE && msg <= WM_MOUSEWHEEL) || msg == WM_USER) {
         isMouseEvent = true;
     }
 
@@ -1395,6 +1423,53 @@ int32_t VisScrollBar::OnLButtonDblClk(uint32_t wparam, Point pos) {
     return 0;
 }
 
+// new: mouse wheel over the scrollbar itself scrolls it like the track buttons
+int32_t VisScrollBar::OnMouseWheel(uint32_t wparam, Point pos) {
+    if (!this->parent || this->TestFlags(FLAG_ENABLED) == 0) {
+        return 0;
+    }
+
+    int32_t delta = (int16_t)(wparam >> 16);
+    if (delta == 0) {
+        return 0;
+    }
+
+    int32_t notches = (delta > 0) ? (delta / 120) : (-delta / 120);
+
+    Rect rt = this->ClientRectToScreen(this->rect);
+    if (rt.Height() > rt.Width()) {
+        // vertical scrollbar: each wheel notch scrolls by one step,
+        // same commands as the track clicks
+        for (int32_t i = 0; i < notches; i++) {
+            this->parent->MsgProc(delta > 0 ? VIS_MSG_SCROLL_UP : VIS_MSG_SCROLL_DOWN, this->id, 0);
+        }
+    } else {
+        // horizontal scrollbar: move the value by the button step (val_max/16)
+        int32_t step = this->val_max / 16;
+        if (step < 1) {
+            step = 1;
+        }
+        for (int32_t i = 0; i < notches; i++) {
+            if (delta > 0) {
+                if (this->val - step < 0) {
+                    this->val = 0;
+                } else {
+                    this->val -= step;
+                }
+            } else {
+                if (this->val + step > this->val_max) {
+                    this->val = this->val_max;
+                } else {
+                    this->val += step;
+                }
+            }
+            this->Redraw();
+            this->parent->MsgProc(VIS_MSG_SET_OPTION, this->id, this->val);
+        }
+    }
+    return 1;
+}
+
 
 // 4df087 (client: 4e3a08)
 int32_t VisScrollBar::OnKeyDown(uint32_t wparam) {
@@ -1622,6 +1697,24 @@ int32_t VisListBox::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     }
 
     return 0;
+}
+
+// new: mouse wheel over the list scrolls it via its attached scrollbar
+int32_t VisListBox::OnMouseWheel(uint32_t wparam, Point pos) {
+    int32_t delta = (int16_t)(wparam >> 16);
+    if (delta == 0 || this->scrollbox_id <= 0) {
+        return 0;
+    }
+
+    int32_t notches = (delta > 0) ? (delta / 120) : (-delta / 120);
+    for (int32_t i = 0; i < notches; i++) {
+        if (delta > 0) {
+            this->Up();
+        } else {
+            this->Down();
+        }
+    }
+    return 1;
 }
 
 // 4dc8a4 (client: 4e1227)
