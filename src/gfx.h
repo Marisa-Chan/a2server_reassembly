@@ -142,7 +142,7 @@ extern uint16_t g_colors_human_pals[16][16]; //65e230
 extern int32_t g_MessageColors; //660f80
 extern uint16_t g_ColorAddMask; //660f60
 
-extern uint32_t g_isLowMemory; //660f58
+//extern uint32_t g_isLowMemory; //660f58
 
 extern CGamePalette* g_TerPalettes[32]; //661018
 extern RGBQUAD g_human_pals_data[16][256]; //661118
@@ -605,4 +605,3 @@ public:
 public:
     CSpriteFont16a(const char* fname, int32_t _space); // 45fe02 (client: 463a16)
 };
-

@@ -1614,7 +1614,7 @@ void MainWindow::LoadData() {
         g_SoundSettings.music_allowed = 0;
     }
 
-    this->music_player = new MusicPlayer(g_isLowMemory == 0 ? 0xac000 : 0x56000);
+    this->music_player = new MusicPlayer(22050 * 2 * 2 * 10); // 10 sec of 22050
     this->music_player->SetVolume(g_SoundSettings.mus_pos);
 }
 

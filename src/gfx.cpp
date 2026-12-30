@@ -474,8 +474,6 @@ thread_local Rect g_clipRect; //659d08
 thread_local DrawSurfaceDesc g_selDrawBitmap; //659c98
 Rect g_ScreenSize; //65fb78
 
-uint32_t g_isLowMemory = 0; //660f58
-
 int32_t g_Shadows = 1; //62f880
 int32_t g_Animation = 1; //62f884
 int32_t g_Lightning = 1; //62f888
@@ -2331,8 +2329,6 @@ int BitmaskHighBound(uint32_t bm) {
 
 // 4538eb (client: 45752b)
 void CalculateBrightness() {
-    g_isLowMemory = 0;
-
     for (int32_t i = 1; i < 128; i++) {
         int32_t val = 0;
         for (int32_t j = 0; j < i; j++) {
@@ -2998,15 +2994,9 @@ void CGamePalette::SetPalette(RGBQUAD* rgb, uint32_t _count, int mode, int useCo
         for (int j = 1; j < 17; j++) {
             for (int i = 0; i < 256; i++) {
                 int r, g, b;
-                if (g_isLowMemory == 0) {
-                    r = rgb[i].rgbRed * j / 16;
-                    g = rgb[i].rgbGreen * j / 16;
-                    b = rgb[i].rgbBlue * j / 16;
-                } else {
-                    r = rgb[i].rgbRed * j / 18;
-                    g = rgb[i].rgbGreen * j / 18;
-                    b = rgb[i].rgbBlue * j / 18;
-                }
+                r = rgb[i].rgbRed * j / 16;
+                g = rgb[i].rgbGreen * j / 16;
+                b = rgb[i].rgbBlue * j / 16;
                 if (r < 0) {
                     r = 0;
                 } else if (r > 255) {
