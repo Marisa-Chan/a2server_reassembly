@@ -58,6 +58,7 @@ public:
 
     // VTable at 609088.
     virtual void Draw() override; // 406f1a (client: 406f89)
+    virtual const char* GetHint() override;
     virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 40c232 (client: 40c2b9)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 40c83f (client: 40c8c6)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 40c510 (client: 40c597)

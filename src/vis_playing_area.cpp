@@ -41,6 +41,7 @@
 #include "visibility.h"
 #include "take_damage.h"
 #include "vis_inventory.h"
+#include "vis_effects.h"
 #include "vis_shop.h"
 #include "vis_tavern.h"
 #include "vis_hat.h"
@@ -1701,6 +1702,33 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
 
                 ct->m_bSelectionDirty = 1;
+            }
+        }
+        break;
+
+        case UNKNOWN_AD: {
+            // Backwards-compatible extension container: legacy clients decode
+            // this as an ignored 2-dword packet. The variant lives in param1's
+            // high byte; unknown variants are ignored safely.
+            const int32_t param1 = packet_2dwords->param1;
+            switch (unknown_ad::GetVariant(param1)) {
+            case unknown_ad::effect_duration: {
+                uint16_t unit_id = unknown_ad::GetUnitId(param1);
+                uint8_t effect_type = unknown_ad::GetEffectType(param1);
+                uint32_t duration = static_cast<uint32_t>(packet_2dwords->param2) & 0xffffu;
+                CGameObject* ct = nullptr;
+                if (duration != 0 && MapLookup(this->objects, unit_id, ct) != 0) {
+                    int32_t idx = ct->FindEffectTimer(effect_type);
+                    if (idx >= 0) {
+                        ct->effect_timers[idx] =
+                            (static_cast<uint32_t>(effect_type) << 16) |
+                            0x80000000u | duration;
+                    }
+                }
+                break;
+            }
+            default:
+                break;
             }
         }
         break;
@@ -6004,6 +6032,9 @@ void VisPlayingArea::RenderWorldFrame() {
     if (child2 != nullptr && child2->HasAnimatingCells() != 0) {
         this->dirty_rect = local_rect;
     }
+    if (wnd->vis_effects != nullptr) {
+        wnd->vis_effects->AppendDirtyRect(this->dirty_rect);
+    }
     g_mousept.Update();
     // --- Игровая область: единственная точка диспетча CPU vs GPU.
     if (GfxGpuRenderingEnabled()) {
@@ -8041,6 +8072,17 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
         }
     }
     return 0;
+}
+
+const char* VisPlayingArea::GetHint() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd != nullptr && wnd->vis_effects != nullptr) {
+        const char* hint = wnd->vis_effects->GetHint();
+        if (hint != nullptr && hint[0] != '\0') {
+            return hint;
+        }
+    }
+    return CVisualObject::GetHint();
 }
 
 // 40bd34 (client: 40bdc1)

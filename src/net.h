@@ -173,7 +173,7 @@ enum PacketId : uint8_t {
     MAP_REVEAL           = 0xAA, // 0 = hide map, 1 = reveal map, 2 = victory
     VIEW_POSITION        = 0xAB, // initial camera position
     UNKNOWN_AC           = 0xAC,
-    UNKNOWN_AD           = 0xAD,
+    UNKNOWN_AD           = 0xAD, // legacy-ignored 2-dword packet; custom extensions (see unknown_ad)
     ANNOUNCEMENT         = 0xAE, // server-wide announcement text
     SERVER_SHUTDOWN      = 0xAF, // server is going down, drop the connection
     KILL_STAT            = 0xB3, // single monster kill-count entry
@@ -228,6 +228,37 @@ enum PacketId : uint8_t {
     SERVER_PLAYER_PROGRESS = 0xE4, // server->client: completed_circles, ascended, collected_treasures
 #endif
 };
+
+// Packet UNKNOWN_AD (0xAD) extension layout.
+// Legacy clients decode it as a 9-byte Packet2Dwords and silently ignore it in
+// ProcessPackets, so custom server/client extensions can reuse this packet.
+// The high byte of param1 selects the payload variant; remaining bytes are
+// variant-specific. Unknown variants are ignored by newer clients, which keeps
+// the door open for adding unrelated features under the same packet id.
+namespace unknown_ad {
+enum Variant : uint8_t {
+    effect_duration = 1, // param1: unit_id | (effect_type << 16) | (1 << 24); param2: remaining ticks
+};
+
+inline uint8_t GetVariant(int32_t param1) {
+    return static_cast<uint8_t>((static_cast<uint32_t>(param1) >> 24) & 0xffu);
+}
+
+inline uint16_t GetUnitId(int32_t param1) {
+    return static_cast<uint16_t>(static_cast<uint32_t>(param1) & 0xffffu);
+}
+
+inline uint8_t GetEffectType(int32_t param1) {
+    return static_cast<uint8_t>((static_cast<uint32_t>(param1) >> 16) & 0xffu);
+}
+
+inline int32_t MakeParam1(Variant variant, uint16_t unit_id, uint8_t effect_type) {
+    return static_cast<int32_t>(
+        (static_cast<uint32_t>(variant) << 24) |
+        (static_cast<uint32_t>(effect_type) << 16) |
+        static_cast<uint32_t>(unit_id));
+}
+} // namespace unknown_ad
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.
 // Server relays in the CHAT handler (server.cpp), client colors by it

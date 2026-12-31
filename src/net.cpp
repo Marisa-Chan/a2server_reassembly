@@ -3738,10 +3738,33 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
     packet.unit_id = unit->building_id;
     packet.effect_type = effect->typeId;
 
+    // Send the remaining duration as a separate legacy-ignored packet instead
+    // of extending PacketEffect: old clients read the fixed 4-byte effect
+    // packet and would desynchronize on trailing bytes.
+    auto send_duration = [&](Player* player) {
+        if (packet.id != EFFECT_HANG) {
+            return;
+        }
+        uint32_t duration = effect->spell_value;
+        if (duration == 0 || duration == 0xffff) {
+            return;
+        }
+        Packet2Dwords& duration_packet = g_Director->packets.packet_2dwords;
+        duration_packet.id = UNKNOWN_AD;
+        duration_packet.to_player_id = player->player_id;
+        duration_packet.param1 = unknown_ad::MakeParam1(
+            unknown_ad::effect_duration,
+            static_cast<uint16_t>(packet.unit_id),
+            static_cast<uint8_t>(packet.effect_type));
+        duration_packet.param2 = static_cast<int32_t>(duration);
+        this->QueuePacketSend(&duration_packet);
+    };
+
     auto send_or_mark = [&](Player* player) {
         packet.to_player_id = player->player_id;
         if (IsVisibleTo(unit->position, player)) {
             this->QueuePacketSend(&packet);
+            send_duration(player);
         } else if (packet.id >= EFFECT_HANG && packet.id <= EFFECT_GONE) {
             int32_t pid = player->player_id;
             if (0x10 <= pid && pid < 0x20) {

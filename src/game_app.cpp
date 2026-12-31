@@ -46,6 +46,7 @@
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
+#include "vis_effects.h"
 #endif
 #include "patch/config_new.h"
 #include "patch/crash_filter.h"
@@ -771,6 +772,7 @@ int32_t GameApp::InitInstance() {
     g_CmdTimeout = g_Cli.timeout_ms;
 
 #ifdef A2CLIENT
+    g_VisEffectsEnabled = g_Cli.show_effects;
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
     // an auto-updater or settings-triggered self-restart ("-delay ...").
     if (g_Cli.delay_ms > 0) {

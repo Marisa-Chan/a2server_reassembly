@@ -24,6 +24,7 @@ class VisCharSelect;
 class VisConnectionDlg;
 class VisCredits;
 class VisDropGold;
+class VisEffects;
 class VisFameDocument;
 class VisFameHall;
 class VisGlobalMap;
@@ -598,6 +599,7 @@ public:
     VisSideStatus* vis_sidestatus = nullptr;
     VisBagInventory* vis_invtype1 = nullptr;
     VisSpellBook* vis_spellbook = nullptr;
+    VisEffects* vis_effects = nullptr;
     VisGlobalMap* vis_globalmap = nullptr;
     VisMainMenu* vis_mainmenu = nullptr;
     VisShop* vis_shop = nullptr;

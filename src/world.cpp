@@ -2462,6 +2462,9 @@ void World::ScriptOP_0x1e(TriggerAction* action) {
     for (Effect* effect : action->unit->_effects) {
         if (effect->itemDataID == action->data[0]) {
             effect->spell_value = action->data[1];
+            if (effect->itemDataID != 0) {
+                g_Director->net_main.BroadcastEffect(effect, action->unit, 0);
+            }
         }
     }
 }

@@ -158,6 +158,7 @@ enum MapChildId {
     MAP_CHILD_TIPS_DIALOG = 17,
     MAP_CHILD_QUEST_STATUS = 19, // shared with the hat-session panel below
     MAP_CHILD_HAT_SESSION = 19,
+    MAP_CHILD_VIS_EFFECTS = 20, // player active-effects HUD overlay
     MAP_CHILD_CHAT_LINE = 1200, // VisChatBar input strip; not part of the shifted range
 };
 

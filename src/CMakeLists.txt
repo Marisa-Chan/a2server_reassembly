@@ -291,6 +291,7 @@ set(A2_CLIENT_SOURCES
   take_damage.cpp
   vis_char.cpp
   vis_core.cpp
+  vis_effects.cpp
   vis_fame.cpp
   vis_hat.cpp
   vis_inventory.cpp

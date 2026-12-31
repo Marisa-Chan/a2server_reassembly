@@ -348,6 +348,11 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
         out->original_menu = true;
         return true;
     }
+    if (k == "showeffects") {
+        WarnUnexpectedValue(tok, "-showeffects", out);
+        out->show_effects = true;
+        return true;
+    }
     if (k == "a1_style" || k == "a1-style") {
         WarnUnexpectedValue(tok, "-a1_style", out);
         out->a1_style = true;
@@ -645,6 +650,7 @@ void PrintCliUsage(FILE* stream) {
         "  --res:<W>x<H>              Set custom screen resolution (also --res=<W>x<H>)\n"
         "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl3)\n"
         "  -original_menu             Use the original retail main menu\n"
+        "  -showeffects               Show active spell effects HUD overlay\n"
         "  -a1_style                  Enable all Allods 1 look-and-feel options (global preset)\n"
         "  -a1_cursors[=true|false]   Use Allods 1 mouse pointers\n"
         "  -a1_interface[=true|false] Use Allods 1 HUD, shop, tavern & chargen chrome\n"
