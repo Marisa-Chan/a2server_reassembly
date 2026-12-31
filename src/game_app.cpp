@@ -1,6 +1,7 @@
 #include "game_app.h"
 #include "director.h"
 #include "cli.h"
+#include "config.h"
 #include "perf.h"
 #ifdef A2CLIENT
 #include "patch/client_config.h"
@@ -46,7 +47,9 @@
 #include "gameplay.h"
 #include "vis_playing_area.h"
 #include "vis_net.h"
+#if A2_ENABLE_EFFECTS_HUD
 #include "vis_effects.h"
+#endif
 #endif
 #include "patch/config_new.h"
 #include "patch/crash_filter.h"
@@ -673,6 +676,7 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
+#if A2_ENABLE_EFFECTS_HUD
             } else if ((StrFind(lowered, "send_effect_duration") == 0 || StrFind(lowered, "sendeffectduration") == 0) && section_name == "settings") {
                 if (value_lowered == "on" || value_lowered == "yes" || value_lowered == "y" || value_lowered == "true" || value_lowered == "1") {
                     g_Director->server_config.send_effect_duration = true;
@@ -681,6 +685,7 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
+#endif
             } else {
                 return line_num;
             }
@@ -780,10 +785,12 @@ int32_t GameApp::InitInstance() {
     g_CmdTimeout = g_Cli.timeout_ms;
 
 #ifdef A2CLIENT
+#if A2_ENABLE_EFFECTS_HUD
     g_VisEffectsEnabled = g_Cli.show_effects;
     g_VisEffectsPosition = g_Cli.show_effects_position;
     g_VisEffectsOrientation = g_Cli.show_effects_orientation;
     g_VisEffectsAlign = g_Cli.show_effects_align;
+#endif
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
     // an auto-updater or settings-triggered self-restart ("-delay ...").
     if (g_Cli.delay_ms > 0) {

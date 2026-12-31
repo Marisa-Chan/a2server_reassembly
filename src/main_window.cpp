@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "config.h"
 #include "director.h"
 #include "cli.h"
 #include "sdl_platform.h"
@@ -51,7 +52,9 @@
 #include "vis_menu.h"
 #include "vis_char.h"
 #include "vis_inventory.h"
+#if A2_ENABLE_EFFECTS_HUD
 #include "vis_effects.h"
+#endif
 #include "vis_shop.h"
 #include "vis_tavern.h"
 #include "vis_town.h"
@@ -1362,7 +1365,9 @@ void MainWindow::ClearVisualTree() {
     this->vis_map_context->RemoveChild(this->vis_spellbook);
     this->vis_map_context->RemoveChild(this->vis_dropgold);
     this->vis_map_context->RemoveChild(this->vis_1200);
+#if A2_ENABLE_EFFECTS_HUD
     this->vis_map_context->RemoveChild(this->vis_effects);
+#endif
     this->vis_map_context->DestroyAllChilds();
 
     // Free any transient popup screens still open at shutdown.
@@ -1417,8 +1422,10 @@ void MainWindow::ClearVisualTree() {
     this->vis_map_context = nullptr;
     delete this->vis_invtype1;
     delete this->vis_spellbook;
+#if A2_ENABLE_EFFECTS_HUD
     delete this->vis_effects;
     this->vis_effects = nullptr;
+#endif
     delete this->vis_shop;
     delete this->vis_shopdruid;
     delete this->vis_shopkaarg;
@@ -1566,8 +1573,10 @@ void MainWindow::CreateUI() {
     this->vis_spellbook = new VisSpellBook(MAP_CHILD_SPELL_BOOK, 0, this->vis_map_context->GetRect().bottom - 90, g_ScreenSize.right - 160, this->vis_map_context->GetRect().bottom);
     this->vis_spellbook->MsgProc(VIS_MSG_SHORTCUT_RELEASE, 0, 0);
 
+#if A2_ENABLE_EFFECTS_HUD
     this->vis_effects = new VisEffects(this->vis_map_context);
     this->vis_map_context->AddChild(this->vis_effects);
+#endif
 
     this->vis_shop = new VisShop(1000, vis_scr_rect.left, vis_scr_rect.top, vis_scr_rect.right, vis_scr_rect.bottom);
     this->vis_shopdruid = new VisShopDruid(1000, vis_scr_rect.left, vis_scr_rect.top, vis_scr_rect.right, vis_scr_rect.bottom);

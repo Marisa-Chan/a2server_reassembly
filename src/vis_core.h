@@ -2,6 +2,7 @@
 #define VISUALOBJ_H
 
 #include <array>
+#include "config.h"
 #include "core/win_ui_compat.h"
 #include "core/vec_util.h"
 #include "core/str_util.h"
@@ -158,7 +159,9 @@ enum MapChildId {
     MAP_CHILD_TIPS_DIALOG = 17,
     MAP_CHILD_QUEST_STATUS = 19, // shared with the hat-session panel below
     MAP_CHILD_HAT_SESSION = 19,
+#if A2_ENABLE_EFFECTS_HUD
     MAP_CHILD_VIS_EFFECTS = 20, // player active-effects HUD overlay
+#endif
     MAP_CHILD_CHAT_LINE = 1200, // VisChatBar input strip; not part of the shifted range
 };
 

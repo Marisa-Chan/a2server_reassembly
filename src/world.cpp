@@ -4,6 +4,7 @@
 #include <ctime>
 
 #include "core/platform_compat.h"
+#include "config.h"
 #include "world.h"
 
 #include "building.h"
@@ -2462,9 +2463,11 @@ void World::ScriptOP_0x1e(TriggerAction* action) {
     for (Effect* effect : action->unit->_effects) {
         if (effect->itemDataID == action->data[0]) {
             effect->spell_value = action->data[1];
+#if A2_ENABLE_EFFECTS_HUD
             if (effect->itemDataID != 0) {
                 g_Director->net_main.BroadcastEffect(effect, action->unit, 0);
             }
+#endif
         }
     }
 }

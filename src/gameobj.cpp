@@ -1,4 +1,5 @@
 #include "constants.h"
+#include "config.h"
 #include "director.h"
 #include "core/math.h"
 #include "core/treasures.h"
@@ -353,7 +354,11 @@ int32_t CGameObject::GetDirTo(int32_t x, int32_t y) {
 // 462405 (client: 46600b)
 int32_t CGameObject::FindEffectTimer(int32_t effect_id) {
     for (int32_t i = 0; i < IntSize(this->effect_timers); i++) {
+#if A2_ENABLE_EFFECTS_HUD
         if (((this->effect_timers[i] >> 16) & 0x7fffu) == effect_id) {
+#else
+        if ((this->effect_timers[i] >> 16) == effect_id) {
+#endif
             return i;
         }
     }
@@ -3567,7 +3572,11 @@ void CUnit::UpdateTransientVisualElements() {
     for (int32_t i = 0; i < IntSize(this->effect_timers);) {
         uint32_t effect = this->effect_timers[i];
         uint16_t effect_timer = (uint16_t)effect;
+#if A2_ENABLE_EFFECTS_HUD
         uint32_t effect_type = (effect >> 16) & 0x7fffu;
+#else
+        uint32_t effect_type = effect >> 16;
+#endif
 
         switch (effect_type) {
         case 0x10:

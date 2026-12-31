@@ -1,4 +1,8 @@
 #pragma once
+
+#include "config.h"
+
+#if A2_ENABLE_EFFECTS_HUD
 #include <vector>
 #include "vis_core.h"
 
@@ -68,3 +72,5 @@ private:
     VisPlayingArea* area_;
     Rect last_rect_;
 };
+
+#endif // A2_ENABLE_EFFECTS_HUD

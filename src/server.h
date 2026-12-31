@@ -8,6 +8,7 @@
 #include "core/vec_util.h"
 #include "core/list_util.h"
 #include "core/datetime.h"
+#include "config.h"
 #include "map_stuff.h"
 #include "token.h"
 
@@ -387,7 +388,9 @@ struct ServerConfig {
     int32_t treasure_probability;
 //#endif
     bool astar_pathfinding;
+#if A2_ENABLE_EFFECTS_HUD
     bool send_effect_duration; // send UNKNOWN_AD effect duration packets to clients
+#endif
 
     ServerConfig(); // 4f6fc9 (client: 4f8107)
 };

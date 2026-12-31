@@ -22,6 +22,7 @@
 #include "server_state.h"
 #include "tangar_log.h"
 #include "../core/parse_util.h"
+#include "../config.h"
 
 #include "../director.h"
 #include "../game_app.h"
@@ -215,12 +216,14 @@ int ReadConfigInternal(const char* filename, bool is_root)
         g_Director->SetBaseDirFromConfigPath(filename);
         // A* pathfinding is on by default
         g_Director->server_config.astar_pathfinding = true;
+#if A2_ENABLE_EFFECTS_HUD
         // Effect duration packets: enabled by default in client-hosted mode,
         // disabled by default on dedicated servers.
 #ifdef A2CLIENT
         g_Director->server_config.send_effect_duration = true;
 #else
         g_Director->server_config.send_effect_duration = false;
+#endif
 #endif
 #ifdef A2TANGAR_HAT
         // set defaults
@@ -694,6 +697,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
                     } else {
                         return lnid;
                     }
+#if A2_ENABLE_EFFECTS_HUD
                 } else if (parameter == "send_effect_duration" || parameter == "sendeffectduration") {
                     std::string mode = ToLower(Trim(value));
                     if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
@@ -703,6 +707,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
                     } else {
                         return lnid;
                     }
+#endif
 #ifndef A2TANGAR_HAT
                 // Retail server.cfg compatibility: keys the stock ParseConfig read
                 // from [settings]. Tangar treats them as obsolete.

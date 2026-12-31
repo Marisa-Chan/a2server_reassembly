@@ -5,6 +5,7 @@
 // lighting, unit selection and order issue, and world-state packet processing
 // (VisPlayingArea, ex BigStruct2). Extracted from gameplay.{h,cpp}.
 #pragma once
+#include "config.h"
 #include "core/str_util.h"
 #include "core/geom.h"
 #include "core/vec_util.h"
@@ -58,7 +59,9 @@ public:
 
     // VTable at 609088.
     virtual void Draw() override; // 406f1a (client: 406f89)
+#if A2_ENABLE_EFFECTS_HUD
     virtual const char* GetHint() override;
+#endif
     virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override; // 40c232 (client: 40c2b9)
     virtual int32_t OnMouseMove(uint32_t wparam, Point pos) override; // 40c83f (client: 40c8c6)
     virtual int32_t OnLButtonDown(uint32_t wparam, Point pos) override; // 40c510 (client: 40c597)

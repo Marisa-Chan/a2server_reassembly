@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "config.h"
+
 struct CliOptions {
     // --- Common (client & server) ---
     bool help = false;              // -h, --help, -?
@@ -39,10 +41,12 @@ struct CliOptions {
     uint32_t delay_ms = 0;          // valid: 1..60000
 
     bool original_menu = false;     // -original_menu, --original-menu
+#if A2_ENABLE_EFFECTS_HUD
     bool show_effects = false;      // -showeffects (active spell effects overlay)
     int32_t show_effects_position = 0;    // 0=top, 1=bottom, 2=left, 3=right
     int32_t show_effects_orientation = 0; // 0=horizontal, 1=vertical
     int32_t show_effects_align = 0;       // 0=left/top, 1=center, 2=right/bottom
+#endif
     bool a1_style = false;          // -a1_style, --a1-style (master preset)
     int8_t a1_cursors = -1;         // -a1_cursors[=true|false] (-1 = unset)
     int8_t a1_interface = -1;       // -a1_interface[=true|false]

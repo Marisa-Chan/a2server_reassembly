@@ -1,4 +1,5 @@
 ﻿#include "net.h"
+#include "config.h"
 
 #include <cmath>
 #include <cstring>
@@ -3738,6 +3739,7 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
     packet.unit_id = unit->building_id;
     packet.effect_type = effect->typeId;
 
+#if A2_ENABLE_EFFECTS_HUD
     // Send the remaining duration as a separate legacy-ignored packet instead
     // of extending PacketEffect: old clients read the fixed 4-byte effect
     // packet and would desynchronize on trailing bytes.
@@ -3762,12 +3764,15 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
         duration_packet.param2 = static_cast<int32_t>(duration);
         this->QueuePacketSend(&duration_packet);
     };
+#endif
 
     auto send_or_mark = [&](Player* player) {
         packet.to_player_id = player->player_id;
         if (IsVisibleTo(unit->position, player)) {
             this->QueuePacketSend(&packet);
+#if A2_ENABLE_EFFECTS_HUD
             send_duration(player);
+#endif
         } else if (packet.id >= EFFECT_HANG && packet.id <= EFFECT_GONE) {
             int32_t pid = player->player_id;
             if (0x10 <= pid && pid < 0x20) {

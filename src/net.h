@@ -11,6 +11,7 @@
 #include "core/map_util.h"
 #include "core/settings_store.h"
 #include "core/sync_event.h"
+#include "config.h"
 
 
 class AreaEffect;
@@ -173,7 +174,11 @@ enum PacketId : uint8_t {
     MAP_REVEAL           = 0xAA, // 0 = hide map, 1 = reveal map, 2 = victory
     VIEW_POSITION        = 0xAB, // initial camera position
     UNKNOWN_AC           = 0xAC,
+#if A2_ENABLE_EFFECTS_HUD
     UNKNOWN_AD           = 0xAD, // legacy-ignored 2-dword packet; custom extensions (see unknown_ad)
+#else
+    UNKNOWN_AD           = 0xAD,
+#endif
     ANNOUNCEMENT         = 0xAE, // server-wide announcement text
     SERVER_SHUTDOWN      = 0xAF, // server is going down, drop the connection
     KILL_STAT            = 0xB3, // single monster kill-count entry
@@ -229,6 +234,7 @@ enum PacketId : uint8_t {
 #endif
 };
 
+#if A2_ENABLE_EFFECTS_HUD
 // Packet UNKNOWN_AD (0xAD) extension layout.
 // Legacy clients decode it as a 9-byte Packet2Dwords and silently ignore it in
 // ProcessPackets, so custom server/client extensions can reuse this packet.
@@ -259,6 +265,7 @@ inline int32_t MakeParam1(Variant variant, uint16_t unit_id, uint8_t effect_type
         static_cast<uint32_t>(unit_id));
 }
 } // namespace unknown_ad
+#endif // A2_ENABLE_EFFECTS_HUD
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.
 // Server relays in the CHAT handler (server.cpp), client colors by it

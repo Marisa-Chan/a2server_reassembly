@@ -1,4 +1,5 @@
 #pragma once
+#include "config.h"
 #include "core/win_ui_compat.h"
 #include <memory>
 #include "core/app_events.h"
@@ -24,7 +25,9 @@ class VisCharSelect;
 class VisConnectionDlg;
 class VisCredits;
 class VisDropGold;
+#if A2_ENABLE_EFFECTS_HUD
 class VisEffects;
+#endif
 class VisFameDocument;
 class VisFameHall;
 class VisGlobalMap;
@@ -599,7 +602,9 @@ public:
     VisSideStatus* vis_sidestatus = nullptr;
     VisBagInventory* vis_invtype1 = nullptr;
     VisSpellBook* vis_spellbook = nullptr;
+#if A2_ENABLE_EFFECTS_HUD
     VisEffects* vis_effects = nullptr;
+#endif
     VisGlobalMap* vis_globalmap = nullptr;
     VisMainMenu* vis_mainmenu = nullptr;
     VisShop* vis_shop = nullptr;

@@ -33,6 +33,7 @@
 #include "unit_list.h"
 #include "buildings_list.h"
 #include "packet.h"
+#include "config.h"
 #include "item.h"
 #include "player_file.h"
 #include "world.h"
@@ -41,7 +42,9 @@
 #include "visibility.h"
 #include "take_damage.h"
 #include "vis_inventory.h"
+#if A2_ENABLE_EFFECTS_HUD
 #include "vis_effects.h"
+#endif
 #include "vis_shop.h"
 #include "vis_tavern.h"
 #include "vis_hat.h"
@@ -1706,6 +1709,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         }
         break;
 
+#if A2_ENABLE_EFFECTS_HUD
         case UNKNOWN_AD: {
             // Backwards-compatible extension container: legacy clients decode
             // this as an ignored 2-dword packet. The variant lives in param1's
@@ -1732,6 +1736,7 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
         }
         break;
+#endif
 
         case EFFECT_MULTI_TARGET: {
             // client 40dac9: gated on scenario.
@@ -6032,9 +6037,11 @@ void VisPlayingArea::RenderWorldFrame() {
     if (child2 != nullptr && child2->HasAnimatingCells() != 0) {
         this->dirty_rect = local_rect;
     }
+#if A2_ENABLE_EFFECTS_HUD
     if (wnd->vis_effects != nullptr) {
         wnd->vis_effects->AppendDirtyRect(this->dirty_rect);
     }
+#endif
     g_mousept.Update();
     // --- Игровая область: единственная точка диспетча CPU vs GPU.
     if (GfxGpuRenderingEnabled()) {
@@ -8074,6 +8081,7 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
     return 0;
 }
 
+#if A2_ENABLE_EFFECTS_HUD
 const char* VisPlayingArea::GetHint() {
     MainWindow* wnd = GetMainWindow();
     if (wnd != nullptr && wnd->vis_effects != nullptr) {
@@ -8084,6 +8092,7 @@ const char* VisPlayingArea::GetHint() {
     }
     return CVisualObject::GetHint();
 }
+#endif
 
 // 40bd34 (client: 40bdc1)
 void VisPlayingArea::UpdateWorld() {

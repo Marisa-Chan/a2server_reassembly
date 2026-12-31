@@ -1,4 +1,5 @@
 #include "effect.h"
+#include "config.h"
 #include "director.h"
 
 #include <cmath>
@@ -228,10 +229,12 @@ void Effect::RemoveFromUnit(Unit* unit) {
             if (existing->itemDataID != spell::poison_cloud) {
                 existing->ApplyToUnit(unit);
             }
+#if A2_ENABLE_EFFECTS_HUD
             if (existing->itemDataID != 0) {
                 // Refresh the client-side effect timer with the updated duration.
                 g_Director->net_main.BroadcastEffect(existing, unit, 0);
             }
+#endif
         }
     }
     g_Director->net_main.SendUnitUpdate(unit, nullptr, unit->item_op_dirty_flags, EQUIP_SLOTS_ALL, 0, 0);

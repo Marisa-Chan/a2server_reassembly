@@ -2664,10 +2664,12 @@ ServerConfig::ServerConfig() {
     this->arena_time_limit = 0x7fffffff;
     this->treasure_probability = 100;
     this->astar_pathfinding = false;
+#if A2_ENABLE_EFFECTS_HUD
 #ifdef A2CLIENT
     this->send_effect_duration = true;
 #else
     this->send_effect_duration = false;
+#endif
 #endif
 }
 

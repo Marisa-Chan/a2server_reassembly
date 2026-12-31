@@ -1,3 +1,6 @@
+#include "config.h"
+
+#if A2_ENABLE_EFFECTS_HUD
 #include "vis_effects.h"
 
 #include "vis_playing_area.h"
@@ -464,3 +467,5 @@ const char* VisEffects::GetHint() {
              range_str.c_str(), power_str.c_str(), vals_str.c_str());
     return g_HintBuf;
 }
+
+#endif // A2_ENABLE_EFFECTS_HUD

@@ -1,4 +1,5 @@
 #include "cli.h"
+#include "config.h"
 
 #include <cctype>
 #include <cerrno>
@@ -153,7 +154,9 @@ ParsedToken SplitOptionToken(const char* raw) {
             {"timeout", 7, true},
             {"delay", 5, true},
             {"protocol", 8, true},
+#if A2_ENABLE_EFFECTS_HUD
             {"showeffects", 11, true},
+#endif
         };
         for (const LegacyPrefix& lp : kLegacyPrefixes) {
             if (body.size() > lp.len && StartsWithCaseInsensitive(body, lp.name)) {
@@ -349,6 +352,7 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
         out->original_menu = true;
         return true;
     }
+#if A2_ENABLE_EFFECTS_HUD
     if (k == "showeffects") {
         out->show_effects = true;
         std::string val_str;
@@ -399,6 +403,7 @@ bool ParseClientOption(int32_t argc, const char* const* argv, int32_t* index, co
         }
         return true;
     }
+#endif
     if (k == "a1_style" || k == "a1-style") {
         WarnUnexpectedValue(tok, "-a1_style", out);
         out->a1_style = true;
@@ -696,8 +701,10 @@ void PrintCliUsage(FILE* stream) {
         "  --res:<W>x<H>              Set custom screen resolution (also --res=<W>x<H>)\n"
         "  -presenter <name>          Video presenter (auto, opengl, d3d11, d3d12, vulkan, software, rawgl3)\n"
         "  -original_menu             Use the original retail main menu\n"
+#if A2_ENABLE_EFFECTS_HUD
         "  -showeffects[=<poa>]       Show active spell effects HUD overlay\n"
         "                             <poa>: position 0..3, orientation 0..1, alignment 0..2\n"
+#endif
         "  -a1_style                  Enable all Allods 1 look-and-feel options (global preset)\n"
         "  -a1_cursors[=true|false]   Use Allods 1 mouse pointers\n"
         "  -a1_interface[=true|false] Use Allods 1 HUD, shop, tavern & chargen chrome\n"
