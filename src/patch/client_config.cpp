@@ -63,6 +63,7 @@ static int8_t cfg_a1_music_intro = -1;
 static int8_t cfg_a1_music = 2; // -1 = inherit, 0 = off, 1 = a1, 2 = mix
 bool autoupdate = true;
 bool rclick_deselect = true;
+bool mission_dialogs = true;
 bool map_edge = false;
 bool g_altchat = false;
 int32_t z_softcore = 0; // 0=off, 1=force softcore, 2=force sandbox (no config parse in a2mgr)
@@ -270,6 +271,8 @@ void Parse2x(std::ifstream& f) {
             autoupdate = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "rclick_deselect") {
             rclick_deselect = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
+        } else if (cmd[0] == "mission_dialogs") {
+            mission_dialogs = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd[0] == "map_edge") {
             map_edge = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd.size() == 2 && cmd[0].compare(0, 6, "alias:") == 0) {
@@ -348,6 +351,8 @@ void Parse1x(std::ifstream& f) {
             autoupdate = StrToBool(val);
         } else if (prm == "rclick_deselect") {
             rclick_deselect = StrToBool(val);
+        } else if (prm == "mission_dialogs") {
+            mission_dialogs = StrToBool(val);
         } else if (prm == "map_edge") {
             map_edge = StrToBool(val);
         }
@@ -563,6 +568,7 @@ void LoadFromStore(const SettingsStore& store) {
     store.GetBool("g_altchat", g_altchat);
     store.GetBool("autoupdate", autoupdate);
     store.GetBool("rclick_deselect", rclick_deselect);
+    store.GetBool("mission_dialogs", mission_dialogs);
     store.GetBool("map_edge", map_edge);
 
     store.GetBool("a1_style", a1_style);
@@ -626,6 +632,7 @@ void SaveToStore(SettingsStore& store) {
     store.SetBool("g_altchat", g_altchat);
     store.SetBool("autoupdate", autoupdate);
     store.SetBool("rclick_deselect", rclick_deselect);
+    store.SetBool("mission_dialogs", mission_dialogs);
     store.SetBool("map_edge", map_edge);
 
     store.SetBool("a1_style", a1_style);

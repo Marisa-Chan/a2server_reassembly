@@ -5,6 +5,7 @@
 #include "game_app.h"
 #include "gfx.h"
 #include "main_window.h"
+#include "patch/client_config.h"
 #include "patch/locale.h"
 #include "vis_core.h"
 
@@ -154,11 +155,9 @@ public:
 
 } // namespace
 
-void LoadSigns() {
-    s_signs.clear();
-
+static void ParseSignsFile(const char* path) {
     ResArchiveFile f;
-    if (!f.Open(tangar_locale::signs, BinaryFile::kRead)) {
+    if (!f.Open(path, BinaryFile::kRead)) {
         return;
     }
 
@@ -209,6 +208,16 @@ void LoadSigns() {
     }
 
     FlushEntry(current_id, current_title, current_lines);
+}
+
+void LoadSigns() {
+    s_signs.clear();
+
+    const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+    char camp_path[128];
+    snprintf(camp_path, sizeof(camp_path), "campaign_a2\\locale\\%s\\signs.txt", lang);
+    ParseSignsFile(camp_path);
+    ParseSignsFile(tangar_locale::signs);
 }
 
 void FreeSigns() {

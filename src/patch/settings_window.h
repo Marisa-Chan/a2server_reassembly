@@ -54,6 +54,7 @@ private:
         bool scroll_touched = false;
         uint32_t orig_scroll_intv = 25;
         bool rclick_deselect = true;
+        bool mission_dialogs = true;
         bool g_altchat = false;
         int32_t tips_mode = 1;
         int32_t clan_names = 1;

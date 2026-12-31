@@ -964,10 +964,32 @@ void World::ProcessTick(PlayersList* players) {
 
 // 5b0724 (client: 57e894)
 void World::ProcessTriggers() {
+#ifndef A2CLIENT
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && g_Director->campaign.in_mission) {
+        bool has_human_in_world = false;
+        if (g_Director->players != nullptr) {
+            for (Player* p : g_Director->players->list) {
+                if (p != nullptr && p->is_ai == 0 && p->is_in_world != 0 && p->main_unit != nullptr) {
+                    has_human_in_world = true;
+                    break;
+                }
+            }
+        }
+        if (!has_human_in_world) {
+            return;
+        }
+    }
+#endif
     this->trigger_variables[999] += 1;
     this->EvaluateTriggerChecks();
     this->ExecuteTriggerActions();
     this->action_list.clear();
+#ifndef A2CLIENT
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && g_Director->campaign.scenario_dirty) {
+        g_Director->campaign.scenario_dirty = false;
+        g_Director->net_main.SendScenarioState(nullptr);
+    }
+#endif
 }
 
 // Evaluate map triggers and run their actions when all conditions pass.
@@ -1066,6 +1088,12 @@ void World::CastSelfHealOrBuff(Unit* unit) {
 // eligible unit when target is null). If no target is found the caster idles.
 // 5a85f4 (client: 576764) - Set up autobuff cast action for caster.
 void World::BeginAutobuffCast(Unit* caster, Unit* target, Spell* spell) {
+    if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() && g_Director->campaign.is_city) {
+        if (caster != nullptr && caster->ai_state != nullptr) {
+            caster->ai_state->cast_action = UnitAiState::ACTION_NONE;
+        }
+        return;
+    }
     // target->ai_state may be null (or target may be a Building) - treat as unavailable when invalid
     if (target != nullptr) {
         if (!target->IsUnit()) {
@@ -1854,6 +1882,11 @@ int32_t World::ShouldAutobuff(Unit* caster, Unit* target) {
 // Autobuff handler: pick and cast healing/buff spells on self or allies.
 // 5a7b44 (client: 575cb4) - Autobuff handler: pick and cast buff spells on self or allies.
 void World::DoAutobuff(Unit* unit) {
+    if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() && g_Director->campaign.is_city) {
+        unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
+        return;
+    }
+
     if (unit->mp < 5) {
         unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
         return;
@@ -2071,6 +2104,84 @@ void World::DoAutobuff(Unit* unit) {
     unit->ai_state->cast_action = UnitAiState::ACTION_NONE;
 }
 
+namespace {
+
+Player* ResolveCampaignHeroPlayer(uint8_t slot) {
+    if (g_Director == nullptr || g_Director->players == nullptr || slot == 0) {
+        return nullptr;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    Player* main_pl = nullptr;
+    std::vector<Player*> others;
+
+    for (Player* p : g_Director->players->list) {
+        if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0 || p->main_unit == nullptr) {
+            continue;
+        }
+        bool is_main = (rt.main_player_id != 0 && p->player_id == rt.main_player_id);
+        if (is_main && main_pl == nullptr) {
+            main_pl = p;
+        } else {
+            others.push_back(p);
+        }
+    }
+
+    if (main_pl == nullptr) {
+        if (others.empty()) {
+            return nullptr;
+        }
+        main_pl = others[0];
+        others.erase(others.begin());
+        rt.main_player_id = main_pl->player_id;
+    }
+
+    if (slot == 1) {
+        return main_pl;
+    }
+    size_t idx = static_cast<size_t>(slot - 2);
+    if (idx < others.size()) {
+        return others[idx];
+    }
+    return main_pl;
+}
+
+bool ResolveCampaignDynamicOperands(TriggerAction* op) {
+    if (op == nullptr || g_Director == nullptr || g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
+        return true;
+    }
+    if (op->dynamic_unit_slot != 0) {
+        Player* p = ResolveCampaignHeroPlayer(op->dynamic_unit_slot);
+        if (p == nullptr || p->main_unit == nullptr) {
+            return false;
+        }
+        op->unit = p->main_unit;
+    }
+    if (op->dynamic_multi_unit_slot != 0) {
+        Player* p = ResolveCampaignHeroPlayer(op->dynamic_multi_unit_slot);
+        if (p == nullptr || p->main_unit == nullptr) {
+            return false;
+        }
+        op->multi = p->main_unit;
+    }
+    if (op->dynamic_player_self != 0) {
+        Player* p = ResolveCampaignHeroPlayer(1);
+        if (p == nullptr) {
+            return false;
+        }
+        op->player = p;
+    }
+    if (op->dynamic_multi_player_self != 0) {
+        Player* p = ResolveCampaignHeroPlayer(1);
+        if (p == nullptr) {
+            return false;
+        }
+        op->multi = p;
+    }
+    return true;
+}
+
+} // namespace
+
 // Run trigger action.
 // 5b0e08 (client: 57ef78) - Run script by instance ID
 #ifndef A2CLIENT
@@ -2082,6 +2193,9 @@ void World::DoScriptInstID(int32_t script_id) {
         return;
     }
     TriggerAction action = (*this->trigger_actions)[script_id];
+    if (!ResolveCampaignDynamicOperands(&action)) {
+        return;
+    }
 
     if (g_Director->server->script_settings->script_tracing != 0) {
         char buf[100];
@@ -2209,6 +2323,13 @@ void World::ScriptOP_0x03(TriggerAction* action) {
 // 5b3b79 (client: 581ce9) - Force "Mission Complete" state
 void World::ScriptOP_0x04(TriggerAction*) {
     this->mission_complete++;
+#ifndef A2CLIENT
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && !g_Director->campaign.mission_complete_notified) {
+        g_Director->campaign.mission_complete_notified = true;
+        g_Director->campaign.scenario_dirty = true;
+        g_Director->net_main.AnnouncePlayerName("Mission objectives complete! Main player can press ESC -> Victory! (or type #victory) when ready to proceed.", nullptr);
+    }
+#endif
 }
 
 // 5b3b9b (client: 581d0b) - Force "Mission Fail" state
@@ -2272,6 +2393,22 @@ void World::ScriptOP_0x0a(TriggerAction* action) {
     uint32_t player2_id = action->data[1];
     uint32_t set_diplomacy = action->data[2];
     this->diplomacy.diplomacy[player1_id][player2_id] = (this->diplomacy.diplomacy[player1_id][player2_id] & ~(DIPLO_WAR | DIPLO_ALLIANCE)) + set_diplomacy;
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && (player1_id == 1 || player2_id == 1)) {
+        for (Player* p : this->players_list->list) {
+            if (p == nullptr || p->is_ai != 0) {
+                continue;
+            }
+            if (player1_id == 1 && player2_id != 1) {
+                this->diplomacy.diplomacy[p->player_id][player2_id] =
+                    (this->diplomacy.diplomacy[p->player_id][player2_id] & ~(DIPLO_WAR | DIPLO_ALLIANCE)) + set_diplomacy;
+            }
+            if (player2_id == 1 && player1_id != 1) {
+                this->diplomacy.diplomacy[player1_id][p->player_id] =
+                    (this->diplomacy.diplomacy[player1_id][p->player_id] & ~(DIPLO_WAR | DIPLO_ALLIANCE)) + set_diplomacy;
+            }
+            g_Director->net_main.SendVisibilityState(p);
+        }
+    }
     for (Player* p : this->players_list->list) {
         if (p->player_id == player1_id || p->player_id == player2_id) {
             g_Director->net_main.SendVisibilityState(p);
@@ -2385,6 +2522,14 @@ void World::ScriptOP_0x16(TriggerAction* action) {
 
 // 5b41d8 (client: 582348) - Give money to player
 void World::ScriptOP_0x17(TriggerAction* action) {
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && action->dynamic_player_self != 0) {
+        for (Player* p : this->players_list->list) {
+            if (p != nullptr && p->is_ai == 0 && p->is_in_world != 0) {
+                p->AddMoney(action->data[0], 0);
+            }
+        }
+        return;
+    }
     action->player->AddMoney(action->data[0], 0);
 }
 
@@ -4721,6 +4866,28 @@ void World::EvaluateTriggerChecks() {
 
 // 5b081e (client: 57e98e) - trigger-check dispatcher.
 void World::DispatchTriggerCheck(TriggerCheck* check) {
+    if (!ResolveCampaignDynamicOperands(check)) {
+        switch (check->type) {
+        case trigger_check_op::unit_distance:
+        case trigger_check_op::point_to_unit_dist:
+        case trigger_check_op::nearest_player_unit_dist:
+        case trigger_check_op::item_carrier_to_point_dist:
+            this->trigger_variables[check->id] = 0xFF;
+            break;
+        case trigger_check_op::unit_in_box:
+        case trigger_check_op::unit_in_circle:
+        case trigger_check_op::unit_alive:
+        case trigger_check_op::player_unit_count:
+        case trigger_check_op::item_in_inventory:
+        case trigger_check_op::item_in_inventory_alt:
+        case trigger_check_op::unit_centered_on_tile:
+            this->trigger_variables[check->id] = 0;
+            break;
+        default:
+            break;
+        }
+        return;
+    }
     switch (check->type) {
     case trigger_check_op::group_unit_count:           this->CheckOP_1(check); break;
     case trigger_check_op::unit_in_box:                this->CheckOP_2(check); break;
@@ -4892,6 +5059,11 @@ void World::CheckOP_17(TriggerCheck* check) {
 
 // 5b34c9 (client: 581639) - VIP
 void World::CheckOP_18(TriggerCheck* check) {
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN &&
+        check->unit != nullptr && check->unit->pOwner != nullptr && check->unit->pOwner->is_ai == 0) {
+        // Human players respawn after 30s; mission fails only on full party wipe (or NPC VIP death).
+        return;
+    }
     if (check->unit->exec_state == Unit::EXEC_DEAD) {
         this->mission_fail += 1;
     }

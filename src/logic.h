@@ -46,6 +46,11 @@ struct TriggerAction {
     uint16_t item_id;
     uint8_t gap_0x6e[2];
     Building* building;
+    // Dynamic campaign MP operand bindings (0 = static, 1..3 = hero slots 10001..10003).
+    uint8_t dynamic_unit_slot;
+    uint8_t dynamic_multi_unit_slot;
+    uint8_t dynamic_player_self;
+    uint8_t dynamic_multi_player_self;
 
 public:
     // 5afc9c

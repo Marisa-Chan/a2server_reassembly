@@ -96,7 +96,14 @@ bool NetCmdUpdateInfo() {
     pack.WriteUInt32(p_mapwidth - 16);  // Map Width
     pack.WriteUInt32(p_mapheight - 16); // Map Height
     pack.WriteUInt32(p_maptime);        // Map Time
-    pack.WriteUInt32(g_Director->config.ServerFlags);
+    uint32_t server_flags = g_Director->config.ServerFlags;
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        // Campaign save gating is controlled synchronously via HAT CampaignInMission
+        // (NetCmdCampaignSetInMission), not SVF_NOSAVING, so victory commits and
+        // mid-mission new-character baselines are saved cleanly.
+        server_flags |= SVF_CAMPAIGN;
+    }
+    pack.WriteUInt32(server_flags);
 
     // non-AI player roster
     std::vector<Player*> tmp_players;
@@ -177,6 +184,71 @@ bool NetCmdUnlockLogin(const std::string& login) {
     return SendControlPacket(pack);
 }
 
+bool NetCmdCampaignLoad() {
+    ByteStream pack;
+    pack.WriteUInt8(hat_ctrl_cmd::campaign_load_req);
+    return SendControlPacket(pack);
+}
+
+bool NetCmdCampaignSetInMission(bool in_mission) {
+    ByteStream pack;
+    pack.WriteUInt8(hat_ctrl_cmd::campaign_set_mission);
+    pack.WriteUInt8(in_mission ? 1 : 0);
+    return SendControlPacket(pack);
+}
+
+bool NetCmdCampaignReset(int32_t archive_status) {
+    ByteStream pack;
+    pack.WriteUInt8(hat_ctrl_cmd::campaign_reset_req);
+    pack.WriteUInt8(static_cast<uint8_t>(archive_status));
+    return SendControlPacket(pack);
+}
+
+bool NetCmdCampaignSave(int32_t status, bool include_live_snapshots) {
+    CampaignRuntime& rt = g_Director->campaign;
+    if (rt.campaign_id == 0) {
+        return false;
+    }
+
+    std::vector<uint8_t> blob;
+    ScenarioSaveToBuffer(blob);
+
+    ByteStream pack;
+    pack.WriteUInt8(hat_ctrl_cmd::campaign_save_req);
+    pack.WriteUInt32(rt.campaign_id);
+    pack.WriteUInt32(static_cast<uint32_t>(status));
+    pack.WriteUInt32(static_cast<uint32_t>(rt.current_town_id));
+    pack.WriteUInt32(static_cast<uint32_t>(blob.size()));
+    if (!blob.empty()) {
+        pack.WriteBytes(blob.data(), blob.size());
+    }
+
+    if (include_live_snapshots && !rt.mission_live_snapshots.empty()) {
+        uint32_t count = 0;
+        for (const auto& kv : rt.mission_live_snapshots) {
+            if (!kv.second.char_data.empty() && !kv.second.login.empty()) {
+                count++;
+            }
+        }
+        pack.WriteUInt32(count);
+        for (const auto& kv : rt.mission_live_snapshots) {
+            const MissionPlayerSnapshot& snap = kv.second;
+            if (snap.char_data.empty() || snap.login.empty()) {
+                continue;
+            }
+            pack.WriteString(snap.login);
+            pack.WriteUInt32(snap.id);
+            pack.WriteUInt32(snap.flags);
+            pack.WriteUInt32(static_cast<uint32_t>(snap.char_data.size()));
+            pack.WriteBytes(snap.char_data.data(), snap.char_data.size());
+        }
+    } else {
+        pack.WriteUInt32(0);
+    }
+
+    return SendControlPacket(pack);
+}
+
 // --------------------------------------------------------- connection control
 
 void NetHatPrepare() {
@@ -193,6 +265,10 @@ void NetHatOnConnected() {
     hc.LastUpdate = GetTicksMs();
     netlog::logf("EVT", "hat control channel active on main HAT connection");
     NetCmdHatAuth();
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        NetCmdCampaignLoad();
+        NetCmdCampaignSetInMission(g_Director->campaign.in_mission);
+    }
 }
 
 void NetHatOnDisconnected() {
@@ -285,6 +361,58 @@ void NetHatHandleControlPacket(const uint8_t* data, uint32_t size) {
                 Printf("Player %s (login %s) should be muted until %02d.%02d.%04d %02d:%02d:%02d.",
                        player->name.c_str(), login.c_str(), parsedTime.tm_mday, parsedTime.tm_mon + 1,
                        parsedTime.tm_year + 1900, parsedTime.tm_hour, parsedTime.tm_min, parsedTime.tm_sec);
+            }
+            break;
+        }
+        case hat_ctrl_cmd::recv_campaign_state: {
+            CampaignRuntime& rt = g_Director->campaign;
+            uint32_t cid = pack.ReadUInt32();
+            int32_t saved_town_id = static_cast<int32_t>(pack.ReadUInt32());
+            if (saved_town_id < 1 || saved_town_id > 3) {
+                saved_town_id = 1;
+            }
+            uint32_t blob_len = pack.ReadUInt32();
+            std::vector<uint8_t> blob;
+            if (blob_len > 0 && blob_len <= 0xE000) {
+                blob.resize(blob_len);
+                pack.GetData(blob.data(), blob_len);
+            }
+
+            bool is_reset = rt.reset_in_progress ||
+                (rt.loaded_from_hat && cid != 0 && rt.campaign_id != 0 && cid != rt.campaign_id);
+            if (rt.loaded_from_hat && !is_reset) {
+                // Already loaded in this server process (e.g. reconnected to HAT after rotating
+                // between city and mission). Keep authoritative in-memory ScenarioState; only
+                // backfill missing campaign_id.
+                if (rt.campaign_id == 0) {
+                    rt.campaign_id = cid;
+                }
+                Printf("[campaign] HAT reconnected for campaign #%u (keeping live state: in_mission=%d, town=%d).",
+                       rt.campaign_id, rt.in_mission ? 1 : 0, rt.current_town_id);
+                break;
+            }
+
+            if (is_reset) {
+                rt.ResetForNewCampaign(cid, saved_town_id);
+            } else {
+                rt.campaign_id = cid;
+                rt.current_town_id = saved_town_id;
+            }
+            if (!blob.empty() && ScenarioLoadFromBuffer(blob.data(), blob.size())) {
+                Printf("[campaign] Loaded campaign #%u from HAT (chapter=%d, town=%d).",
+                       rt.campaign_id, rt.state.scenarioChapter, rt.current_town_id);
+            } else {
+                ScenarioNewGame();
+                Printf("[campaign] Initialized fresh campaign #%u (chapter=%d, town=%d).",
+                       rt.campaign_id, rt.state.scenarioChapter, rt.current_town_id);
+            }
+            rt.active = true;
+            rt.loaded_from_hat = true;
+            rt.reset_in_progress = false;
+            rt.scenario_dirty = true;
+            if (g_Director->server != nullptr && rt.is_city && g_Director->server->game_started == 0) {
+                g_Director->server->RefreshCampaignCityShops();
+                g_Director->net_main.SendScenarioState(nullptr);
             }
             break;
         }

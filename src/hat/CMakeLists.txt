@@ -30,6 +30,7 @@ else()
 endif()
 
 set(REDHAT_LIB_SOURCES
+  campaign_db.cpp
   CCharacter.cpp
   checkpoint.cpp
   circle.cpp

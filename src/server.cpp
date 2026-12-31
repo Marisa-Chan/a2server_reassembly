@@ -337,7 +337,9 @@ void Server::ProcessPlayers() {
                     player->mission_result = mission_result::in_progress;
 
                     Player* self = g_Director->players->FindByName("Self");
-                    if (self != nullptr && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA)) {
+                    if (self != nullptr && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                                            g_Director->server_config.gameType == GAME_TYPE_ARENA ||
+                                            g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN)) {
                         for (int32_t i = 2; i < 16; i++) {
                             g_Director->world->diplomacy.diplomacy[i][player->player_id] = g_Director->world->diplomacy.diplomacy[i][self->player_id];
                             g_Director->world->diplomacy.diplomacy[player->player_id][i] = g_Director->world->diplomacy.diplomacy[self->player_id][i];
@@ -521,7 +523,8 @@ int MapLoader::LoadMap(std::string map_name) {
         return 1;
     }
 
-    g_Director->server->multiplayer = (alm->recommended_player_count > 1) ? 1 : 0;
+    const bool is_campaign = (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN);
+    g_Director->server->multiplayer = (is_campaign || alm->recommended_player_count > 1) ? 1 : 0;
     g_Director->server->is_singleplayer = (g_Director->server->multiplayer == 0) ? 1 : 0;
     g_Director->server->current_map_title = alm->map_name;
     g_Director->server->MapLevel = alm->map_level;
@@ -553,7 +556,7 @@ int MapLoader::LoadMap(std::string map_name) {
     this->CreateUnits(alm);
 
     Player* self = g_Director->players->FindByName("Self");
-    if (self != nullptr && g_Director->server->multiplayer != 0) {
+    if (self != nullptr && g_Director->server->multiplayer != 0 && !is_campaign) {
         auto pos2 = g_Director->players->list.begin();
         while (pos2 != g_Director->players->list.end()) {
             Player* player2 = *pos2++;
@@ -573,7 +576,7 @@ int MapLoader::LoadMap(std::string map_name) {
     this->LoadTriggers(alm, 1);
     this->LoadSacks(alm);
 
-    if (g_Director->server->multiplayer != 0) {
+    if (g_Director->server->multiplayer != 0 && !is_campaign) {
         this->SpawnAiGroupOutposts(alm);
     }
 
@@ -1157,9 +1160,11 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                 Group* group = *group_iter++;
                 groups_map[group->group_id] = group;
                 
-                if (flag != 0 && g_Director->server->multiplayer == 0) {
+                if (flag != 0 && (g_Director->server->multiplayer == 0 || g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN)) {
                     if (player->player_id == 1) {
-                        g_Director->world->ProcessAnimateDeadGroup(group);
+                        if (g_Director->server->multiplayer == 0) {
+                            g_Director->world->ProcessAnimateDeadGroup(group);
+                        }
                     } else {
                         g_Director->world->PlaceRespawnedGroup(group, 0);
                     }
@@ -1244,18 +1249,28 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                             action.player = this->GetScenarioScriptPlayer(players_map, arg_value);
                             if (action.player == nullptr) {
                                 valid = 0;
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && action.player->player_id == 1) {
+                                action.dynamic_player_self = 1;
                             }
                         } else {
                             action.multi = this->GetScenarioScriptPlayer(players_map, arg_value);
                             if (action.multi == nullptr) {
                                 valid = 0;
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && static_cast<Player*>(action.multi)->player_id == 1) {
+                                action.dynamic_multi_player_self = 1;
                             }
                         }
                         has_player = 1;
                         break;
                         
                     case 4: // Unit
-                        if (!has_unit) {
+                        if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && ScenarioIsCampaignHeroUnitId(arg_value)) {
+                            if (!has_unit) {
+                                action.dynamic_unit_slot = static_cast<uint8_t>(arg_value - 10000);
+                            } else {
+                                action.dynamic_multi_unit_slot = static_cast<uint8_t>(arg_value - 10000);
+                            }
+                        } else if (!has_unit) {
                             action.unit = this->GetScenarioScriptUnit(units_map, arg_value);
                             if (action.unit == nullptr) {
                                 valid = 0;
@@ -1276,6 +1291,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                         
                     case 8: // Item
                         action.item_id = static_cast<uint16_t>(arg_value + ItemId::SCRIPT_ITEM_OFFSET);
+                        if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+                            g_Director->campaign.mission_quest_item_ids.insert(action.item_id);
+                        }
                         break;
                         
                     case 9: // Building
@@ -1383,18 +1401,28 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
                             check.player = this->GetScenarioScriptPlayer(players_map, arg_value);
                             if (check.player == nullptr) {
                                 valid = false;
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && check.player->player_id == 1) {
+                                check.dynamic_player_self = 1;
                             }
                         } else {
                             check.multi = this->GetScenarioScriptPlayer(players_map, arg_value);
                             if (check.multi == nullptr) {
                                 valid = false;
+                            } else if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && static_cast<Player*>(check.multi)->player_id == 1) {
+                                check.dynamic_multi_player_self = 1;
                             }
                         }
                         has_player = 1;
                         break;
                         
                     case 4: // Unit
-                        if (!has_unit) {
+                        if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && ScenarioIsCampaignHeroUnitId(arg_value)) {
+                            if (!has_unit) {
+                                check.dynamic_unit_slot = static_cast<uint8_t>(arg_value - 10000);
+                            } else {
+                                check.dynamic_multi_unit_slot = static_cast<uint8_t>(arg_value - 10000);
+                            }
+                        } else if (!has_unit) {
                             check.unit = this->GetScenarioScriptUnit(units_map, arg_value);
                             if (check.unit == nullptr) {
                                 valid = false;
@@ -1417,6 +1445,9 @@ void MapLoader::LoadTriggers(MapAlm* alm, int flag) {
 
                     case 8: // Item
                         check.item_id = static_cast<uint16_t>(check_data->argument_values[arg_idx] + ItemId::SCRIPT_ITEM_OFFSET);
+                        if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+                            g_Director->campaign.mission_quest_item_ids.insert(check.item_id);
+                        }
                         break;
 
                     case 9: // Building
@@ -1871,7 +1902,10 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
     // Broadcast a PacketJoin for the new player to all existing players.
     {
-        PacketJoin* pkt = new PacketJoin(this->current_map_name);
+        std::string join_map = (this->IsCampaignMode() && this->map_loader.is_scenario != 0)
+            ? ("Scenario\\" + this->current_map_name)
+            : this->current_map_name;
+        PacketJoin* pkt = new PacketJoin(join_map);
         pkt->id = START_GAME;
         // Original sent Server::map_code (ignored by the client); pass server_id instead.
         pkt->__as_dword = (this->multiplayer != 0) ? g_Director->server_config.server_id : 0;
@@ -1884,6 +1918,23 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     this->SendServerItemDefs(player);
     this->SendPlayerProgress(player);
 #endif
+    if (this->IsCampaignMode()) {
+        CampaignRuntime& rt = g_Director->campaign;
+        Player* cur_main = this->GetCampaignMainPlayer();
+        if (cur_main == nullptr || cur_main == player) {
+            rt.main_player_id = player->player_id;
+            if (player->main_unit != nullptr) {
+                int32_t is_mage = (player->main_unit->unit_attrs & Unit::ATTR_MAGE) ? 1 : 0;
+                int32_t is_female = (player->main_unit->typeId == unit_type::hero_fighter_female ||
+                                     player->main_unit->typeId == unit_type::hero_mage_female) ? 1 : 0;
+                rt.state.isMage = is_mage;
+                rt.state.isFemale = is_female;
+            }
+            rt.scenario_dirty = true;
+            LogMessage("[campaign] Active main player: " + player->name);
+        }
+        g_Director->net_main.SendScenarioState(player);
+    }
 
     // Require the player to have a main unit.
     if (player->main_unit == nullptr) {
@@ -1897,7 +1948,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
 
     // Early-out for some game types.
     if (this->multiplayer != 0 && enter_world != 0) {
-        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA) {
+        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+            g_Director->server_config.gameType == GAME_TYPE_ARENA ||
+            g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
             // Diplomacy and vision-mask setup with the "Self" map player.
 
             Player* self_player = g_Director->players->FindByName("Self");
@@ -1933,6 +1986,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
                         g_Director->world->diplomacy.diplomacy[p_id][player_id] = 0;
                         g_Director->world->diplomacy.diplomacy[player_id][p_id] = 0;
+                    } else if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+                        g_Director->world->diplomacy.diplomacy[p_id][player_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
+                        g_Director->world->diplomacy.diplomacy[player_id][p_id] = (DIPLO_VISION_SHARE | DIPLO_ALLIANCE);
                     }
 
                     // new_player_diplomacy hook (4FFEA6): apply the per-player
@@ -2023,6 +2079,9 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     // Mark the player as fully active and refresh world / map state.
     player->is_in_world = 1;
     player->is_active = 1;
+    if (this->IsCampaignMode() && g_Director->campaign.in_mission && enter_world != 0) {
+        this->SpawnCampaignMercenariesForPlayer(player, false);
+    }
     g_Director->world->IncrementJoinedCount(); // increment some counter (number of joined players?).
     g_Director->map->scan_presence_grid.RebuildPresenceGrid();  // refresh scan grid
 
@@ -2323,6 +2382,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
     player = new Player();
 
     Human* unit = nullptr;
+    bool created_new_char = false;
 
     // Process network packet.
     // TODO: create the Block struct as a real struct.
@@ -2347,6 +2407,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         player->name = name;
 #endif
         unit = this->CreatePlayerCharacter(player, pkt[5], pkt[6], pkt[7], pkt[8], pkt[9], pkt[10]);
+        created_new_char = (unit != nullptr);
 
         // Copy 8 bytes from Block+0xC into player+0x10 (token_id / hat_player_id area)
         std::memcpy(&player->hat_player_id, pkt + 0x0C, 8);
@@ -2354,7 +2415,7 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
         player->name = name;
 
         #ifdef A2TANGAR_HAT
-        player->money = 0;
+        player->money = this->IsCampaignMode() ? 1000 : 0;
         #else
         player->money = 1000;
         #endif
@@ -2490,6 +2551,19 @@ int Server::JoinPlayer(uint32_t pkt_word0, uint32_t pkt_word1,
 
     // Notify existing players (send join packets).
     this->SaveCharacter(unit);
+
+#ifndef A2CLIENT
+    // If a brand-new character is created while a campaign mission is in progress,
+    // snapshot its clean starter state so HAT can promote it from retarded=1 to retarded=0
+    // on disconnect/fail without leaking mid-mission loot or XP into the DB.
+    if (created_new_char && this->IsCampaignMode() && g_Director->campaign.in_mission) {
+        std::vector<uint8_t> baseline;
+        if (this->SerializeCharacterToBuffer(unit, baseline)) {
+            uint64_t key = CampaignRuntime::MakeCharKey(player->hat_player_id, player->flags);
+            g_Director->campaign.mission_new_char_baselines[key] = std::move(baseline);
+        }
+    }
+#endif
 
     // Clear state fields.
     player->building_entered_from_yx = 0;
@@ -2712,11 +2786,28 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     Human* unit = new Human(std::string(prefix) + filename, 1, nullptr);
 
 #ifdef A2TANGAR_HAT
-    // skip_new_character_stats hook (501049 -> 50100B): accept stats from the hat.
-    unit->body     = body;
-    unit->reaction = reaction;
-    unit->mind     = mind;
-    unit->spirit   = spirit;
+    if (this->IsCampaignMode()) {
+        int32_t budget = 140 - StatLevelPoints(body) - StatLevelPoints(reaction) - StatLevelPoints(mind) - StatLevelPoints(spirit);
+        bool stats_valid = (budget >= 0) &&
+            (body >= 15 && body <= 45) &&
+            (reaction >= 15 && reaction <= 45) &&
+            (mind >= 15 && mind <= 45) &&
+            (spirit >= 15 && spirit <= 45);
+        if (stats_valid) {
+            unit->body     = body;
+            unit->reaction = reaction;
+            unit->mind     = mind;
+            unit->spirit   = spirit;
+        } else {
+            unit->body = unit->reaction = unit->mind = unit->spirit = 25;
+        }
+    } else {
+        // skip_new_character_stats hook (501049 -> 50100B): accept stats from the hat.
+        unit->body     = body;
+        unit->reaction = reaction;
+        unit->mind     = mind;
+        unit->spirit   = spirit;
+    }
 #else
     // Validate stat budget: sum of point costs must not exceed 140
     int32_t budget = 140 - StatLevelPoints(body) - StatLevelPoints(reaction) - StatLevelPoints(mind) - StatLevelPoints(spirit);
@@ -2750,11 +2841,15 @@ Human* Server::CreatePlayerCharacter(Player* player, uint8_t body, uint8_t react
     // Starter weapon needs the name (solo characters '@', '_', '!' get nothing),
     // so set it here and give the weapon before stats are recalculated.
     unit->name = player->name;
-    main_skill_level = unit->IsRegularCharacter() ? 1 : 0;
+    if (!this->IsCampaignMode()) {
+        main_skill_level = unit->IsRegularCharacter() ? 1 : 0;
+    }
     #endif
     unit->InitCreationSkills(main_skill, main_skill_level);
 #ifdef A2TANGAR_HAT
-    GiveStarterWeapon(unit);
+    if (!this->IsCampaignMode()) {
+        GiveStarterWeapon(unit);
+    }
 #endif
     unit->RecalcStats();
 
@@ -3316,6 +3411,10 @@ void Server::CheatCommand(Player* player, std::string cheat_string) {
         std::string trimmed_cmd(cheat_string);
         StrTrimLeft(trimmed_cmd);
         StrTrimRight(trimmed_cmd);
+        if (this->IsCampaignMode() && StrCompareNoCase(trimmed_cmd, "#startnewcampaign") == 0) {
+            this->HandleCampaignStartNew(player);
+            return;
+        }
         if (StrCompareNoCase(trimmed_cmd, "#version") == 0) {
             std::string msg;
             msg = StrFormat("Server version: %s", (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");
@@ -5069,6 +5168,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             player->ResetAfkTimer();
             break;
         case GROUP_ATTACK: // move to building?
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
 #ifndef A2CLIENT
             // stop_unit_attack hook (505563): anti-invisibility target check
             if (StopUnitAttack(player, target)) {
@@ -5083,6 +5185,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_ATTACK_MOVE: // attack-move to position?
             CheckPacketType(pkt, "PacketGroupOrder");
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
             if (is_teamplay_ready()) {
                 clear_pending_scrolls();
                 g_Director->world->GroupAttackMove(group, x, y);
@@ -5091,6 +5196,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_ATTACK_TARGET: // attack building?
             CheckPacketType(pkt, "PacketGroupOrder");
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
 #ifndef A2CLIENT
             if (!target->IsUnit()) {
                 break;
@@ -5116,6 +5224,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
             break;
         case GROUP_CAST_UNIT: // cast at unit/building?
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
 #ifndef A2CLIENT
             // stop_mage_cast hook (5055FD): anti-invisibility target check
             if (StopMageCast(player, target)) {
@@ -5129,6 +5240,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_CAST_POS: // cast at position?
             CheckPacketType(pkt, "PacketGroupOrder");
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
             if (is_teamplay_ready()) {
                 player->ResetAfkTimer();
                 if (cast_spell && cast_spell->IsAreaSpell(packet_order->x, packet_order->y)) {
@@ -5179,6 +5293,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
         case SCROLL_CAST_UNIT: // Cast point spell with a scroll.
         case SCROLL_CAST_POS: // Cast area spell with a scroll.
             CheckPacketType(pkt, "PacketGroupOrder");
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                break;
+            }
 #ifndef A2CLIENT
             // stop_unit_cast hook (50564D): anti-invisibility target check; runs
             // before TakeItemAt so a blocked scroll cast never consumes the scroll.
@@ -5269,7 +5386,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
             break;
         case GROUP_STOP_AFK:
             g_Director->world->GroupStopCommand(group);
-            if (player && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+            if (player && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                           g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN)) {
 #ifdef A2TANGAR_HAT
                 // camp hook (50512E, superseding SRV_CMP.xck): forbid camping from inside buildings.
                 if ((unit->unit_attrs & Unit::ATTR_PHASED_OUT) == 0) {
@@ -5391,6 +5509,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 #endif
+            if (this->IsCampaignMode() && target_unit->pOwner != nullptr && target_unit->pOwner->main_unit != target_unit) {
+                // Campaign mercenaries keep their fixed chapter gear and cannot be stripped or traded.
+                break;
+            }
 
             Humanoid* human = static_cast<Humanoid*>(target_unit);
 
@@ -5846,9 +5968,33 @@ void Server::ProcessClientPacket(Packet* pkt) {
                        static_cast<uint32_t>(unit->position->GetX()),
                        static_cast<uint32_t>(unit->position->GetY()));
             }
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                g_Director->net_main.SendScenarioState(unit->pOwner);
+                this->SendCampaignInnPreviewUnits(unit->pOwner, ScenarioTownIdFromBuildingType(inn->typeId));
+                g_Director->net_main.SendInfoPacket(OPEN_INN, inn->typeId, inn->building_id, unit->pOwner);
+                if (unit->pOwner != nullptr) {
+                    unit->pOwner->ResetAfkTimer();
+                }
+                break;
+            }
             inn->UpdateQuests(unit);
             if (unit->pOwner != nullptr) {
                 unit->pOwner->ResetAfkTimer();
+            }
+            break;
+        }
+
+    case CLIENT_SCENARIO_ACTION:
+        CheckPacketType(pkt, "Packet2Dwords");
+        {
+#ifndef A2CLIENT
+            if (!g_Director->players) {
+                break;
+            }
+#endif
+            player = g_Director->players->FindById(packet_2dwords->from_player_id);
+            if (player != nullptr) {
+                this->HandleClientScenarioAction(player, static_cast<uint32_t>(packet_2dwords->param1), static_cast<uint32_t>(packet_2dwords->param2));
             }
             break;
         }
@@ -5896,6 +6042,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
             }
 #endif
             inn->RemoveUnit(static_cast<Humanoid*>(unit), packet_2dwords->param2);
+            if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+                this->ClearCampaignInnPreviewUnits(unit->pOwner);
+            }
             std::string m;
             m = StrFormat("Exit inn: player %d, unit %d, field: %x", packet_2dwords->from_player_id, packet_2dwords->param1, packet_2dwords->param2);
             LogMessage(m);
@@ -5914,47 +6063,80 @@ void Server::ProcessClientPacket(Packet* pkt) {
             resp.to_player_id = player->player_id;
             resp.id = FILE_CHUNK;
 
-            // Copy the map file name into preamble.
+            // Copy the map file name into preamble (prefix campaign missions so downloads
+            // land in maps\campaign_a2_<id>.alm instead of cluttering maps\<id>.alm).
             int backslash_pos = StrReverseFind(this->current_map_name, '\\');
             std::string tail;
-            const char* name_src;
             if (backslash_pos == -1) {
-                name_src = this->current_map_name.c_str();
+                tail = this->current_map_name;
             } else {
                 tail = StrMid(this->current_map_name, backslash_pos + 1);
-                name_src = tail.c_str();
             }
-            std::strncpy(reinterpret_cast<char*>(resp.preamble), name_src, sizeof(resp.preamble) - 1);
+            if (this->IsCampaignMode() && this->map_loader.is_scenario != 0) {
+                tail = "campaign_a2_" + tail;
+            }
+            std::strncpy(reinterpret_cast<char*>(resp.preamble), tail.c_str(), sizeof(resp.preamble) - 1);
             resp.preamble[sizeof(resp.preamble) - 1] = '\0';
 
             int32_t file_start = packet_2dwords->param1;
 
-            DiskFile f;
-            std::string map_disk_path = ResolveTenantPath(this->current_map_name, true);
-            if (f.Open(map_disk_path.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
-                int32_t file_length = f.GetLength();
+            bool opened = false;
+            if (this->IsCampaignMode() && this->map_loader.is_scenario != 0) {
+                ResArchiveFile rf;
+                std::string scen_path = "Scenario\\" + this->current_map_name;
+                if (rf.Open(scen_path.c_str(), BinaryFile::kRead)) {
+                    int32_t file_length = static_cast<int32_t>(rf.GetLength());
 #ifndef A2CLIENT
-                if (file_start < 0 || file_start > file_length) {
-                    f.Close();
-                    break;
+                    if (file_start < 0 || file_start > file_length) {
+                        rf.Close();
+                        break;
+                    }
+#endif
+                    constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
+                    int32_t chunk_size = kMaxChunkSize;
+                    if (file_length - file_start < kMaxChunkSize) {
+                        chunk_size = file_length - file_start;
+                    }
+                    resp.offset = file_start;
+                    resp.total_length = file_length;
+                    resp.count = chunk_size;
+                    rf.Seek(file_start, BinaryFile::kBegin);
+                    if (chunk_size > 0) {
+                        rf.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
+                    }
+                    rf.Close();
+                    opened = true;
                 }
+            }
+
+            if (!opened) {
+                DiskFile f;
+                std::string map_disk_path = ResolveTenantPath(this->current_map_name, true);
+                if (f.Open(map_disk_path.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
+                    int32_t file_length = f.GetLength();
+#ifndef A2CLIENT
+                    if (file_start < 0 || file_start > file_length) {
+                        f.Close();
+                        break;
+                    }
 #endif
 
-                constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
-                int32_t chunk_size = kMaxChunkSize;
-                if (file_length - file_start < kMaxChunkSize) {
-                    chunk_size = file_length - file_start;
-                }
+                    constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
+                    int32_t chunk_size = kMaxChunkSize;
+                    if (file_length - file_start < kMaxChunkSize) {
+                        chunk_size = file_length - file_start;
+                    }
 
-                resp.offset = file_start;
-                resp.total_length = file_length;
+                    resp.offset = file_start;
+                    resp.total_length = file_length;
 
-                resp.count = chunk_size;
-                f.Seek(static_cast<int32_t>(file_start), BinaryFile::kBegin);
-                if (chunk_size > 0) {
-                    f.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
+                    resp.count = chunk_size;
+                    f.Seek(static_cast<int32_t>(file_start), BinaryFile::kBegin);
+                    if (chunk_size > 0) {
+                        f.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
+                    }
+                    f.Close();
                 }
-                f.Close();
             }
             g_Director->net_main.QueuePacketSend(&resp);
             g_Director->net_main.SendTickPacket(player);
@@ -6282,7 +6464,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case HURT_SELF: // "Hurt myself" command.
         CheckPacketType(pkt, "Packet");
         {
-            if (!g_Director->world) {
+            if (!g_Director->world || (this->IsCampaignMode() && g_Director->campaign.is_city)) {
                 break;
             }
             player = this->FindPlayerById(pkt->from_player_id);
@@ -6357,6 +6539,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
 #endif
 
             if (msg[0] == '#') {
+                if (this->IsCampaignMode() && this->HandleCampaignChatCommand(player, msg)) {
+                    break;
+                }
                 this->CheatCommand(player, msg);
                 break;
             }
@@ -7080,7 +7265,7 @@ int Server::Start(int mode) {
     }
 
 #ifndef A2CLIENT
-    if (GetGameDataRes().magics[3].Values()[0].mana_cost < 200) {
+    if (!this->IsCampaignMode() && GetGameDataRes().magics[3].Values()[0].mana_cost < 200) {
         return 2;
     }
 #endif
@@ -7340,7 +7525,10 @@ int Server::LoadGame(std::string map_name) {
     }
 
     if (this->multiplayer != 0) {
-        g_Director->map_file_checksum = CalcFileChecksum(this->current_map_name);
+        std::string checksum_path = (this->IsCampaignMode() && this->map_loader.is_scenario != 0)
+            ? ("Scenario\\" + this->current_map_name)
+            : this->current_map_name;
+        g_Director->map_file_checksum = CalcFileChecksum(checksum_path);
     }
 
     this->has_world_state = 1;
@@ -7393,6 +7581,11 @@ int Server::LoadGame(std::string map_name) {
 
     if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
         this->SetupArenaFileList();
+    }
+    if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+        this->RefreshCampaignCityShops();
+    } else if (this->IsCampaignMode() && g_Director->campaign.in_mission) {
+        this->current_map_title = ScenarioGetMissionTitle(g_Director->campaign.active_mission_id);
     }
 
 #ifndef A2CLIENT
@@ -7896,7 +8089,9 @@ void Server::EnsurePlayerGroup(Player* player) {
 
     uint8_t x = 0;
     uint8_t y = 0;
-    if (this->multiplayer != 0 && player->building_entered_from_yx != 0 && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+    if (this->IsCampaignMode() && g_Director->campaign.is_city) {
+        this->FindCampaignTownPos(g_Director->campaign.current_town_id, x, y);
+    } else if (this->multiplayer != 0 && player->building_entered_from_yx != 0 && g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
         x = player->building_entered_from_yx;
         y = player->building_entered_from_yx >> 8;
     } else {
@@ -7938,11 +8133,15 @@ void Server::EnsurePlayerGroup(Player* player) {
             *unit->position = TokenPos(x, y, g_Director->map);
 
             int32_t placed = 0;
-            if (unit == player->main_unit) {
-                placed = unit->PlaceOnMap(x, y, 0);
-            }
-            if (placed == 0) {
-                placed = unit->PlaceOnMap(x, y, radius);
+            if (this->IsCampaignMode()) {
+                placed = this->PlaceCampaignUnit(unit, x, y);
+            } else {
+                if (unit == player->main_unit) {
+                    placed = unit->PlaceOnMap(x, y, 0);
+                }
+                if (placed == 0) {
+                    placed = unit->PlaceOnMap(x, y, radius);
+                }
             }
             if (placed == 0) {
                 LogMessage(std::string("Error - can't place hero from previous mission on map."));
@@ -8312,10 +8511,31 @@ void Server::ProcessHatPacket(Packet* pkt) {
                 }
             }
 
+            bool restored_dead = false;
+            uint32_t restored_respawn_ms = 0;
+            if (this->IsCampaignMode() && g_Director->campaign.in_mission) {
+                uint64_t ckey = CampaignRuntime::MakeCharKey(id1, id2);
+                auto snap_it = g_Director->campaign.mission_live_snapshots.find(ckey);
+                if (snap_it != g_Director->campaign.mission_live_snapshots.end() && !snap_it->second.char_data.empty()) {
+                    if (block != nullptr) {
+                        free(block);
+                    }
+                    block_size = static_cast<uint32_t>(snap_it->second.char_data.size());
+                    block = malloc(block_size);
+                    if (block != nullptr) {
+                        memcpy(block, snap_it->second.char_data.data(), block_size);
+                    }
+                    restored_dead = snap_it->second.was_dead;
+                    restored_respawn_ms = snap_it->second.respawn_remaining_ms;
+                    g_Director->campaign.mission_live_snapshots.erase(snap_it);
+                    LogMessage("[campaign] Restored mid-mission live snapshot for " + login);
+                }
+            }
+
             int32_t result = this->JoinPlayer(id1, id2, name, login, block, block_size, team_id);
             if (result == 0) {
-#ifdef A2TANGAR_HAT
                 if (Player* joined = g_Director->players->FindByHatCharId(id1, id2)) {
+#ifdef A2TANGAR_HAT
                     if (PlayerInfo* pi = PI_Get(joined)) {
                         pi->CompletedCircles = completed_circles;
                         pi->Ascended = ascended;
@@ -8325,8 +8545,14 @@ void Server::ProcessHatPacket(Packet* pkt) {
                             joined->main_unit->RecalcStats();
                         }
                     }
-                }
 #endif
+                    if (restored_dead && joined->main_unit != nullptr) {
+                        joined->main_unit->hp = -50;
+                        joined->main_unit->decay = Unit::DECAY_CORPSE;
+                        joined->mission_result = mission_result::hero_died;
+                        g_Director->campaign.player_respawn_ready_ms[joined->player_id] = GetTicksMs() + restored_respawn_ms;
+                    }
+                }
                 LogMessage("New player " + name + " has logged in as " + login);
                 g_Director->hat_connector.SendHatJoinOk(id1, id2);
             } else {
@@ -8880,7 +9106,7 @@ void SackList::UpdateSackVisibility() {
         }
         
         // Check if sack count exceeds limit and remove sacks with `needs_save == 0`.
-        if (g_Director->server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0 && g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
             if (IntSize(this->list) > max_sacks && sack->needs_save == 0) {
                 g_Director->map->RemoveSack(sack);
                 g_Director->net_main.UntrackToken(sack);
@@ -8892,7 +9118,7 @@ void SackList::UpdateSackVisibility() {
     }
     
     // Random chance to spawn new sacks if count is too low
-    if (g_Director->server->multiplayer != 0 && Random0N(20) == 0) {
+    if (g_Director->server->multiplayer != 0 && g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN && Random0N(20) == 0) {
         if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
             if (IntSize(this->list) < max_sacks) {
                 g_Director->server->map_loader.SpawnRandomSacks(1);
@@ -9050,7 +9276,10 @@ Inn* Server::FindInnFor(Unit* unit) {
 
 // 4ff878 (client: 4fa9f7)
 void Server::SendMapInfo(Player* player) {
-    PacketJoin* pkt = new PacketJoin(this->current_map_name);
+    std::string send_name = (this->IsCampaignMode() && this->map_loader.is_scenario != 0)
+        ? ("Scenario\\" + this->current_map_name)
+        : this->current_map_name;
+    PacketJoin* pkt = new PacketJoin(send_name);
     pkt->id = MAP_INFO;
     pkt->__as_dword = (uint32_t)g_Director->map_file_checksum;
     pkt->to_player_id = player->player_id;
@@ -9108,22 +9337,40 @@ void Server::UpdateMissionResult(Player* player) {
         if (player->main_unit == nullptr || player->main_unit->decay != Unit::DECAY_ALIVE) {
             player->mission_result = mission_result::hero_died;
             g_Director->net_main.SendInfoPacket(MISSION_RESULT, player->mission_result, 0, player);
-            if (player->is_logged_in != 0 && this->multiplayer == 0) {
+            if (this->IsCampaignMode()) {
+                g_Director->campaign.player_respawn_ready_ms[player->player_id] = GetTicksMs() + 30000;
+                g_Director->net_main.AnnouncePlayerName("You died! Respawning at mission start in 30 seconds (no item/XP/gold loss).", player);
+            } else if (player->is_logged_in != 0 && this->multiplayer == 0) {
                 g_Director->net_main.SendInfoPacket(MISSION_RESULT, mission_result::in_progress, 0, player);
             }
         } else if (g_Director->world->mission_fail > 0) {
-            if (player->mission_result < mission_result::hero_died) {
+            if (!this->IsCampaignMode() && player->mission_result < mission_result::hero_died) {
                 LogMessage("Logic - Mission Failed");
                 g_Director->net_main.SendInfoPacket(MISSION_RESULT, g_Director->world->mission_fail, 0, player);
                 player->mission_result = (uint8_t)g_Director->world->mission_fail;
             }
         } else if (g_Director->world->mission_complete != 0 && player->mission_result != mission_result::victory) {
-            LogMessage("Logic - Mission Complete");
-            g_Director->net_main.SendInfoPacket(MISSION_COMPLETE, 0, 0, player);
-            player->mission_result = mission_result::victory;
+            if (!this->IsCampaignMode()) {
+                LogMessage("Logic - Mission Complete");
+                g_Director->net_main.SendInfoPacket(MISSION_COMPLETE, 0, 0, player);
+                player->mission_result = mission_result::victory;
+            }
         }
     } else {
-        if (this->multiplayer != 0 && player->is_active != 0 && player->main_unit->hp <= -40 && player->respawn_requested != 0) {
+        bool campaign_respawn_ready = false;
+        if (this->IsCampaignMode() && player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40) {
+            uint32_t ready_ms = 0;
+            auto it = g_Director->campaign.player_respawn_ready_ms.find(player->player_id);
+            if (it != g_Director->campaign.player_respawn_ready_ms.end()) {
+                ready_ms = it->second;
+            }
+            if (static_cast<int32_t>(GetTicksMs() - ready_ms) >= 0) {
+                campaign_respawn_ready = true;
+                g_Director->campaign.player_respawn_ready_ms.erase(player->player_id);
+            }
+        }
+        if (this->multiplayer != 0 && player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40 &&
+            ((!this->IsCampaignMode() && player->respawn_requested != 0) || campaign_respawn_ready)) {
             player->respawn_requested = 0;
             Humanoid* unit = player->main_unit;
             if (unit->inventory == nullptr) {
@@ -9140,7 +9387,8 @@ void Server::UpdateMissionResult(Player* player) {
             player->mission_result = mission_result::in_progress;
 #ifndef A2CLIENT
             unit->ai_state->spell_id = saved_spell_id;
-            if (g_Director->server->multiplayer != 0 && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || g_Director->server_config.gameType == GAME_TYPE_ARENA)) {
+            if (g_Director->server->multiplayer != 0 && (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                g_Director->server_config.gameType == GAME_TYPE_ARENA || g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN)) {
 #else
             if (g_Director->server->multiplayer != 0) {
 #endif
@@ -9176,6 +9424,35 @@ void Server::UpdateMissionResults() {
         Player* player = *pos++;
         this->UpdateMissionResult(player);
     }
+
+#ifndef A2CLIENT
+    if (this->IsCampaignMode() && g_Director->campaign.in_mission && !g_Director->campaign.handling_mission_end) {
+        int32_t online_humans = 0;
+        int32_t alive_humans = 0;
+        for (Player* p : g_Director->players->list) {
+            if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0 || p->is_active == 0) {
+                continue;
+            }
+            online_humans++;
+            if (p->main_unit != nullptr && p->main_unit->decay == Unit::DECAY_ALIVE && p->main_unit->hp > 0) {
+                alive_humans++;
+            }
+        }
+        if (online_humans > 0 && alive_humans == 0) {
+            this->HandleCampaignMissionFail("All heroes have fallen! Mission failed — rolling back to city checkpoint.");
+        } else if (g_Director->world != nullptr && g_Director->world->mission_fail > 0) {
+            this->HandleCampaignMissionFail("Mission failed! Rolling back to city checkpoint.");
+        } else if (this->map_elapsed_time2 >= 10000) {
+            // After a 10s join grace window, assign any remaining unclaimed hired mercenaries to the main player.
+            for (Player* p : g_Director->players->list) {
+                if (p != nullptr && p->is_ai == 0 && p->is_in_world != 0 && this->IsCampaignMainPlayer(p)) {
+                    this->SpawnCampaignMercenariesForPlayer(p, true);
+                    break;
+                }
+            }
+        }
+    }
+#endif
 }
 
 // 4fa5c4 (client: none)
@@ -9692,4 +9969,803 @@ void Server::UpdateQuestRune(int32_t team, int32_t picked_up) {
     uint8_t y = (yx >> 8) & 0xFF;
     TokenPos pos(x, y, g_Director->map);
     this->object_lists->sack_list->DropInventoryAt(&pos, inv, 0, 1);
+}
+
+// ============================================================
+// Multiplayer Co-op Campaign (GAME_TYPE_CAMPAIGN)
+// ============================================================
+
+bool Server::IsCampaignMode() const {
+    return g_Director != nullptr && g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN;
+}
+
+Player* Server::GetCampaignMainPlayer() const {
+    if (!this->IsCampaignMode() || g_Director == nullptr || g_Director->players == nullptr) {
+        return nullptr;
+    }
+    const CampaignRuntime& rt = g_Director->campaign;
+    Player* first_human = nullptr;
+    for (Player* p : g_Director->players->list) {
+        if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0) {
+            continue;
+        }
+        if (first_human == nullptr) {
+            first_human = p;
+        }
+        if (rt.main_player_id != 0 && p->player_id == rt.main_player_id) {
+            return p;
+        }
+    }
+    return first_human;
+}
+
+bool Server::IsCampaignMainPlayer(const Player* player) const {
+    if (player == nullptr || player->is_ai != 0 || !this->IsCampaignMode()) {
+        return false;
+    }
+    Player* main_pl = this->GetCampaignMainPlayer();
+    if (main_pl != nullptr) {
+        g_Director->campaign.main_player_id = main_pl->player_id;
+        return main_pl == player;
+    }
+    return g_Director->campaign.main_player_id == player->player_id;
+}
+
+bool Server::IsCampaignQuestItem(uint16_t item_id) const {
+    if (item_id == 0) {
+        return false;
+    }
+    const CampaignRuntime& rt = g_Director->campaign;
+    if (rt.mission_quest_item_ids.count(item_id) > 0) {
+        return true;
+    }
+    return item_id >= ItemId::SCRIPT_ITEM_OFFSET && item_id < ItemId::GOLD_PSEUDO_MIN;
+}
+
+void Server::DropCampaignQuestItems(Humanoid* unit) {
+    if (unit == nullptr || unit->inventory == nullptr || unit->position == nullptr ||
+        this->object_lists == nullptr || this->object_lists->sack_list == nullptr) {
+        return;
+    }
+
+    Inventory* dropped = nullptr;
+    for (auto it = unit->inventory->items.begin(); it != unit->inventory->items.end();) {
+        Item* item = *it;
+        if (item != nullptr && this->IsCampaignQuestItem(item->item_id)) {
+            it = unit->inventory->items.erase(it);
+            if (dropped == nullptr) {
+                dropped = new Inventory();
+            }
+            dropped->PutItemIntoBagAtDefault(item);
+        } else {
+            ++it;
+        }
+    }
+
+    if (dropped != nullptr) {
+        this->object_lists->sack_list->DropInventoryAt(unit->position, dropped, 0, 1);
+        if (unit->pOwner != nullptr) {
+            g_Director->net_main.SendMonsterInventory(unit, unit->pOwner, 0, 0);
+        }
+    }
+}
+
+bool Server::SerializeCharacterToBuffer(Humanoid* humanoid, std::vector<uint8_t>& out) {
+    out.clear();
+    if (humanoid == nullptr || humanoid->pOwner == nullptr || humanoid->pOwner->login.empty()) {
+        return false;
+    }
+    this->SaveCharacter(humanoid);
+    std::string filename = g_Director->server_config.chr_base + humanoid->pOwner->login;
+    DiskFile file;
+    if (!file.Open(filename.c_str(), BinaryFile::kRead, nullptr)) {
+        return false;
+    }
+    size_t len = static_cast<size_t>(file.GetLength());
+    if (len == 0 || len > 0x100000) {
+        file.Close();
+        return false;
+    }
+    out.resize(len);
+    file.Read(out.data(), len);
+    file.Close();
+    return true;
+}
+
+void Server::SnapshotCampaignPlayer(Player* player) {
+    if (player == nullptr || player->is_ai != 0 || player->main_unit == nullptr || player->login.empty()) {
+        return;
+    }
+    MissionPlayerSnapshot snap;
+    snap.id = player->hat_player_id;
+    snap.flags = player->flags;
+    snap.login = player->login;
+    if (!this->SerializeCharacterToBuffer(player->main_unit, snap.char_data)) {
+        return;
+    }
+    snap.was_dead = (player->main_unit->decay != Unit::DECAY_ALIVE || player->main_unit->hp <= 0);
+    if (snap.was_dead) {
+        auto it = g_Director->campaign.player_respawn_ready_ms.find(player->player_id);
+        if (it != g_Director->campaign.player_respawn_ready_ms.end()) {
+            int32_t rem = static_cast<int32_t>(it->second - GetTicksMs());
+            snap.respawn_remaining_ms = (rem > 0) ? static_cast<uint32_t>(rem) : 0;
+        }
+    }
+    uint64_t key = CampaignRuntime::MakeCharKey(snap.id, snap.flags);
+    g_Director->campaign.mission_live_snapshots[key] = std::move(snap);
+}
+
+void Server::RefreshCampaignCityShops() {
+    if (!this->IsCampaignMode() || this->object_lists == nullptr || this->object_lists->building_list == nullptr) {
+        return;
+    }
+    for (Building* b : *this->object_lists->building_list) {
+        Shop* shop = dynamic_cast<Shop*>(b);
+        if (shop == nullptr) {
+            continue;
+        }
+        int32_t town_id = ScenarioTownIdFromBuildingType(shop->typeId);
+        AssortGenParams* params = ScenarioGetShopAssortmentForTown(town_id);
+        if (params == nullptr) {
+            continue;
+        }
+        for (int32_t k = 0; k < 4; k++) {
+            shop->gen_params[k] = params[k];
+        }
+        shop->GenerateAssortment();
+    }
+}
+
+bool Server::FindCampaignTownPos(int32_t town_id, uint8_t& out_x, uint8_t& out_y) {
+    if (town_id < 1 || town_id > 3) {
+        town_id = 1;
+    }
+    // 1. Prefer an explicit drop_location slot (0=Plagat, 1=Kaarg, 2=Druids).
+    if (town_id - 1 < IntSize(this->map_loader.drop_locations)) {
+        uint16_t yx = this->map_loader.drop_locations[town_id - 1];
+        out_x = static_cast<uint8_t>(yx & 0xFF);
+        out_y = static_cast<uint8_t>((yx >> 8) & 0xFF);
+        if (out_x > 0 && out_y > 0) {
+            return true;
+        }
+    }
+    // 2. Fall back to spawning adjacent to that town's Inn or Shop building.
+    if (this->object_lists != nullptr && this->object_lists->building_list != nullptr) {
+        for (Building* b : *this->object_lists->building_list) {
+            if (b == nullptr || b->position == nullptr) {
+                continue;
+            }
+            if (ScenarioTownIdFromBuildingType(b->typeId) == town_id) {
+                out_x = b->position->GetX();
+                out_y = b->position->GetY();
+                return true;
+            }
+        }
+    }
+    // 3. Last resort: first drop_location on the map.
+    if (!this->map_loader.drop_locations.empty()) {
+        uint16_t yx = this->map_loader.drop_locations[0];
+        out_x = static_cast<uint8_t>(yx & 0xFF);
+        out_y = static_cast<uint8_t>((yx >> 8) & 0xFF);
+        return true;
+    }
+    return false;
+}
+
+bool Server::StartCampaignMission(int32_t mission_id) {
+    if (!this->IsCampaignMode() || g_Director->campaign.in_mission || g_Director->campaign.handling_mission_end) {
+        return false;
+    }
+    if (!ScenarioIsMissionAvailable(mission_id)) {
+        return false;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.handling_mission_end = true;
+
+    // Leaving Plagat (town 1) removes it from available locations just like SP.
+    if (rt.current_town_id == 1) {
+        ScenarioLocation* plagat = ScenarioFindLocation(2, 1);
+        if (plagat != nullptr) {
+            ScenarioEnterLocation(plagat);
+            int32_t dummy = -1;
+            ScenarioLeaveLocation(&dummy);
+        }
+    }
+
+    // Commit current city state + characters before launching the mission.
+    rt.pending_next_mission_id = mission_id;
+#ifndef A2CLIENT
+    tangar_hat::NetCmdCampaignSetInMission(false);
+    tangar_hat::NetCmdCampaignSave(0, false);
+#endif
+
+    std::string msg = StrFormat("Starting %s (#%d)...", ScenarioGetMissionTitle(mission_id), mission_id);
+    g_Director->net_main.AnnouncePlayerName(msg, nullptr);
+    this->SignalGameStart(0);
+    return true;
+}
+
+void Server::HandleCampaignVictory(Player* requester) {
+    if (!this->IsCampaignMode() || !g_Director->campaign.in_mission || g_Director->campaign.handling_mission_end) {
+        return;
+    }
+    if (!this->IsCampaignMainPlayer(requester)) {
+        g_Director->net_main.AnnouncePlayerName("Only the main player can complete the mission with #victory.", requester);
+        return;
+    }
+    if (g_Director->world == nullptr || g_Director->world->mission_complete == 0) {
+        g_Director->net_main.AnnouncePlayerName("Mission objectives are not complete yet.", requester);
+        return;
+    }
+
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.handling_mission_end = true;
+
+    int32_t finished_id = rt.active_mission_id;
+    int32_t cutscene_id = -1;
+    ScenarioLocation* mloc = ScenarioFindLocation(1, finished_id);
+    if (mloc != nullptr) {
+        ScenarioEnterLocation(mloc);
+    }
+    ScenarioLeaveLocation(&cutscene_id);
+    rt.ClearMercenaryAssignments();
+
+    int32_t campaign_status = (finished_id == 110) ? 1 : 0;
+    if (ScenarioIsTownAvailable(2) && rt.current_town_id < 2) {
+        rt.current_town_id = 2;
+    }
+
+    // Online players are saved on return via TangarKickAll once CampaignInMission=false;
+    // remove them from mission_live_snapshots so only disconnected players are batch-saved via HAT_CONTROL.
+    if (g_Director->players != nullptr) {
+        for (Player* p : g_Director->players->list) {
+            if (p != nullptr && p->is_ai == 0) {
+                rt.mission_live_snapshots.erase(CampaignRuntime::MakeCharKey(p->hat_player_id, p->flags));
+            }
+        }
+    }
+
+#ifndef A2CLIENT
+    tangar_hat::NetCmdCampaignSetInMission(false);
+    tangar_hat::NetCmdCampaignSave(campaign_status, true);
+#endif
+    rt.mission_live_snapshots.clear();
+    rt.mission_new_char_baselines.clear();
+
+    // Mission 10 -> Mission 20 direct transition (no city available yet, checkpoint already committed above).
+    if (ScenarioIsTownAvailable(0) == 0 && ScenarioIsMissionAvailable(20) != 0) {
+        rt.pending_next_mission_id = 20;
+        g_Director->net_main.AnnouncePlayerName("Mission 10 complete! Checkpoint saved. Advancing to Mission 20...", nullptr);
+    } else if (finished_id == 110) {
+        rt.pending_next_mission_id = 0;
+        g_Director->net_main.AnnouncePlayerName("Campaign complete! Congratulations! Returning to city...", nullptr);
+    } else {
+        rt.pending_next_mission_id = 0;
+        g_Director->net_main.AnnouncePlayerName("Mission complete! Returning to city and saving progress...", nullptr);
+    }
+
+    this->SignalGameStart(0);
+}
+
+void Server::HandleCampaignAbandon(Player* requester) {
+    if (!this->IsCampaignMode() || !g_Director->campaign.in_mission || g_Director->campaign.handling_mission_end) {
+        return;
+    }
+    if (!this->IsCampaignMainPlayer(requester)) {
+        g_Director->net_main.AnnouncePlayerName("Only the main player can abandon the mission with #abandon.", requester);
+        return;
+    }
+    this->HandleCampaignMissionFail("Mission abandoned by main player. Rolling back to last checkpoint...");
+}
+
+void Server::HandleCampaignStartNew(Player* requester) {
+    if (!this->IsCampaignMode()) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    if (rt.reset_in_progress || rt.handling_mission_end || this->game_started != 0) {
+        return;
+    }
+
+    auto reply = [requester](const std::string& msg) {
+        if (requester != nullptr) {
+            g_Director->net_main.AnnouncePlayerName(msg, requester);
+        } else {
+            Printf("%s", msg.c_str());
+        }
+    };
+
+    bool is_allowed = (requester == nullptr) || this->IsCampaignMainPlayer(requester);
+#ifndef A2CLIENT
+    if (!is_allowed && requester != nullptr && requester->is_ai == 0) {
+        if ((requester->flags & 0xFF000000u) == GMF_ANY || tangar_ctl::IsFullRightsOverride()) {
+            is_allowed = true;
+        }
+    }
+#endif
+    if (!is_allowed) {
+        reply("Only the main player or an admin can start a new campaign.");
+        return;
+    }
+
+    // Require a 2nd confirmation within 30 seconds for in-game callers to prevent accidental wipes.
+    if (requester != nullptr) {
+        uint32_t now = GetTicksMs();
+        bool confirmed = (rt.pending_reset_player_id == requester->player_id) &&
+            (static_cast<int32_t>(rt.pending_reset_deadline_ms - now) > 0);
+        if (!confirmed) {
+            rt.pending_reset_player_id = requester->player_id;
+            rt.pending_reset_deadline_ms = now + 30000u;
+            reply("WARNING: This will archive the current campaign and all its characters, and start a fresh campaign! Type #startnewcampaign again within 30 seconds to confirm.");
+            return;
+        }
+        rt.pending_reset_player_id = 0;
+        rt.pending_reset_deadline_ms = 0;
+    }
+
+    int32_t archive_status = (rt.state.completedLocationFlags[110] != 0) ? 1 : 2;
+    const char* actor = (requester != nullptr) ? requester->name.c_str() : "<server>";
+    Printf("[campaign] Starting new campaign requested by %s (archiving campaign #%u with status=%d).",
+           actor, rt.campaign_id, archive_status);
+    g_Director->net_main.AnnouncePlayerName(
+        "Starting a new campaign! Current campaign archived; resetting to Plagat...", nullptr);
+
+    rt.handling_mission_end = true;
+    rt.pending_next_mission_id = 0;
+
+#ifndef A2CLIENT
+    // Queue campaign_reset_req BEFORE SignalGameStart/TangarKickAll on the FIFO hat_connector stream
+    // so HAT archives the old campaign and allocates the new ActiveCampaignId before kicked clients return to HAT.
+    if (tangar_hat::NetCmdCampaignReset(archive_status)) {
+        rt.reset_in_progress = true;
+        rt.reset_requested_ms = GetTicksMs();
+        g_Director->hat_connector.ProcessConnections();
+    } else {
+        rt.ResetForNewCampaign(0, 1);
+        ScenarioNewGame();
+        rt.active = true;
+        rt.loaded_from_hat = false;
+    }
+#else
+    rt.ResetForNewCampaign(0, 1);
+    ScenarioNewGame();
+    rt.active = true;
+    rt.loaded_from_hat = false;
+#endif
+
+    this->SignalGameStart(0);
+}
+
+void Server::HandleCampaignMissionFail(const char* reason) {
+    if (!this->IsCampaignMode() || !g_Director->campaign.in_mission || g_Director->campaign.handling_mission_end) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.handling_mission_end = true;
+
+    if (reason != nullptr && reason[0] != '\0') {
+        g_Director->net_main.AnnouncePlayerName(reason, nullptr);
+    }
+
+    // Keep HAT CampaignInMission=true during TangarKickAll so returning logins are unlocked WITHOUT overwriting DB.
+#ifndef A2CLIENT
+    tangar_hat::NetCmdCampaignSetInMission(true);
+#endif
+    rt.mission_live_snapshots.clear();
+    if (!rt.mission_start_scenario_blob.empty()) {
+        ScenarioLoadFromBuffer(rt.mission_start_scenario_blob.data(), rt.mission_start_scenario_blob.size());
+    }
+
+    // If no town is open yet (wiped on Mission 20 after Mission 10 checkpoint), restart Mission 20.
+    if (ScenarioIsTownAvailable(0) == 0 && ScenarioIsMissionAvailable(20) != 0) {
+        rt.pending_next_mission_id = 20;
+    } else {
+        rt.pending_next_mission_id = 0;
+    }
+
+    this->SignalGameStart(0);
+}
+
+void Server::ReturnToCampaignCity(bool commit_progress) {
+    if (!this->IsCampaignMode()) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.pending_next_mission_id = 0;
+#ifndef A2CLIENT
+    tangar_hat::NetCmdCampaignSetInMission(!commit_progress);
+    if (commit_progress) {
+        tangar_hat::NetCmdCampaignSave(0, true);
+    }
+#endif
+    this->SignalGameStart(0);
+}
+
+bool Server::HandleCampaignChatCommand(Player* player, const std::string& text) {
+    if (!this->IsCampaignMode() || player == nullptr) {
+        return false;
+    }
+    std::string trimmed = text;
+    StrTrimLeft(trimmed);
+    StrTrimRight(trimmed);
+    std::string lowered = trimmed;
+    StrMakeLower(lowered);
+
+    if (lowered == "#victory") {
+        this->HandleCampaignVictory(player);
+        return true;
+    }
+    if (lowered == "#abandon" || lowered == "#retreat") {
+        this->HandleCampaignAbandon(player);
+        return true;
+    }
+    if (lowered == "#startnewcampaign") {
+        this->HandleCampaignStartNew(player);
+        return true;
+    }
+    return false;
+}
+
+void Server::HandleClientScenarioAction(Player* player, uint32_t action_kind, uint32_t param) {
+    if (!this->IsCampaignMode() || player == nullptr) {
+        return;
+    }
+
+    if (action_kind == CAMPAIGN_ACTION_VICTORY) {
+        this->HandleCampaignVictory(player);
+        return;
+    }
+
+    if (!g_Director->campaign.is_city) {
+        return;
+    }
+
+    if (action_kind == CAMPAIGN_ACTION_TALK_INN) {
+        // Any player in the campaign city may talk to tavern visitors, unlock missions, or hire/release mercenaries.
+        bool valid_entry = false;
+        for (int32_t town_id = 1; town_id <= 3; town_id++) {
+            if (!ScenarioIsTownAvailable(town_id) && !(town_id == 1 && g_Director->campaign.current_town_id == 1)) {
+                continue;
+            }
+            int32_t ids[32];
+            int32_t count = 0;
+            ScenarioEnterInnForTown(town_id, ids, &count);
+            for (int32_t i = 0; i < count; i++) {
+                uint32_t raw_id = static_cast<uint32_t>(ids[i]);
+                if ((raw_id & ~ScenarioTavernEntryId::HIRED_FLAG) == (param & ~ScenarioTavernEntryId::HIRED_FLAG)) {
+                    valid_entry = true;
+                    break;
+                }
+            }
+            if (valid_entry) {
+                break;
+            }
+        }
+        if (!valid_entry) {
+            return;
+        }
+
+        CampaignRuntime& rt = g_Director->campaign;
+        ScenarioTavernEntryId talk(param);
+        bool mission_was_available = false;
+        if (talk.kind == ScenarioTavernEntryId::KIND_UNLOCK_MISSION) {
+            mission_was_available = (ScenarioIsMissionAvailable(static_cast<int32_t>(talk.talk_or_mission_id)) != 0);
+        }
+        uint32_t before_druid_flags = rt.shops_assortment[3][3].flags.raw;
+
+        ScenarioTalkTo(param);
+
+        if (talk.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY && talk.entry_id >= 1 && talk.entry_id <= 20) {
+            int32_t slot = static_cast<int32_t>(talk.entry_id) - 1;
+            bool now_hired = (rt.state.locationEntrySelectionFlags[slot] != 0);
+            if (now_hired) {
+                rt.merc_hired_by_id1[slot] = player->hat_player_id;
+                g_Director->net_main.AnnouncePlayerName(
+                    StrFormat("%s hired a mercenary for the next mission.", player->name.c_str()), nullptr);
+            } else {
+                rt.merc_hired_by_id1[slot] = 0;
+                g_Director->net_main.AnnouncePlayerName(
+                    StrFormat("%s released a mercenary.", player->name.c_str()), nullptr);
+            }
+        } else if (talk.kind == ScenarioTavernEntryId::KIND_UNLOCK_MISSION && !mission_was_available &&
+                   ScenarioIsMissionAvailable(static_cast<int32_t>(talk.talk_or_mission_id)) != 0) {
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("%s unlocked %s (#%u)!", player->name.c_str(),
+                          ScenarioGetMissionTitle(static_cast<int32_t>(talk.talk_or_mission_id)),
+                          talk.talk_or_mission_id),
+                nullptr);
+        }
+
+        if (rt.shops_assortment[3][3].flags.raw != before_druid_flags) {
+            this->RefreshCampaignCityShops();
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("%s unlocked Elven gear in the Druid shop!", player->name.c_str()), nullptr);
+        }
+#ifndef A2CLIENT
+        tangar_hat::NetCmdCampaignSave(0, false);
+#endif
+        rt.scenario_dirty = false;
+        g_Director->net_main.SendScenarioState(nullptr);
+    } else if (action_kind == CAMPAIGN_ACTION_ENTER_LOCATION) {
+        int32_t mission_id = static_cast<int32_t>(param);
+        if (ScenarioIsMissionAvailable(mission_id) == 0) {
+            return;
+        }
+        if (!this->IsCampaignMainPlayer(player)) {
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("%s wants %s (#%d).", player->name.c_str(), ScenarioGetMissionTitle(mission_id), mission_id),
+                nullptr);
+            return;
+        }
+        this->StartCampaignMission(mission_id);
+    } else if (action_kind == CAMPAIGN_ACTION_TRAVEL_TOWN) {
+        int32_t town_id = static_cast<int32_t>(param);
+        if (player->main_unit == nullptr || (town_id != 2 && town_id != 3)) {
+            return;
+        }
+        if (!ScenarioIsTownAvailable(town_id)) {
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("%s is not yet unlocked.", ScenarioGetTownTitle(town_id)), player);
+            return;
+        }
+        uint8_t tx = 0, ty = 0;
+        if (this->FindCampaignTownPos(town_id, tx, ty)) {
+            g_Director->map->TeleportUnit(player->main_unit, tx, ty);
+            g_Director->net_main.SendInfoPacket(VIEW_POSITION, tx, ty, player);
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("Traveled to %s.", ScenarioGetTownTitle(town_id)), player);
+        }
+    } else if (action_kind == CAMPAIGN_ACTION_OPEN_GLOBAL_MAP) {
+        int32_t town_id = g_Director->campaign.current_town_id;
+        if (player->main_unit != nullptr && player->main_unit->position != nullptr) {
+            int32_t px = static_cast<int32_t>(player->main_unit->position->x);
+            int32_t py = static_cast<int32_t>(player->main_unit->position->y);
+            int32_t best_dist = 0x7FFFFFFF;
+            for (int32_t tid = 1; tid <= 3; tid++) {
+                uint8_t tx = 0, ty = 0;
+                if (this->FindCampaignTownPos(tid, tx, ty)) {
+                    int32_t dx = px - static_cast<int32_t>(tx);
+                    int32_t dy = py - static_cast<int32_t>(ty);
+                    int32_t d2 = dx * dx + dy * dy;
+                    if (d2 < best_dist) {
+                        best_dist = d2;
+                        town_id = tid;
+                    }
+                }
+            }
+        }
+        g_Director->net_main.SendScenarioState(player);
+        g_Director->net_main.SendInfoPacket(OPEN_GLOBAL_MAP, town_id, 0, player);
+    }
+}
+
+Unit* Server::CreateCampaignMercenaryUnit(int32_t uid, int32_t chapter, bool* out_is_human) const {
+    if (uid <= 0) {
+        return nullptr;
+    }
+
+    int32_t unit_info_id = GetGameDataRes().FindHumanByServerId(uid * 10 + 10000);
+    bool not_human = (unit_info_id == 0);
+    if (not_human) {
+        unit_info_id = GetGameDataRes().FindMonsterByServerId(uid * 10 + 10000);
+    }
+    if (unit_info_id == 0) {
+        return nullptr;
+    }
+
+    for (int32_t j = 1; j < 10; j++) {
+        int32_t id_variant = not_human
+            ? GetGameDataRes().FindMonsterByServerId(uid * 10 + 10000 + j)
+            : GetGameDataRes().FindHumanByServerId(uid * 10 + 10000 + j);
+        if (id_variant > 0) {
+            int32_t scaled_id = not_human
+                ? GetGameDataRes().FindMonsterByServerId(uid * 10 + 9998 + chapter / 10)
+                : GetGameDataRes().FindHumanByServerId(uid * 10 + 9998 + chapter / 10);
+            if (scaled_id != 0) {
+                unit_info_id = scaled_id;
+            }
+            break;
+        }
+    }
+
+    Unit* unit = nullptr;
+    if (not_human) {
+        unit = new Unit(GetGameDataRes().monsters[unit_info_id].name);
+    } else {
+        unit = new Human(GetGameDataRes().humans[unit_info_id].name, 0, nullptr);
+    }
+    if (unit != nullptr) {
+        unit->server_id = static_cast<uint16_t>(uid);
+        // "Doesn't give exp" flag: zero XP when attacked/killed and zero loot drop on death.
+        unit->summoned = 1;
+        unit->worth = 0;
+    }
+    if (out_is_human != nullptr) {
+        *out_is_human = !not_human;
+    }
+    return unit;
+}
+
+void Server::SendCampaignInnPreviewUnits(Player* player, int32_t town_id) {
+    if (player == nullptr || !this->IsCampaignMode()) {
+        return;
+    }
+    this->ClearCampaignInnPreviewUnits(player);
+
+    int32_t ids[32];
+    int32_t count = 0;
+    ScenarioEnterInnForTown(town_id, ids, &count);
+    if (count <= 0) {
+        return;
+    }
+
+    Player* preview_owner = g_Director->players->FindByName("Self");
+    if (preview_owner == nullptr) {
+        preview_owner = player;
+    }
+
+    int32_t chapter = ScenarioGetVar(0x300);
+    int32_t sent_count = 0;
+    for (int32_t i = 0; i < count; i++) {
+        uint32_t server_id = static_cast<uint32_t>(ids[i]) & 0xFFFFu;
+        Unit* preview = this->CreateCampaignMercenaryUnit(static_cast<int32_t>(server_id), chapter);
+        if (preview == nullptr) {
+            int32_t idx = GetGameDataRes().FindHumanByServerId(static_cast<int32_t>(server_id));
+            bool is_monster = false;
+            if (idx == 0) {
+                idx = GetGameDataRes().FindMonsterByServerId(static_cast<int32_t>(server_id));
+                is_monster = (idx != 0);
+            }
+            if (idx == 0) {
+                continue;
+            }
+            if (is_monster) {
+                preview = new Unit(GetGameDataRes().monsters[idx].name);
+            } else {
+                preview = new Human(GetGameDataRes().humans[idx].name, 0, nullptr);
+            }
+            preview->server_id = static_cast<uint16_t>(server_id);
+        }
+
+        preview->pOwner = preview_owner;
+        preview->seen_by_mask = player->vision_sharing_id;
+        preview->unit_attrs |= Unit::ATTR_PHASED_OUT;
+        preview->building_id = static_cast<uint16_t>(0x7F00 + sent_count);
+        g_Director->net_main.SendUnitUpdate(preview, player, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+        delete preview;
+        sent_count++;
+    }
+
+    if (sent_count > 0) {
+        g_Director->campaign.inn_preview_count_by_player[player->player_id] = sent_count;
+    }
+}
+
+void Server::ClearCampaignInnPreviewUnits(Player* player) {
+    if (player == nullptr) {
+        return;
+    }
+    auto it = g_Director->campaign.inn_preview_count_by_player.find(player->player_id);
+    if (it == g_Director->campaign.inn_preview_count_by_player.end()) {
+        return;
+    }
+    int32_t count = it->second;
+    g_Director->campaign.inn_preview_count_by_player.erase(it);
+    for (int32_t i = 0; i < count; i++) {
+        PacketWord& pkt = g_Director->packets.packet_word;
+        pkt.id = TOKEN_REMOVE;
+        pkt.to_player_id = player->player_id;
+        pkt.value = static_cast<uint16_t>(0x7F00 + i);
+        g_Director->net_main.QueuePacketSend(&pkt);
+    }
+}
+
+void Server::SpawnCampaignMercenariesForPlayer(Player* player, bool claim_unassigned_for_main) {
+    if (!this->IsCampaignMode() || !g_Director->campaign.in_mission ||
+        player == nullptr || player->is_ai != 0 || player->unit_list == nullptr || player->group_list == nullptr) {
+        return;
+    }
+
+    CampaignRuntime& rt = g_Director->campaign;
+    int32_t chapter = ScenarioGetVar(0x300);
+    uint8_t spawn_x = 16;
+    uint8_t spawn_y = 16;
+    if (!this->map_loader.drop_locations.empty()) {
+        uint16_t yx = this->map_loader.drop_locations[0];
+        spawn_x = static_cast<uint8_t>(yx & 0xFF);
+        spawn_y = static_cast<uint8_t>((yx >> 8) & 0xFF);
+    } else if (player->main_unit != nullptr && player->main_unit->position != nullptr) {
+        spawn_x = player->main_unit->position->GetX();
+        spawn_y = player->main_unit->position->GetY();
+    }
+
+    bool is_main = this->IsCampaignMainPlayer(player);
+    for (int32_t i = 0; i < 20; i++) {
+        if (rt.state.locationEntryStates[i] == 0 || rt.state.locationEntrySelectionFlags[i] == 0) {
+            continue;
+        }
+        if (rt.merc_spawned_in_mission[i]) {
+            continue;
+        }
+
+        bool owns_slot = (rt.merc_hired_by_id1[i] != 0 &&
+                          rt.merc_hired_by_id1[i] == player->hat_player_id);
+        bool unclaimed_for_main = (is_main && (rt.merc_hired_by_id1[i] == 0 || claim_unassigned_for_main));
+        if (!owns_slot && !unclaimed_for_main) {
+            continue;
+        }
+
+        int32_t uid = i + 1;
+        Unit* merc = this->CreateCampaignMercenaryUnit(uid, chapter);
+        if (merc == nullptr) {
+            continue;
+        }
+
+        if (this->PlaceCampaignUnit(merc, spawn_x, spawn_y) == 0) {
+            delete merc;
+            continue;
+        }
+
+        g_Director->server_units->AddTailAllocId(merc);
+        merc->pOwner = player;
+        player->unit_list->AddTail(merc);
+
+        Group* grp = new Group();
+        player->group_list->groups.push_back(grp);
+        grp->AddUnit(merc);
+
+        g_Director->world->ResetUnitToHold(merc);
+        g_Director->world->ProcessAnimateDeadGroup(grp);
+        g_Director->net_main.SendUnitUpdate(merc, nullptr, UNIT_UPD_ALL, EQUIP_SLOTS_ALL, 0, 0);
+
+        rt.merc_spawned_in_mission[i] = true;
+        LogMessage(StrFormat("[campaign] Spawned mercenary uid=%d (chapter=%d) for %s", uid, chapter, player->name.c_str()));
+    }
+}
+
+int32_t Server::PlaceCampaignUnit(Unit* unit, uint8_t x, uint8_t y) {
+    if (unit == nullptr || unit->position == nullptr || g_Director->map == nullptr) {
+        return 0;
+    }
+
+    auto try_cell = [&](int32_t tx, int32_t ty) -> bool {
+        int32_t cx = (std::max)(0, (std::min)(tx, 255));
+        int32_t cy = (std::max)(0, (std::min)(ty, 255));
+        unit->position->ClampToMap(cx, cy);
+        if (this->multiplayer != 0 &&
+            !g_Director->map->IsCellVisibleFromTop(unit->position->GetX(), unit->position->GetY(), 5)) {
+            return false;
+        }
+        return g_Director->map->CanPlaceUnit(unit) != 0;
+    };
+
+    // 1. Try the exact drop location cell first.
+    if (try_cell(x, y)) {
+        return g_Director->map->PlaceUnit(unit);
+    }
+
+    // 2. Ten random tries within radius 5 around the drop location.
+    for (int32_t i = 0; i < 10; i++) {
+        int32_t tx = static_cast<int32_t>(x) - 5 + Random0N(10);
+        int32_t ty = static_cast<int32_t>(y) - 5 + Random0N(10);
+        if (try_cell(tx, ty)) {
+            return g_Director->map->PlaceUnit(unit);
+        }
+    }
+
+    // 3. Exhaustive ring-by-ring scan up to range 7 (closest cells first).
+    for (int32_t r = 1; r <= 7; r++) {
+        for (int32_t dx = -r; dx <= r; dx++) {
+            for (int32_t dy = -r; dy <= r; dy++) {
+                if (std::abs(dx) != r && std::abs(dy) != r) {
+                    continue;
+                }
+                if (try_cell(static_cast<int32_t>(x) + dx, static_cast<int32_t>(y) + dy)) {
+                    return g_Director->map->PlaceUnit(unit);
+                }
+            }
+        }
+    }
+
+    return 0;
 }

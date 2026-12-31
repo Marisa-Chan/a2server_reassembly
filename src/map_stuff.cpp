@@ -1839,10 +1839,42 @@ void __cdecl MissionGetSubj(int32_t idx, std::string* out) {
     }
 }
 
+static void ExtractMissionTag(const std::string& tag, std::string* out) {
+    out->clear();
+    const int32_t text_len = IntSize(g_MissionText);
+    const int32_t tag_len = IntSize(tag);
+    int32_t search_from = 0;
+    while (search_from < text_len) {
+        size_t found = g_MissionText.find(tag, static_cast<size_t>(search_from));
+        if (found == std::string::npos) {
+            return;
+        }
+        int32_t pos = static_cast<int32_t>(found);
+        int32_t after = pos + tag_len;
+        bool valid_start = (pos == 0 || g_MissionText[pos - 1] == '\n' || g_MissionText[pos - 1] == '\r');
+        bool valid_end = (after >= text_len || g_MissionText[after] == '\r' || g_MissionText[after] == '\n');
+        if (valid_start && valid_end) {
+            int32_t body_start = after;
+            if (body_start < text_len && g_MissionText[body_start] == '\r') {
+                body_start++;
+            }
+            if (body_start < text_len && g_MissionText[body_start] == '\n') {
+                body_start++;
+            }
+            std::string txt = StrMid(g_MissionText, body_start);
+            int32_t next_hash = StrFind(txt, '#');
+            if (next_hash == -1) {
+                next_hash = IntSize(txt);
+            }
+            *out = StrLeft(txt, next_hash);
+            return;
+        }
+        search_from = pos + 1;
+    }
+}
+
 // 4e17e3 (client: 4e6164)
 void __cdecl MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
-    out->clear();
-
     std::string str;
     if (t == 1) {
         str = StrFormat("#title%d", idx);
@@ -1850,23 +1882,12 @@ void __cdecl MissionGetLocName(int32_t t, int32_t idx, std::string* out) {
         str = StrFormat("#town%d", idx);
     }
 
-    int pos = StrFind(g_MissionText, str);
-    if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
-        pos = StrFind(txt, '#');
-        if (pos == -1) {
-            pos = IntSize(txt);
-        }
-
-        *out = StrLeft(txt, pos);
-    }
+    ExtractMissionTag(str, out);
 }
 
 
 // 4e1915 (client: 4e6296)
 void __cdecl MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
-    out->clear();
-
     std::string str;
     if (t == 1) {
         str = StrFormat("#briefing%d", idx);
@@ -1874,16 +1895,7 @@ void __cdecl MissionGetDescription(int32_t t, int32_t idx, std::string* out) {
         str = StrFormat("#description%d", idx);
     }
 
-    int pos = StrFind(g_MissionText, str);
-    if (pos != -1) {
-        std::string txt = StrMid(g_MissionText, pos + IntSize(str) + 2);
-        pos = StrFind(txt, '#');
-        if (pos == -1) {
-            pos = IntSize(txt);
-        }
-
-        *out = StrLeft(txt, pos);
-    }
+    ExtractMissionTag(str, out);
 }
 
 // 58ca1b (client: 55becb) - Get unit at map coordinate yx

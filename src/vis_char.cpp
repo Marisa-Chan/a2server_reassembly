@@ -65,7 +65,8 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
                     mwnd->vis_msgbox_list = mbox;
                     mwnd->ModalScreen(mbox);
                 } else if (idx == this->parent_screen->session->GetCharacterRosterCount() - 1 &&
-                    mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 && mwnd->hat_settings.deathmatch != 0) {
+                    mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+                    mwnd->hat_settings.deathmatch != 0 && mwnd->hat_settings.deathmatch != GAME_TYPE_CAMPAIGN) {
                     VisScreen* mbox = new VisMessageBoxWithList(1, 64, 100, 380, 594, txt_patch.GetLine(142), nullptr, 0x2000);
                     mwnd->vis_msgbox_list = mbox;
                     mwnd->ModalScreen(mbox);
@@ -76,7 +77,8 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
             break;
 
         case 1:
-            if (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 && mwnd->hat_settings.deathmatch != 0) {
+            if (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+                mwnd->hat_settings.deathmatch != 0 && mwnd->hat_settings.deathmatch != GAME_TYPE_CAMPAIGN) {
                 break;
             }
             if (this->parent_screen->roster_list->renaming == 0) {
@@ -1273,6 +1275,14 @@ void VisCharGen::DoOpen() {
     g_mousept.EnableHint();
 }
 
+static bool IsCampaignCharGenScreen() {
+    MainWindow* mwnd = GetMainWindow();
+    return mwnd != nullptr &&
+           (mwnd->sessionMode == SESSION_LOCAL_BATTLE ||
+            (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+             mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+}
+
 // 429475 (client: 42b395)
 void VisCharGenStats::LoadBitmaps() {
 #ifdef A2TANGAR_HAT
@@ -1307,7 +1317,7 @@ void VisCharGenStats::LoadBitmaps() {
     for (int32_t i = 0; i < 4; i++) {
         this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
 #ifdef A2TANGAR_HAT
-        this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
+        this->stat_btn_pairs[i][1] = this->stat_button_bmps[IsCampaignCharGenScreen() ? 8 : 9];
 #else
         this->stat_btn_pairs[i][1] = this->stat_button_bmps[8];
 #endif
@@ -1362,7 +1372,9 @@ const char* VisCharGenStats::GetHint() {
             str = StrFormat("%s = %d", this->texts[i].c_str(), (&this->stat_body)[i]);
             return str.c_str();
         }
-#ifndef A2TANGAR_HAT
+#ifdef A2TANGAR_HAT
+        if (IsCampaignCharGenScreen()) {
+#endif
         if ((this->areas[i][1] + topleft).PtInRect(pt)) {
             str = StrFormat("%+d", -this->StatUpCost((&this->stat_body)[i]));
             InsertThousandsSeparators(&str);
@@ -1372,6 +1384,8 @@ const char* VisCharGenStats::GetHint() {
             str = StrFormat("%+d", this->StatDownRefund((&this->stat_body)[i]));
             InsertThousandsSeparators(&str);
             return str.c_str();
+        }
+#ifdef A2TANGAR_HAT
         }
 #endif
     }
@@ -1433,14 +1447,16 @@ int32_t VisCharGenStats::HitTest(Point pt) {
 // 42a161 (client: 42c077)
 uint32_t VisCharGenStats::HandleClick(int32_t mode, Point pt) {
 #ifdef A2TANGAR_HAT
-    (void)mode;
-    (void)pt;
-    for (int32_t i = 0; i < 4; i++) {
-        this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
-        this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
+    if (!IsCampaignCharGenScreen()) {
+        (void)mode;
+        (void)pt;
+        for (int32_t i = 0; i < 4; i++) {
+            this->stat_btn_pairs[i][0] = this->stat_button_bmps[4];
+            this->stat_btn_pairs[i][1] = this->stat_button_bmps[9];
+        }
+        return static_cast<uint32_t>(-1);
     }
-    return static_cast<uint32_t>(-1);
-#else
+#endif
     int32_t hit = this->HitTest(pt);
     int32_t button;
     int32_t idx;
@@ -1480,7 +1496,6 @@ uint32_t VisCharGenStats::HandleClick(int32_t mode, Point pt) {
         }
     }
     return hit;
-#endif
 }
 
 // 42a778 (client: 42c68e)
@@ -1521,10 +1536,12 @@ int32_t VisCharGenStats::OnStatDown(int32_t idx) {
 // 42a335 (client: 42c24b)
 int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, Point pos) {
 #ifdef A2TANGAR_HAT
-    (void)wparam;
-    (void)pos;
-    return 1;
-#else
+    if (!IsCampaignCharGenScreen()) {
+        (void)wparam;
+        (void)pos;
+        return 1;
+    }
+#endif
     int32_t hit = this->HandleClick(wparam, pos);
     if (hit != -1) {
         int32_t button = hit & 0xFF;
@@ -1536,7 +1553,6 @@ int32_t VisCharGenStats::OnLButtonDown(uint32_t wparam, Point pos) {
         }
     }
     return 1;
-#endif
 }
 
 // 429c39 (client: 42bb59)
@@ -2230,6 +2246,9 @@ VisCharGenSkills::VisCharGenSkills(int32_t _id, int32_t l, int32_t t, int32_t r,
 // 4b2b3d (client: 4b746f)
 void VisCharInfo::Draw() {
     MainWindow* main_wnd = GetMainWindow();
+    if ((main_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0) {
+        return;
+    }
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP | DIALOG_MASK_INGAME)) == 0) {
         return;
     }
@@ -2448,7 +2467,7 @@ const char* VisCharInfo::GetHint() {
     if (main_wnd->drag_entry != nullptr) {
         return nullptr;
     }
-    if ((main_wnd->dialogsMask & DIALOG_MASK_POPUP) != 0) {
+    if ((main_wnd->dialogsMask & (DIALOG_MASK_POPUP | DIALOG_MASK_GLOBAL_MAP)) != 0) {
         return nullptr;
     }
     if ((main_wnd->dialogsMask & (DIALOG_MASK_CHAR_SELECT | DIALOG_MASK_CHARGEN | 0x20 | DIALOG_MASK_TAVERN | DIALOG_MASK_SHOP | DIALOG_MASK_INGAME)) == 0) {
@@ -2532,7 +2551,7 @@ const char* VisCharInfo::GetHint() {
     if (sel == nullptr) {
         return nullptr;
     }
-    if ((main_wnd->dialogsMask & DIALOG_MASK_POPUP) != 0) {
+    if ((main_wnd->dialogsMask & (DIALOG_MASK_POPUP | DIALOG_MASK_GLOBAL_MAP)) != 0) {
         return nullptr;
     }
 
@@ -2696,6 +2715,9 @@ TokenEntry* VisCharInfo::EquipDraggedItem(int32_t a) {
 int32_t VisCharInfo::OnLButtonUp(uint32_t wparam, Point pos) {
     Rect screen_rect;
     MainWindow* main_wnd = GetMainWindow();
+    if ((main_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0) {
+        return 0;
+    }
     this->ClientRectToScreen(&screen_rect, this->rect);
 
     int32_t moved_up;

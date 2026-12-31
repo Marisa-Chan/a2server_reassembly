@@ -318,6 +318,51 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
                 return inf;
             }
         }
+        // Localized speech ("speech\...") -> data\locale\<lang>\speech\... then speech_<lang>.res
+        if (_strnicmp(buf, "speech\\", 7) == 0 || _strnicmp(buf, "speech/", 7) == 0) {
+            const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+            snprintf(dbuf, sizeof(dbuf), "data\\locale\\%s\\speech\\%s", lang, buf + 7);
+            inf = this->GetFatInfo(dbuf);
+            if (inf != nullptr) {
+                return inf;
+            }
+            snprintf(dbuf, sizeof(dbuf), "speech_%s\\%s", lang, buf + 7);
+            inf = this->GetFatInfo(dbuf);
+            if (inf != nullptr) {
+                return inf;
+            }
+        }
+        // Localized character voices ("sfx\characters\...") ->
+        // data\locale\<lang>\sfx\characters\... then campaign_a2\locale\<lang>\sfx\characters\...
+        if (_strnicmp(buf, "sfx\\characters\\", 15) == 0 || _strnicmp(buf, "sfx/characters/", 15) == 0) {
+            const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+            snprintf(dbuf, sizeof(dbuf), "data\\locale\\%s\\sfx\\characters\\%s", lang, buf + 15);
+            inf = this->GetFatInfo(dbuf);
+            if (inf != nullptr) {
+                return inf;
+            }
+            snprintf(dbuf, sizeof(dbuf), "campaign_a2\\locale\\%s\\sfx\\characters\\%s", lang, buf + 15);
+            for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
+                FatInfo* cinf = this->res_files[i]->GetFatInfo(dbuf);
+                if (cinf != nullptr) {
+                    if (cinf != FATINFO_T1) {
+                        cinf->owner = this;
+                        return cinf;
+                    }
+                    break;
+                }
+            }
+            // Prevent unpacked Russian voice clips in data\sfx\characters\ from leaking into
+            // English when EN has fewer clip variants (e.g. move\2.wav, knight\move\1.wav).
+            // Flat combat grunts (<name>\easy.wav, hard.wav, dead.wav) still fall through.
+            if (!tangar_cfg::z_russian) {
+                const char* sub = buf + 15;
+                const char* sep1 = strpbrk(sub, "\\/");
+                if (sep1 != nullptr && strpbrk(sep1 + 1, "\\/") != nullptr) {
+                    return nullptr;
+                }
+            }
+        }
 #endif
         snprintf(dbuf, sizeof(dbuf), "data\\patch\\%s", buf);
         inf = this->GetFatInfo(dbuf);
@@ -342,6 +387,26 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             break;
         }
     }
+
+#ifdef A2CLIENT
+    // Multi-root campaign pack fallback: campaign_a2.res bundles scenario/, graphics/global.map/, etc.
+    // Checked after loose data/ overrides and standard .res archives so data/patch/ and data/ always win.
+    if (_strnicmp(buf, "campaign_a2\\", 12) != 0 && _strnicmp(buf, "campaign_a2/", 12) != 0 &&
+        _strnicmp(buf, "data\\", 5) != 0 && _strnicmp(buf, "data/", 5) != 0) {
+        char cbuf[1024];
+        snprintf(cbuf, sizeof(cbuf), "campaign_a2\\%s", buf);
+        for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
+            FatInfo* cinf = this->res_files[i]->GetFatInfo(cbuf);
+            if (cinf != nullptr) {
+                if (cinf != FATINFO_T1) {
+                    cinf->owner = this;
+                    return cinf;
+                }
+                break;
+            }
+        }
+    }
+#endif
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
@@ -421,6 +486,18 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
         } else {
             snprintf(fallback, sizeof(fallback), "main\\text\\%s", rest);
         }
+        FatInfo* inf = this->GetFatInfo(fallback);
+        if (inf != nullptr) {
+            return inf;
+        }
+    }
+
+    // Downloaded campaign mission maps ("Scenario\<name>.alm") are saved under
+    // maps\campaign_a2_<name>.alm by FILE_CHUNK; fall back to it if the client lacks
+    // campaign_a2.res / scenario.res.
+    if (_strnicmp(buf, "scenario\\", 9) == 0 || _strnicmp(buf, "scenario/", 9) == 0) {
+        char fallback[1024];
+        snprintf(fallback, sizeof(fallback), "maps\\campaign_a2_%s", buf + 9);
         FatInfo* inf = this->GetFatInfo(fallback);
         if (inf != nullptr) {
             return inf;
@@ -797,10 +874,16 @@ FatEntry* ResBase::FindNext(FatEntry* node, const char** fpath) {
 
 // 4ec956 (client: 4f1e06)
 FatEntry* ResBase::TracePath(const char* fpath) {
-    for (char* pchar = this->root.name; *fpath != '\\' && *fpath != '/' && *fpath != 0 && *pchar != 0; fpath++, pchar++) {
+    const char* start = fpath;
+    char* pchar = this->root.name;
+    for (; *fpath != '\\' && *fpath != '/' && *fpath != 0 && *pchar != 0; fpath++, pchar++) {
         if (*fpath != *pchar) {
             return nullptr;
         }
+    }
+
+    if (fpath != start && (*pchar != 0 || (*fpath != '\\' && *fpath != '/' && *fpath != 0))) {
+        return nullptr;
     }
 
     if (*fpath != 0) {

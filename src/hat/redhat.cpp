@@ -322,6 +322,7 @@ bool H_Init(int argc, char* argv[])
     if(exit_) return false;
 
     SQL_UpdateCirclesAndTreasures();
+    SQL_UpdateCampaign();
 
     Printf(LOG_Info, "[HC] Red Hat (version: %s) started.\n",
            (g_BuildVersion != nullptr && g_BuildVersion[0] != '\0') ? g_BuildVersion : "unknown");

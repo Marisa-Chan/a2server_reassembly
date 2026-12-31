@@ -402,7 +402,10 @@ void LogMessage(std::string message) {
 void ReadFileToString(const char* fname, std::string* str) {
 
     ResArchiveFile f;
-    f.Open(fname, BinaryFile::kRead);
+    if (!f.Open(fname, BinaryFile::kRead)) {
+        str->clear();
+        return;
+    }
 
     uint32_t len = f.GetLength();
     char* buf = (char *)malloc(len + 1);
@@ -584,6 +587,8 @@ int32_t ParseConfig(const char* fname) {
                     g_Director->server_config.gameType = GAME_TYPE_TEAMPLAY;
                 } else if (value_lowered == "arena") {
                     g_Director->server_config.gameType = GAME_TYPE_ARENA;
+                } else if (value_lowered == "campaign") {
+                    g_Director->server_config.gameType = GAME_TYPE_CAMPAIGN;
                 } else {
                     return line_num;
                 }
@@ -910,11 +915,16 @@ int32_t GameApp::InitInstance() {
     Resources::StaticAddResFile("sfx.res");
     Resources::StaticAddResFile("movies.res");
     Resources::StaticAddResFile("scenario.res");
+#ifdef A2CLIENT
+    Resources::TryStaticAddResFile("campaign_a2.res");
+#endif
     try {
 #ifndef A2CLIENT
         Resources::TryStaticAddResFile("speech.res");
 #else
         Resources::StaticAddResFile("speech.res");
+        Resources::TryStaticAddResFile("speech_ru.res");
+        Resources::TryStaticAddResFile("speech_en.res");
 #endif
     } catch (const std::exception&) {
     }
@@ -1240,6 +1250,7 @@ void ReloadClientLanguage() {
     ParseTunes();
     ReloadItemNames();
     tangar_locale::ReloadSettingsStrings();
+    ReloadCharacterSoundBanks();
 
     MainWindow* mwnd = GetMainWindow();
     if (mwnd != nullptr) {

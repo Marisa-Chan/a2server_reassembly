@@ -759,6 +759,9 @@ int32_t VisInvBase::HasAnimatingCells() {
 // 4a6449 (client: 4aa478)
 void VisBagInventory::Draw() {
     MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr && (main_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0) {
+        return;
+    }
     this->RefreshCellSprites();
 
     Rect screen_rect = this->ClientRectToScreen(this->rect);
@@ -3010,6 +3013,10 @@ int32_t VisSpellBook::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) 
 
 // 4ca2a1 (client: 4cec31)
 void VisSpellBook::Draw() {
+    MainWindow* check_wnd = GetMainWindow();
+    if (check_wnd != nullptr && (check_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0) {
+        return;
+    }
     Rect rc;
     this->ClientRectToScreen(&rc, this->rect);
         {

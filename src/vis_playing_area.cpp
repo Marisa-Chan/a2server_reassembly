@@ -1593,6 +1593,13 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             wnd->PostMessage(MAIN_MSG_SHOW_INN, packet_2dwords->param1, packet_2dwords->param2);
             break;
 
+        case OPEN_GLOBAL_MAP:
+            if (ActiveCampaign().client_synced && ActiveCampaign().client_is_city &&
+                (wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) == 0) {
+                wnd->ShowCampaignGlobalMapDialog(packet_2dwords->param1);
+            }
+            break;
+
         case EFFECT_MOVE:
             // client 40dac9: the whole move-broadcast handler is gated on the
             // join being complete (scenario).
@@ -2850,6 +2857,24 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             ApplyServerPlayerProgress(packet_data->data, packet_data->count);
             break;
 #endif
+        case SERVER_SCENARIO_STATE:
+            if (ScenarioApplySyncPayload(packet_data->data, packet_data->count)) {
+                if (MainWindow* mwnd = GetMainWindow()) {
+                    mwnd->SyncCampaignMissionText();
+                    if ((mwnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
+                        if (mwnd->vis_tav != nullptr) {
+                            mwnd->vis_tav->SyncScenarioEntries();
+                        }
+                        if (mwnd->vis_tavkaarg != nullptr) {
+                            mwnd->vis_tavkaarg->SyncScenarioEntries();
+                        }
+                        if (mwnd->vis_tavdruid != nullptr) {
+                            mwnd->vis_tavdruid->SyncScenarioEntries();
+                        }
+                    }
+                }
+            }
+            break;
         }
 
         if (pkt->id == breakid) {
@@ -3054,6 +3079,7 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
 void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->my_unit = nullptr;
     g_ConnectedServerID = 0;
+    ActiveCampaign().ResetClientState();
 #ifdef A2TANGAR_HAT
     ClearServerItemDefs();
     ClearServerPlayerProgress();
@@ -7668,7 +7694,10 @@ CUnit* VisPlayingArea::FindUnitByServerId(int32_t serv_id) {
 // 41dfdb (client: 41f85d)
 CUnit* VisPlayingArea::PickVoiceUnit() {
     MainWindow* wnd = GetMainWindow();
-    if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    const bool is_campaign = ActiveCampaign().client_synced ||
+        (wnd->net_session.internet_game != 0 && wnd->hat_settings.ishat != 0 &&
+         wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN);
+    if (wnd->sessionMode != SESSION_LOCAL_BATTLE && !is_campaign) {
         return nullptr;
     }
     if (g_settings.Acknowledgement == 0) {
@@ -9479,10 +9508,50 @@ void VisPlayingArea::SendShopBuy() {
 // 41dfa6 (client: 41f828)
 CUnit* VisPlayingArea::FindOrCreateUnitByServerId(int32_t serv_id) {
     CUnit* unit = this->FindUnitByServerId(serv_id);
-    if (unit == nullptr) {
-        unit = this->CreateRemoteHeroStub(serv_id);
+    if (unit != nullptr) {
+        return unit;
     }
-    return unit;
+
+    // In co-op campaign, player heroes replace the single-player hero slots (21 = main hero,
+    // 22 = Igles / player 2, 23 = Dina / player 3), so resolve missing hero IDs to live player heroes.
+    if (serv_id >= 21 && serv_id <= 23 && ActiveCampaign().client_synced) {
+        uint16_t main_pid = ActiveCampaign().client_main_player_id;
+        CUnit* main_hero = nullptr;
+        std::vector<CUnit*> other_heroes;
+        for (auto it = this->objects.begin(); it != this->objects.end(); ++it) {
+            CUnit* cand = dynamic_cast<CUnit*>(it->second);
+            if (cand == nullptr || (cand->unitFlags & UNIT_FLAG_PLAYER_CLASS) == 0 || cand->map_player == nullptr) {
+                continue;
+            }
+            if (main_pid != 0 && cand->map_player->index == main_pid) {
+                main_hero = cand;
+            } else {
+                other_heroes.push_back(cand);
+            }
+        }
+        std::sort(other_heroes.begin(), other_heroes.end(), [](const CUnit* a, const CUnit* b) {
+            return a->map_player->index < b->map_player->index;
+        });
+        if (main_hero == nullptr) {
+            main_hero = this->my_unit;
+        }
+        if (serv_id == 21) {
+            return main_hero;
+        }
+        size_t slot_idx = static_cast<size_t>(serv_id - 22);
+        if (slot_idx < other_heroes.size()) {
+            return other_heroes[slot_idx];
+        }
+        return main_hero;
+    }
+
+    // Remote tavern/town visitor portrait stubs use serv_id in [0x51..0x64] -> fmage\1..20.256.
+    // Returning nullptr for out-of-range IDs (e.g. fogged/dead map NPCs) lets BuildUnitPortrait
+    // show an empty frame instead of crashing on a bogus graphics\equipment\fmage\<face>.256 path.
+    if (serv_id >= 0x51 && serv_id <= 0x64) {
+        return this->CreateRemoteHeroStub(serv_id);
+    }
+    return nullptr;
 }
 
 // 41a9f6 (client: 41c282)

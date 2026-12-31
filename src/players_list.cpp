@@ -185,7 +185,7 @@ int32_t PlayersList::GetMaxPlayerId() {
 // 535d39 (client: 52048d) - find player by name (name compared against player->name)
 Player* PlayersList::FindByName(std::string name) {
     for (Player* player : this->list) {
-        if (player->name == name) {
+        if (stricmp(player->name.c_str(), name.c_str()) == 0) {
             return player;
         }
     }
@@ -304,6 +304,15 @@ void PlayersList::ProcessPlayerTimeouts() {
                 g_Director->server->SaveCharacter(player->main_unit);
             }
             if (player->is_in_world != 0) {
+#ifndef A2CLIENT
+                if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() &&
+                    g_Director->campaign.in_mission && g_Director->server->game_started == 0) {
+                    if (player->main_unit != nullptr) {
+                        g_Director->server->DropCampaignQuestItems(player->main_unit);
+                    }
+                    g_Director->server->SnapshotCampaignPlayer(player);
+                }
+#endif
                 g_Director->quest_map.RemovePlayerQuests(player->player_id);
 
                 // Remove all units from map and move to dead pool.
@@ -406,6 +415,23 @@ void PlayersList::ProcessPlayerTimeouts() {
                 }
             }
 
+            // For a character created mid-mission, write its clean starter baseline back to
+            // chr/<login> before HatKeepaliveTick so HAT saves the starter hero (retarded=0)
+            // instead of mid-mission loot/XP while mission_live_snapshots preserves live progress.
+            if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() &&
+                g_Director->campaign.in_mission && !player->login.empty()) {
+                uint64_t key = CampaignRuntime::MakeCharKey(player->hat_player_id, player->flags);
+                auto bit = g_Director->campaign.mission_new_char_baselines.find(key);
+                if (bit != g_Director->campaign.mission_new_char_baselines.end()) {
+                    std::string filename = g_Director->server_config.chr_base + player->login;
+                    DiskFile f;
+                    if (f.Open(filename.c_str(), BinaryFile::kCreate | BinaryFile::kWrite, nullptr)) {
+                        f.Write(bit->second.data(), bit->second.size());
+                        f.Close();
+                    }
+                }
+            }
+
             // Add login to FileList if not already present.
             uint32_t already_in_list = 0;
             for (int32_t i = 0; i < IntSize(g_Director->server->FileList); i++) {
@@ -429,6 +455,7 @@ void PlayersList::ProcessPlayerTimeouts() {
                 this->next_player_id--;
             }
 
+            uint16_t left_player_id = player->player_id;
             // Remove and delete player.
             auto found = ListFind(this->list, player);
             if (found != this->list.end()) {
@@ -436,6 +463,13 @@ void PlayersList::ProcessPlayerTimeouts() {
             }
             DetachPlayerOwnedTokens(player);
             delete player;
+
+            if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() &&
+                g_Director->campaign.main_player_id == left_player_id) {
+                Player* next_main = g_Director->server->GetCampaignMainPlayer();
+                g_Director->campaign.main_player_id = (next_main != nullptr) ? next_main->player_id : 0;
+                g_Director->campaign.scenario_dirty = true;
+            }
 
             g_Director->server->UpdateHatAnnounce();
 
@@ -543,6 +577,7 @@ void PlayersList::ProcessPlayerTimeouts() {
                 this->next_player_id--;
             }
 
+            uint16_t left_player_id = player->player_id;
             // Remove and delete player.
             auto found = ListFind(this->list, player);
             if (found != this->list.end()) {
@@ -550,6 +585,13 @@ void PlayersList::ProcessPlayerTimeouts() {
             }
             DetachPlayerOwnedTokens(player);
             delete player;
+
+            if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() &&
+                g_Director->campaign.main_player_id == left_player_id) {
+                Player* next_main = g_Director->server->GetCampaignMainPlayer();
+                g_Director->campaign.main_player_id = (next_main != nullptr) ? next_main->player_id : 0;
+                g_Director->campaign.scenario_dirty = true;
+            }
 
             g_Director->server->UpdateHatAnnounce();
         }

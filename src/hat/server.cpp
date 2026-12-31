@@ -1,4 +1,5 @@
 #include "server.h"
+#include "campaign_db.h"
 #include "core/time_util.h"
 #include "login.h"
 #include "utils.h"
@@ -235,7 +236,9 @@ bool SV_UpdateInfo(ServerConnection* conn, ByteStream& pack)
         conn->Parent->Info.GameMode = p_type;
         conn->Parent->Info.ServerMode = 0;
 
-        if(conn->Parent->Info.GameMode != GAMEMODE_Arena && conn->Parent->Info.GameMode != GAMEMODE_Cooperative)
+        if(conn->Parent->Info.GameMode != GAMEMODE_Arena &&
+           conn->Parent->Info.GameMode != GAMEMODE_Cooperative &&
+           conn->Parent->Info.GameMode != GAMEMODE_Campaign)
             Printf(LOG_Warning, "[SV] Warning: server ID %u is serving with unknown gamemode (%u).\n", conn->ID, conn->Parent->Info.GameMode);
     }
 
@@ -296,6 +299,8 @@ bool SV_ReturnCharacter(ServerConnection* conn, ByteStream& pack)
             chr.HatId = Config::HatIDSoftcore;
         else if (conn->Parent->Info.GameMode == GAMEMODE_Sandbox)
             chr.HatId = Config::HatIDSandbox;
+        else if (conn->Parent->Info.GameMode == GAMEMODE_Campaign)
+            chr.HatId = Config::HatIDCampaign;
         else chr.HatId = Config::HatID;
         if (conn->Parent->HatId >= 0)
             chr.HatId = conn->Parent->HatId;
@@ -310,6 +315,8 @@ bool SV_ReturnCharacter(ServerConnection* conn, ByteStream& pack)
             srvHatId = Config::HatIDSoftcore;
         else if (conn->Parent->Info.GameMode == GAMEMODE_Sandbox)
             srvHatId = Config::HatIDSandbox;
+        else if (conn->Parent->Info.GameMode == GAMEMODE_Campaign)
+            srvHatId = Config::HatIDCampaign;
         else srvHatId = Config::HatID;
         if (conn->Parent->HatId >= 0)
             srvHatId = conn->Parent->HatId;
@@ -325,6 +332,21 @@ bool SV_ReturnCharacter(ServerConnection* conn, ByteStream& pack)
         {
             should_save = false;
             Printf(LOG_Trivial, "[SV] Not saving login \"%s\" (Arena).\n", p_logname.c_str());
+        }
+        else if(conn->Parent->Info.GameMode == GAMEMODE_Campaign && conn->Parent->CampaignInMission)
+        {
+            if (Login_CharExists(p_logname, p_id1, p_id2, true)) {
+                should_save = false;
+                Printf(LOG_Trivial, "[SV] Not saving login \"%s\" (Campaign in-mission).\n", p_logname.c_str());
+            } else {
+                // Brand-new character created mid-mission (still retarded=1 in DB):
+                // save its initial starter baseline once so it becomes selectable (retarded=0).
+                if (chr.HatId != srvHatId) {
+                    chr.HatId = srvHatId;
+                }
+                Printf(LOG_Info, "[SV] Saving initial baseline for new campaign character \"%s\" (login \"%s\").\n",
+                       chr.Nick.c_str(), p_logname.c_str());
+            }
         }
         else if(chr.HatId != srvHatId)
         {
@@ -607,6 +629,67 @@ bool SV_Control(ServerConnection* conn, ByteStream& pack)
             return SL_UpdateInfo(conn->Parent, inner);
         case 0x13: // broadcast
             return SL_Broadcast(conn->Parent, inner);
+        case 0x20: { // campaign_load_req
+            CampaignRecord rec;
+            if (Campaign_LoadOrCreateActive(conn->Parent->Number, rec)) {
+                conn->Parent->ActiveCampaignId = rec.id;
+                SLCMD_CampaignState(conn->Parent, rec.id, rec.current_town_id, rec.scenario_blob);
+            }
+            return true;
+        }
+        case 0x21: { // campaign_save_req
+            uint8_t cmd = 0;
+            uint32_t campaign_id = 0, u_status = 0, u_town = 1, blob_len = 0;
+            inner >> cmd >> campaign_id >> u_status >> u_town >> blob_len;
+            if (!inner || blob_len > 0xE000) {
+                return true;
+            }
+            CampaignRecord rec;
+            rec.id = campaign_id;
+            rec.server_id = conn->Parent->Number;
+            rec.status = static_cast<int32_t>(u_status);
+            rec.current_town_id = static_cast<int32_t>(u_town);
+            rec.scenario_blob.resize(blob_len);
+            if (blob_len > 0) {
+                inner.GetData(rec.scenario_blob.data(), blob_len);
+            }
+            Campaign_SaveState(rec);
+
+            uint32_t char_count = 0;
+            inner >> char_count;
+            if (inner && char_count <= 32) {
+                for (uint32_t i = 0; i < char_count; i++) {
+                    std::string ch_login;
+                    uint32_t ch_id1 = 0, ch_id2 = 0, ch_len = 0;
+                    inner >> ch_login >> ch_id1 >> ch_id2 >> ch_len;
+                    if (!inner || ch_len == 0 || ch_len > 0x10000) {
+                        break;
+                    }
+                    std::vector<char> ch_buf(ch_len);
+                    inner.GetData(reinterpret_cast<uint8_t*>(ch_buf.data()), ch_len);
+                    Login_SetCharacter(ch_login, ch_id1, ch_id2, ch_len, ch_buf.data(), "", conn->Parent->Number);
+                }
+            }
+            return true;
+        }
+        case 0x22: { // campaign_set_mission
+            uint8_t cmd = 0, in_mission = 0;
+            inner >> cmd >> in_mission;
+            conn->Parent->CampaignInMission = (in_mission != 0);
+            Printf(LOG_Info, "[campaign] Server ID %u in_mission=%u\n", conn->Parent->Number, in_mission);
+            return true;
+        }
+        case 0x23: { // campaign_reset_req
+            uint8_t cmd = 0, archive_status = 2;
+            inner >> cmd >> archive_status;
+            CampaignRecord rec;
+            if (Campaign_ResetActive(conn->Parent->Number, archive_status, rec)) {
+                conn->Parent->ActiveCampaignId = rec.id;
+                conn->Parent->CampaignInMission = false;
+                SLCMD_CampaignState(conn->Parent, rec.id, rec.current_town_id, rec.scenario_blob);
+            }
+            return true;
+        }
         default:
             return true;
     }
@@ -737,7 +820,7 @@ bool SL_UpdateInfo(HatServer* srv, ByteStream& pack)
 
     pack >> p_gamemode >> p_mapname >> p_maplevel >> p_mapwidth >> p_mapheight >> p_maptime >> p_servermode;
 
-    if(p_gamemode > 3 || p_maplevel > 4)
+    if((p_gamemode > 3 && p_gamemode != GAMEMODE_Campaign) || p_maplevel > 4)
     {
         srv->ShuttingDown = true;
         return true;
@@ -756,9 +839,11 @@ bool SL_UpdateInfo(HatServer* srv, ByteStream& pack)
     srv->Info.GameMode = p_gamemode;
 
     // magic here
-    if (p_gamemode != GAMEMODE_Arena)
+    if (p_gamemode != GAMEMODE_Arena && p_gamemode != GAMEMODE_Campaign)
     {
-        if (p_servermode & SVF_SOFTCORE)
+        if (p_servermode & SVF_CAMPAIGN)
+            srv->Info.GameMode = GAMEMODE_Campaign;
+        else if (p_servermode & SVF_SOFTCORE)
             srv->Info.GameMode = GAMEMODE_Softcore;
         else if (p_servermode & SVF_SANDBOX)
             srv->Info.GameMode = GAMEMODE_Sandbox;
@@ -873,5 +958,18 @@ bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate)
     msgP << static_cast<uint8_t>(0x65);
     msgP << login;
     msgP << unmutedate;
+    return SV_SendControl(srv, msgP);
+}
+
+bool SLCMD_CampaignState(HatServer* srv, uint32_t campaign_id, int32_t current_town_id, const std::vector<uint8_t>& scenario_blob)
+{
+    ByteStream msgP;
+    msgP << static_cast<uint8_t>(0x70);
+    msgP << campaign_id;
+    msgP << static_cast<uint32_t>(current_town_id);
+    msgP << static_cast<uint32_t>(scenario_blob.size());
+    if (!scenario_blob.empty()) {
+        msgP.AppendData(scenario_blob.data(), static_cast<uint32_t>(scenario_blob.size()));
+    }
     return SV_SendControl(srv, msgP);
 }

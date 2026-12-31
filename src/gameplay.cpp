@@ -246,6 +246,10 @@ void HudMessageLog::Update() {
 
 // 4aee31 (client: 4b3771)
 void VisRightPanel::Draw() {
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr && (main_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0) {
+        return;
+    }
     CVisualObject::Draw();
 }
 
@@ -260,6 +264,12 @@ VisRightPanel::~VisRightPanel() {
 
 // 4aee44 (client: 4b3784)
 int32_t VisRightPanel::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd != nullptr && (main_wnd->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0 &&
+        (msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP ||
+         msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP || msg == WM_LBUTTONDBLCLK)) {
+        return 0;
+    }
     if (msg == WM_MOUSEMOVE && g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
     }
@@ -886,7 +896,7 @@ void VisMiniMap::Draw() {
         return;
     }
     MainWindow* main_wnd = GetMainWindow();
-    if ((main_wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 || (main_wnd->dialogsMask & DIALOG_MASK_TAVERN) != 0) {
+    if ((main_wnd->dialogsMask & (DIALOG_MASK_SHOP | DIALOG_MASK_TAVERN | DIALOG_MASK_GLOBAL_MAP)) != 0) {
         return;
     }
     // GPU-слой (gui_fbo) очищается каждый кадр, поэтому миникарта в GPU-режиме

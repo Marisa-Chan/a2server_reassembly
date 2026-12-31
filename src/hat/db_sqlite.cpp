@@ -409,7 +409,8 @@ bool SqliteDatabase::CreateTables() {
             `reclassed` INTEGER NOT NULL DEFAULT 0,
             `completed_circles` INTEGER NOT NULL DEFAULT 0,
             `collected_treasures` INTEGER NOT NULL DEFAULT 0,
-            `points` INTEGER NOT NULL DEFAULT 0
+            `points` INTEGER NOT NULL DEFAULT 0,
+            `campaign_id` INTEGER NOT NULL DEFAULT 0
         );
     )";
 
@@ -460,6 +461,9 @@ bool SqliteDatabase::CreateTables() {
         ok = false;
     }
     if (!this->UpdateSigil()) {
+        ok = false;
+    }
+    if (!this->UpdateCampaign()) {
         ok = false;
     }
 
@@ -543,6 +547,33 @@ bool SqliteDatabase::UpdateCheckpoint() {
 
 bool SqliteDatabase::UpdateCirclesAndTreasures(bool* added_character_columns) {
     return this->UpdateCirclesAndTreasuresColumns("INTEGER", "INTEGER", added_character_columns);
+}
+
+bool SqliteDatabase::UpdateCampaign() {
+    bool ok = true;
+    if (!this->HasColumn("characters", "campaign_id")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `campaign_id` INTEGER NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `campaign_id` column to `characters`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
+    }
+    const std::string sql = R"(
+        CREATE TABLE IF NOT EXISTS `campaigns` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+            `server_id` INTEGER NOT NULL,
+            `status` INTEGER NOT NULL DEFAULT 0,
+            `current_town_id` INTEGER NOT NULL DEFAULT 1,
+            `scenario_blob` BLOB NOT NULL DEFAULT X'',
+            `created_at` TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS `campaigns_server_status_index` ON `campaigns` (`server_id`, `status`);
+    )";
+    if (!this->Execute(sql)) {
+        Printf(LOG_Warning, "[DB] Warning: failed to create `campaigns` table: %s\n", this->LastError().c_str());
+        ok = false;
+    }
+    return ok;
 }
 
 bool SqliteDatabase::RenameTable(const std::string& from, const std::string& to) {

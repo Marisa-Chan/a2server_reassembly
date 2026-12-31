@@ -34,6 +34,7 @@ public:
     bool UpdateSigil() override;
     bool UpdateCheckpoint() override;
     bool UpdateCirclesAndTreasures(bool* added_character_columns = nullptr) override;
+    bool UpdateCampaign() override;
     bool RenameTable(const std::string& from, const std::string& to) override;
 
 protected:

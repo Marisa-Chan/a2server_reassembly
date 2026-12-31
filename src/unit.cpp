@@ -28,7 +28,9 @@
 #include "virtual_caster.h"
 #include "world.h"
 
-#ifndef A2CLIENT
+#ifdef A2CLIENT
+#include "main_window.h"
+#else
 #include "patch/tangar_log.h"
 #include "patch/flags.h"
 #endif
@@ -784,7 +786,10 @@ void Unit::ProcessEffects() {
     // Decay.
 #ifdef A2TANGAR_HAT
     // check_health hook (52BD75): prevent a unit idling at exactly 0 HP from staying in limbo forever.
-    if (this->hp == 0 && this->hp_regen > 0 && (time(nullptr) % 60) == 0) {
+    // Disabled in campaign (single-player and co-op) where 0-HP unconscious units are used by mission scripts.
+    if (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN &&
+        (g_Director->server == nullptr || g_Director->server->multiplayer != 0) &&
+        this->hp == 0 && this->hp_regen > 0 && (time(nullptr) % 60) == 0) {
         this->hp = -1;
     }
 #endif
@@ -1003,6 +1008,10 @@ void Unit::ProcessEffects() {
                     break;
                 }
                 if (dynamic_cast<const Inn*>(building) != nullptr) { // Inn
+                    if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() && g_Director->campaign.is_city) {
+                        g_Director->net_main.SendScenarioState(this->pOwner);
+                        g_Director->server->SendCampaignInnPreviewUnits(this->pOwner, ScenarioTownIdFromBuildingType(building->object_info_id));
+                    }
                     g_Director->net_main.SendInfoPacket(OPEN_INN, building->object_info_id, building->building_id, this->pOwner);
                     break;
                 }
@@ -1019,13 +1028,30 @@ void Unit::ProcessEffects() {
 #endif
                     break;
                 }
-                if (building->typeId == Building::TYPE_HAT_PORTAL && g_Director->ll_driver.provider == PROVIDER_HAT_TCP) {
-                    NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(this->pOwner->player_id);
-                    if (ns2) {
-                        g_Director->net_main.DisconnectClient(ns2);
+                if (building->typeId == Building::TYPE_HAT_PORTAL) {
+                    if (g_Director->server != nullptr && g_Director->server->IsCampaignMode() && g_Director->campaign.is_city) {
+                        int32_t town_id = g_Director->campaign.current_town_id;
+                        if (building->pOwner != nullptr) {
+                            if (building->pOwner->name == "Plagat") {
+                                town_id = 1;
+                            } else if (building->pOwner->name == "Kaarg") {
+                                town_id = 2;
+                            } else if (building->pOwner->name == "Druids") {
+                                town_id = 3;
+                            }
+                        }
+                        g_Director->net_main.SendScenarioState(this->pOwner);
+                        g_Director->net_main.SendInfoPacket(OPEN_GLOBAL_MAP, town_id, 0, this->pOwner);
+                        break;
                     }
-                    g_Director->net_main.ProcessConnections();
-                    this->pOwner->drop_deadline_tick16 = (uint32_t)g_Director->server->tick16;
+                    if (g_Director->ll_driver.provider == PROVIDER_HAT_TCP) {
+                        NetClientPeer* ns2 = g_Director->net_main.GetClientByPlayerID(this->pOwner->player_id);
+                        if (ns2) {
+                            g_Director->net_main.DisconnectClient(ns2);
+                        }
+                        g_Director->net_main.ProcessConnections();
+                        this->pOwner->drop_deadline_tick16 = (uint32_t)g_Director->server->tick16;
+                    }
                 }
                 // Toggles.
                 if (building->typeId == Building::TYPE_GATE_A || building->typeId == Building::TYPE_GATE_B || building->typeId == Building::TYPE_GATE_C || building->typeId == Building::TYPE_GATE_D) {
@@ -1696,7 +1722,9 @@ void Unit::Die() {
     this->local_path.clear();
 
 #ifndef A2CLIENT
-    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE || (g_Director->server_config.gameType == GAME_TYPE_ARENA && this->typeId >= unit_type::monster_first)) {
+    if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+        (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && (this->pOwner == nullptr || this->pOwner->is_ai != 0)) ||
+        (g_Director->server_config.gameType == GAME_TYPE_ARENA && this->typeId >= unit_type::monster_first)) {
 #else
     {
 #endif
@@ -1789,6 +1817,14 @@ void Unit::Die() {
 #endif
     } 
 #ifndef A2CLIENT
+    else if (this->pOwner != nullptr && g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && this->pOwner->is_ai == 0) {
+        // Campaign rule: dead heroes keep all gear/gold/XP, dropping only mission-critical quest items at their feet.
+        // Hired mercenaries (non-main units) never drop any loot on death.
+        this->DiscardPendingScroll(true);
+        if (this->pOwner->main_unit == this && this->IsHumanoid()) {
+            g_Director->server->DropCampaignQuestItems(static_cast<Humanoid*>(this));
+        }
+    }
     else if (this->pOwner != nullptr && g_Director->server_config.gameType != GAME_TYPE_ARENA) {
         if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY) {
             // Check if this unit's player is holding the opposing team's rune.
@@ -1856,7 +1892,9 @@ void Unit::Die() {
     if (this->pOwner != nullptr && this->pOwner->main_unit == this) {
         this->pOwner->deaths += 1;
         g_Director->net_main.SendUnitUpdate(this, this->pOwner, (UNIT_UPD_KILL_STATS | UNIT_UPD_SEND_EQUIPMENT), EQUIP_SLOTS_ALL, 0, 0);
-        g_Director->server->SaveCharacter(this->pOwner->main_unit);
+        if (!(g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && g_Director->campaign.in_mission)) {
+            g_Director->server->SaveCharacter(this->pOwner->main_unit);
+        }
         this->hp = -50;
     }
 
@@ -3199,7 +3237,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         return;
     }
     #endif
-    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
+    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE &&
+        g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
         return;
     }
 
@@ -3415,8 +3454,9 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
         }
     }
 
-    // Trigger periodic save when XP is gained in tournament mode.
-    if (new_exp != 0 && g_Director->server->multiplayer != 0 && GetTicksMs() - this->pOwner->last_save_tick > 15000) {
+    // Trigger periodic save when XP is gained in tournament mode (suppressed mid-mission in campaign).
+    if (new_exp != 0 && g_Director->server->multiplayer != 0 && GetTicksMs() - this->pOwner->last_save_tick > 15000 &&
+        !(g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN && g_Director->campaign.in_mission)) {
         g_Director->server->SaveCharacter(this);
     }
 }
@@ -3554,7 +3594,7 @@ void Humanoid::ReviveWithPenalty() {
             this->hit_values.skill_levels[i] = 70;
             this->experience_per_sphere[i - 1] = ExperienceTable::GetExp(this->hit_values.skill_levels[i]);
             this->experience += this->experience_per_sphere[i - 1];
-        } else if (g_Director->server_config.gameType == GAME_TYPE_ARENA) {
+        } else if (g_Director->server_config.gameType == GAME_TYPE_ARENA || g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
             this->experience += this->experience_per_sphere[i - 1];
             this->hit_values.skill_levels[i] = ExperienceTable::GetLevel(this->experience_per_sphere[i - 1]);
         } else {
@@ -3623,10 +3663,20 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
     this->main_sphere = main_skill;
 
 #ifdef A2TANGAR_HAT
-    // skip_new_character_weapon hook (533421): instead of the initial
-    // weapon/staff, give mages their sphere spell directly
-    if (this->unit_attrs & Unit::ATTR_MAGE) {
-        if (this->spell_book != nullptr) {
+    bool use_campaign_starter = false;
+#ifdef A2CLIENT
+    if (MainWindow* mwnd = GetMainWindow()) {
+        use_campaign_starter = (mwnd->sessionMode == SESSION_LOCAL_BATTLE) ||
+            (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+             mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN);
+    }
+#else
+    use_campaign_starter = (g_Director != nullptr && g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN);
+#endif
+    if (!use_campaign_starter) {
+        // Regular MP: mages get their chosen sphere starter spell in their spellbook (no staff);
+        // fighters get their starter weapon from GiveStarterWeapon() once the character's name is known.
+        if ((this->unit_attrs & Unit::ATTR_MAGE) != 0 && this->spell_book != nullptr) {
             int32_t spell_id = 0;
             switch (main_skill) {
                 case 1: spell_id = spell::fire_arrow; break;
@@ -3635,15 +3685,11 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
                 case 4: spell_id = spell::stone_missile; break;
             }
             if (spell_id != 0 && this->spell_book->GetSpell(spell_id) == nullptr) {
-                this->spell_book->SetSpell(spell_id, new Spell((uint8_t)spell_id));
+                this->spell_book->SetSpell(spell_id, new Spell(static_cast<uint8_t>(spell_id)));
             }
         }
-        return; // mages: no staff, only the sphere spell
+        return;
     }
-
-    // Fighters get their starter weapon from GiveStarterWeapon(), called by
-    // Server::CreateCharacter once the character's name is known.
-    return; // skip the original Iron weapon creation
 #endif
     if (this->unit_attrs & Unit::ATTR_MAGE) {
         // Mage: create a staff with cast spell.
@@ -3674,8 +3720,35 @@ void Humanoid::InitCreationSkills(uint8_t main_skill, uint8_t skill_level) {
             case 4: weapon = new Weapon("Iron Pike"); break;
             case 5: weapon = new Weapon("Uncommon Wood Long Bow"); break;
         }
-        this->UseItemOrStash(weapon);
+        if (weapon != nullptr) {
+            this->UseItemOrStash(weapon);
+        }
     }
+
+#ifdef A2TANGAR_HAT
+    if (use_campaign_starter) {
+        // Retail campaign starter clothes/armor (Tangar's MP data.bin strips Start_XX equipped_items).
+        bool has_armor = false;
+        for (size_t slot = 3; slot < this->equipment.size(); slot++) {
+            if (this->equipment[slot] != nullptr) {
+                has_armor = true;
+                break;
+            }
+        }
+        if (!has_armor) {
+            if ((this->unit_attrs & Unit::ATTR_MAGE) != 0) {
+                this->UseItemOrStash(new Armor(std::string("Uncommon Robe")));
+                this->UseItemOrStash(new Armor(std::string("Uncommon Cloak")));
+            } else {
+                this->UseItemOrStash(new Armor(std::string("Iron Plate Cuirass")));
+                this->UseItemOrStash(new Armor(std::string("Iron Plate Boots")));
+                this->UseItemOrStash(new Armor(std::string("Iron Plate Bracers")));
+                this->UseItemOrStash(new Armor(std::string("Iron Scale Gauntlets")));
+                this->UseItemOrStash(new Armor(std::string("Hard Leather Mail")));
+            }
+        }
+    }
+#endif
 }
 
 #ifdef A2TANGAR_HAT

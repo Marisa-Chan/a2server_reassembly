@@ -56,6 +56,7 @@ void PlayAmbientSfx(SfxSample** sample); // 4a4740 (client: 4a8000)
 void FreeSfxSample(SfxSample** sample); // 438dd0 (client: 43a940)
 void StopSfx(SfxSample** sample); // 438f20 (client: 43a790)
 void UnloadAllSfx(); // 4c86f5 (client: 4cd08f)
+void ReloadCharacterSoundBanks();
 void FreeDistortMap(); // 47619a (client: 479ee6)
 
 

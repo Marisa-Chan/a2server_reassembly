@@ -1,4 +1,6 @@
 #include "core/win_ui_compat.h"
+#include "core/charset.h"
+#include "patch/client_config.h"
 #include "patch/locale.h"
 #include "core/time_util.h"
 
@@ -21,7 +23,10 @@
 #include "buildings_list.h"
 #include "packet.h"
 #include "vis_worldmap.h"
+#include "vis_playing_area.h"
 #include "gfx_render_pipeline.h"
+#include "campaign.h"
+#include "director.h"
 
 // Statics for VisGlobalMap::MsgProc (65FA30, 65FA68 in the binary).
 static uint8_t gmap_repaint_init = 0;     // 65FA30 init-done flag
@@ -66,11 +71,12 @@ void VisGlobalMap::Draw() {
     GetClipRect(&old_clip);
     Rect full_clip(0, 0, g_ScreenSize.right, g_ScreenSize.bottom);
     SetClipRect(full_clip);
+    const bool is_mp_campaign = (GetMainWindow()->sessionMode != SESSION_LOCAL_BATTLE);
     {
     RenderScope scope_gui(RenderLayer::Gui);
     this->gmap->Draw(screen_x, screen_y, 0, 0, 0);
 
-    if (this->umoirMapMode == 0) {
+    if (this->umoirMapMode == 0 || is_mp_campaign) {
         if (this->travelRoutePoints.empty() && this->travelProgress == 0) {
             this->OnMapClick();
         }
@@ -106,7 +112,7 @@ void VisGlobalMap::Draw() {
                             this->mapFlagAnimationFrame, 0, 0);
                     }
                 }
-            } else {
+            } else if (!is_mp_campaign || this->currentLocationPoint != Point(loc_pt.x, loc_pt.y)) {
                 this->flag1_spr->Draw(screen_x - 4 + loc_pt.x, screen_y - 0x20 + loc_pt.y,
                     this->mapFlagAnimationFrame, 0, 0);
             }
@@ -169,7 +175,7 @@ void VisGlobalMap::Draw() {
     }
     this->partyFlagAnimationFrame = (this->partyFlagAnimationFrame + 1) % this->flag_spr->GetFrameCount();
 
-    if (this->umoirMapMode == 0 && !this->hoveredLocationTitle.empty()) {
+    if ((this->umoirMapMode == 0 || is_mp_campaign) && !this->hoveredLocationTitle.empty()) {
         g_font4->DrawTxt(screen_x + 0xE6, screen_y + 0x1B, this->hoveredLocationTitle.c_str(), CGameFont::ALIGN_HCENTER,
             palette_brown_derby->GetPalette(0));
         if (!this->hoveredLocationLines.empty()) {
@@ -188,20 +194,42 @@ void VisGlobalMap::Draw() {
     }
     SetClipRect(old_clip);
     if (travel_arrived != 0) {
-        this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
-        GetMainWindow()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
         std::list<ScenarioLocation*>* locs = ScenarioGetAvailableLocations();
-        if (this->umoirMapMode == 0) {
+        if (is_mp_campaign) {
+            ScenarioLocation* chosen = nullptr;
             for (auto pos = locs->begin(); pos != locs->end();) {
                 ScenarioLocation* loc = *pos++;
                 Point loc_pt = loc->GetRect().TopLeft();
                 if (this->targetLocationPoint == Point(loc_pt.x, loc_pt.y)) {
-                    ScenarioEnterLocation(loc);
+                    chosen = loc;
                     break;
                 }
             }
+            this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            if (chosen != nullptr) {
+                if (chosen->GetKind() == 1) {
+                    g_Director->net_local.SendClientScenarioAction(
+                        CAMPAIGN_ACTION_ENTER_LOCATION, static_cast<uint32_t>(chosen->GetId()));
+                } else if (chosen->GetKind() == 2) {
+                    g_Director->net_local.SendClientScenarioAction(
+                        CAMPAIGN_ACTION_TRAVEL_TOWN, static_cast<uint32_t>(chosen->GetId()));
+                }
+            }
         } else {
-            ScenarioEnterLocation(locs->front());
+            this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_ENTER_SCENARIO_LOCATION, 0, 0);
+            if (this->umoirMapMode == 0) {
+                for (auto pos = locs->begin(); pos != locs->end();) {
+                    ScenarioLocation* loc = *pos++;
+                    Point loc_pt = loc->GetRect().TopLeft();
+                    if (this->targetLocationPoint == Point(loc_pt.x, loc_pt.y)) {
+                        ScenarioEnterLocation(loc);
+                        break;
+                    }
+                }
+            } else {
+                ScenarioEnterLocation(locs->front());
+            }
         }
     }
     this->UpdateHoveredLocation(Point(g_mousept.GetX(), g_mousept.GetY()));
@@ -401,6 +429,27 @@ void VisGlobalMap::DoOpen() {
     this->LoadBitmaps();
     this->LoadSamples();
     ReadFileToString(tangar_locale::globalmap, &g_MissionText);
+#ifdef A2CLIENT
+    if (g_MissionText.find("#town1") == std::string::npos) {
+        const char* lang = tangar_cfg::z_russian ? "ru" : "en";
+        char camp_gmap_path[128];
+        snprintf(camp_gmap_path, sizeof(camp_gmap_path), "campaign_a2\\locale\\%s\\globalmap.txt", lang);
+        ResArchiveFile camp_f;
+        if (camp_f.Open(camp_gmap_path, BinaryFile::kRead)) {
+            uint32_t len = static_cast<uint32_t>(camp_f.GetLength());
+            if (len > 0) {
+                std::vector<char> buf(len + 1, '\0');
+                camp_f.Read(buf.data(), len);
+                Cp1251ToCp866(buf.data(), buf.data());
+                if (!g_MissionText.empty() && g_MissionText.back() != '\n') {
+                    g_MissionText += "\r\n";
+                }
+                g_MissionText += buf.data();
+            }
+            camp_f.Close();
+        }
+    }
+#endif
     this->routePointSoundIndex = 0;
     GlobalMapGraph* thing = new GlobalMapGraph();
     this->graphNodePoints.clear();
@@ -485,6 +534,10 @@ const char* VisGlobalMap::GetHint() {
 
 // 473077 (client: 476dc7)
 int32_t VisGlobalMap::OnRButtonDown(uint32_t wparam, Point pos) {
+    if (GetMainWindow()->sessionMode != SESSION_LOCAL_BATTLE && this->travelProgress == 0) {
+        this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+        return 1;
+    }
     // Binary builds the popup rect from heroDrawPoint, which nothing ever
     // writes (stays (0,0) from the ctor) — vanilla quirk, kept faithfully.
     Rect popup_rect(Point(this->heroDrawPoint), this->heroBitmapSize);
@@ -519,6 +572,35 @@ int32_t VisGlobalMap::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) 
 // 473038 (client: 476d88)
 int32_t VisGlobalMap::OnLButtonDown(uint32_t wparam, Point pos) {
     if (this->travelProgress == 0) {
+        MainWindow* mwnd = GetMainWindow();
+        if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
+            if (this->targetLocationPoint == this->currentLocationPoint) {
+                this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                return 1;
+            }
+            ScenarioLocation* chosen = nullptr;
+            for (ScenarioLocation* loc : *(ScenarioGetAvailableLocations())) {
+                Point loc_pt = loc->GetRect().TopLeft();
+                if (this->targetLocationPoint == Point(loc_pt.x, loc_pt.y)) {
+                    chosen = loc;
+                    break;
+                }
+            }
+            if (chosen == nullptr) {
+                return 1;
+            }
+            if (chosen->GetKind() == 1) {
+                const bool is_main = (mwnd->vis_map_context != nullptr &&
+                                      mwnd->vis_map_context->my_main_unit != nullptr &&
+                                      ActiveCampaign().client_main_player_id == mwnd->vis_map_context->my_main_unit->index);
+                if (!is_main) {
+                    this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+                    g_Director->net_local.SendClientScenarioAction(
+                        CAMPAIGN_ACTION_ENTER_LOCATION, static_cast<uint32_t>(chosen->GetId()));
+                    return 1;
+                }
+            }
+        }
         this->travelProgress = 8;
     } else {
         this->FinishTravel();
@@ -546,6 +628,10 @@ int32_t VisGlobalMap::OnRButtonUp(uint32_t wparam, Point pos) {
 
 // 4726cc (client: 476444)
 int32_t VisGlobalMap::OnChar(uint32_t wparam) {
+    if (GetMainWindow()->sessionMode != SESSION_LOCAL_BATTLE && wparam == VK_ESCAPE) {
+        this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+        return 1;
+    }
     this->FinishTravel();
     return 1;
 }
@@ -553,6 +639,10 @@ int32_t VisGlobalMap::OnChar(uint32_t wparam) {
 
 // 4726e6 (client: 47642a)
 int32_t VisGlobalMap::OnKeyDown(uint32_t wparam) {
+    if (GetMainWindow()->sessionMode != SESSION_LOCAL_BATTLE && wparam == VK_ESCAPE) {
+        this->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+        return 1;
+    }
     this->FinishTravel();
     return 1;
 }
@@ -753,6 +843,7 @@ void VisGlobalMap::ComputeTravelRoute(int32_t fromX, int32_t fromY, int32_t toX,
 
 // 472dca (client: 476b1a)
 void VisGlobalMap::OnMapClick() {
+    const bool is_mp_campaign = (GetMainWindow()->sessionMode != SESSION_LOCAL_BATTLE);
     Point old_target = this->targetLocationPoint;
     Point mouse(g_mousept.GetX(), g_mousept.GetY());
     Point screen_pt = this->rect.TopLeft();
@@ -769,15 +860,32 @@ void VisGlobalMap::OnMapClick() {
             best_loc = loc;
         }
     }
-    if (old_target != this->targetLocationPoint) {
+    if (best_loc == nullptr) {
+        this->targetLocationPoint = this->currentLocationPoint;
+        this->travelRoutePoints.clear();
+        if (is_mp_campaign) {
+            this->hoveredLocationTitle = txt_patch.GetLineOrDefault(0xF4, "No missions unlocked");
+            std::string hint = std::string(txt_patch.GetLineOrDefault(
+                0xF5, "Visit the Inn to unlock missions. Press ESC or right-click to return.")) + "\r\n";
+            this->hoveredLocationLines = g_font2->StringArrayForRect(
+                Rect(0x46, 0x30, 0x186, 0xC8), hint.c_str());
+        }
+        return;
+    }
+    if (old_target != this->targetLocationPoint || this->travelRoutePoints.empty()) {
         this->ComputeTravelRoute(this->currentLocationPoint.x, this->currentLocationPoint.y,
             this->targetLocationPoint.x, this->targetLocationPoint.y);
     }
-    if (best_loc != nullptr) {
-        MissionGetLocName(best_loc->GetKind(), best_loc->GetId(), &this->hoveredLocationTitle);
-        this->hoveredLocationTitle = StrLeft(this->hoveredLocationTitle, IntSize(this->hoveredLocationTitle) - 2);
-        std::string desc;
-        MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
+    MissionGetLocName(best_loc->GetKind(), best_loc->GetId(), &this->hoveredLocationTitle);
+    while (!this->hoveredLocationTitle.empty() &&
+           (this->hoveredLocationTitle.back() == '\r' || this->hoveredLocationTitle.back() == '\n')) {
+        this->hoveredLocationTitle.pop_back();
+    }
+    std::string desc;
+    MissionGetDescription(best_loc->GetKind(), best_loc->GetId(), &desc);
+    if (desc.empty()) {
+        this->hoveredLocationLines.clear();
+    } else {
         this->hoveredLocationLines = g_font2->StringArrayForRect(Rect(0x46, 0x30, 0x186, 0xC8), desc.c_str());
     }
 }

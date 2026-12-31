@@ -176,6 +176,8 @@ enum MainMsg : uint32_t {
     MAIN_MSG_SHOW_HAT_BROWSER        = 0x489, // VisHatBrowserDlg popup
     MAIN_MSG_CONNECT_ADDRESS         = 0x48d, // ConnectToServerAddress + join flow (client only)
     MAIN_MSG_SHOW_MISSION_END        = 0x48e, // mission end message (wParam = result line)
+    MAIN_MSG_CAMPAIGN_VICTORY        = 0x48f, // request campaign mission victory from ESC menu
+    MAIN_MSG_CAMPAIGN_OPEN_GLOBAL_MAP = 0x490, // open campaign global map from town ESC menu
     MAIN_MSG_MUSIC_POSITION          = 0x467, // sound thread: track id + seconds (no WindowProc case in tree)
     MAIN_MSG_HAT_BROWSER_RESULT      = 0x48a, // posted by the hat browser flow (no WindowProc case in tree)
 };
@@ -553,6 +555,7 @@ public:
     void UnloadStructureInfos(); // 47f5e4 (client: 48349e)
 
     void ShowGlobalMapDialog(); // 48d34b (client: 4914c9)
+    void ShowCampaignGlobalMapDialog(int32_t town_id);
 
     void InitNewCampaignSession(); // 48dd3a (client: 4921a0)
 
@@ -561,6 +564,7 @@ public:
     void ShowFameHallDialog(); // 48d096 (client: 49121d)
     void ShowShopDialog(uint32_t id); // 48cdce (client: 490f58)
     void ShowInnDialog(uint32_t id, int32_t interact_target); // 48d4da (client: 491943)
+    void SyncCampaignMissionText();
 
     void PopUpScreen(VisScreen* screen); // 48d26a (client: 4913eb) - popup screen
     void SendHatJoinName(std::string name); // server: none (client: 41be72)

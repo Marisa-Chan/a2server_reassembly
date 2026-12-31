@@ -75,6 +75,7 @@ enum CtrlId : int32_t {
     ID_GP_AC_TIER     = 310,
     ID_GP_FORMATION   = 311,
     ID_GP_RETREAT     = 312,
+    ID_GP_MISSION_DLGS = 313,
 
     // Audio tab
     ID_AUD_LIST       = 401,
@@ -332,6 +333,7 @@ void SettingsWindow::CaptureInitialState() {
     d.scroll_touched = false;
 
     d.rclick_deselect = tangar_cfg::rclick_deselect;
+    d.mission_dialogs = tangar_cfg::mission_dialogs;
     d.g_altchat = tangar_cfg::g_altchat;
     d.tips_mode = g_settings.TipsMode & 1;
     d.clan_names = g_settings.ClanNames & 1;
@@ -660,13 +662,13 @@ void SettingsWindow::BuildGameplayTab() {
     const int32_t rx0 = 302;
     const int32_t rx1 = 552;
     const int32_t y0 = compact ? 68 : 76;
-    const int32_t chk_step = compact ? 23 : 28;
+    const int32_t chk_step = compact ? 21 : 25;
 
     // Top-left: Game Speed & Scroll Speed & UX toggles
     VisLabel* spd_lbl = new VisLabel(-1, lx0, y0, lx1, y0 + 18, txt_dialogs.GetLine(50), g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddTabControl(spd_lbl);
 
-    int32_t y = y0 + (compact ? 18 : 20);
+    int32_t y = y0 + (compact ? 16 : 20);
     VisScrollBar* spd_scrl = new VisScrollBar(ID_GP_SPEED_SCRL, lx0, y, lx1, y + 24, txt_dialogs.GetLine(51));
     this->AddTabControl(spd_scrl);
     if (!this->in_game || (mwnd != nullptr && mwnd->sessionMode == SESSION_SINGLEPLAYER)) {
@@ -678,7 +680,7 @@ void SettingsWindow::BuildGameplayTab() {
     spd_scrl->ReadData(&sd);
     spd_scrl->SetCaptionLabel(spd_lbl);
 
-    y += compact ? 28 : 34;
+    y += compact ? 26 : 32;
     char scroll_buf[64];
     snprintf(scroll_buf, sizeof(scroll_buf), "%s: %d",
         Str("scroll_speed", "Scroll speed"),
@@ -687,7 +689,7 @@ void SettingsWindow::BuildGameplayTab() {
     VisLabel* scr_lbl = new VisLabel(ID_GP_SCROLL_LBL, lx0, y, lx1, y + 18, scroll_buf, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER);
     this->AddTabControl(scr_lbl);
 
-    y += compact ? 18 : 20;
+    y += compact ? 16 : 20;
     VisScrollBar* scr_scrl = new VisScrollBar(ID_GP_SCROLL_SCRL, lx0, y, lx1, y + 24, nullptr);
     this->AddTabControl(scr_scrl);
     sd.v = this->draft.scroll_speed;
@@ -695,7 +697,7 @@ void SettingsWindow::BuildGameplayTab() {
     scr_scrl->ReadData(&sd);
     scr_scrl->SetCaptionLabel(scr_lbl);
 
-    y += compact ? 28 : 34;
+    y += compact ? 26 : 30;
     VisCheckBoxGroup* rclick_chk = new VisCheckBoxGroup(ID_GP_RCLICK, lx0, y, lx1, y + 24, g_font1, p_clrsh_Black, nullptr);
     rclick_chk->AddEntry(Str("rclick_deselect", "Right-click deselect"));
     int32_t v = this->draft.rclick_deselect ? 1 : 0;
@@ -719,6 +721,13 @@ void SettingsWindow::BuildGameplayTab() {
         ct_chk->ReadData(&this->draft.clan_names);
     }
     this->AddTabControl(ct_chk);
+
+    y += chk_step;
+    VisCheckBoxGroup* mission_dlgs_chk = new VisCheckBoxGroup(ID_GP_MISSION_DLGS, lx0, y, lx1, y + 24, g_font1, p_clrsh_Black, nullptr);
+    mission_dlgs_chk->AddEntry(Str("mission_dialogs", "Mission dialogs"));
+    v = this->draft.mission_dialogs ? 1 : 0;
+    mission_dlgs_chk->ReadData(&v);
+    this->AddTabControl(mission_dlgs_chk);
 
     // Top-right: Auto-cast targets & tier
     int32_t ry = y0;
@@ -1143,6 +1152,7 @@ void SettingsWindow::ReadActiveTabIntoDraft() {
             }
         }
         read_bool(ID_GP_RCLICK, this->draft.rclick_deselect);
+        read_bool(ID_GP_MISSION_DLGS, this->draft.mission_dialogs);
         read_bool(ID_GP_ALTCHAT, this->draft.g_altchat);
         MainWindow* mwnd = GetMainWindow();
         if (mwnd != nullptr && mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -1314,6 +1324,7 @@ void SettingsWindow::ApplyAndSave() {
     }
 
     tangar_cfg::rclick_deselect = this->draft.rclick_deselect;
+    tangar_cfg::mission_dialogs = this->draft.mission_dialogs;
     tangar_cfg::g_altchat = this->draft.g_altchat;
     g_settings.TipsMode = this->draft.tips_mode;
     g_settings.ClanNames = this->draft.clan_names;

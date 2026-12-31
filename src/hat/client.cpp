@@ -1,4 +1,5 @@
 #include "client.h"
+#include "campaign_db.h"
 #include "utils.h"
 #include "core/fs_util.h"
 #include "core/platform_compat.h"
@@ -65,6 +66,8 @@ bool CL_AddConnection(SOCKET socket, sockaddr_in addr)
     cl->Flags = CLIENT_CONNECTED;
 
     cl->GameMode = 0;
+    cl->SelectedCharId1 = 0;
+    cl->SelectedCharId2 = 0;
     cl->Socket = socket;
 
     cl->Receiver.Connect(cl->Socket);
@@ -210,6 +213,9 @@ bool CL_Process(Client* conn)
                 return false;
             case 0xCA: // character request
                 if(!CL_Character(conn, pack)) return false;
+                break;
+            case 0xE8: // selected campaign character id
+                if(!CL_CampaignChar(conn, pack)) return false;
                 break;
             case 0xC8: // server list request
                 if(!CL_ServerList(conn, pack)) return false;
@@ -592,7 +598,8 @@ bool CL_Login(Client* conn, ByteStream& pack)
     if(p_gamemode != GAMEMODE_Arena &&
        p_gamemode != GAMEMODE_Cooperative &&
        p_gamemode != GAMEMODE_Softcore &&
-       p_gamemode != GAMEMODE_Sandbox)
+       p_gamemode != GAMEMODE_Sandbox &&
+       p_gamemode != GAMEMODE_Campaign)
     {
         Printf(LOG_Error, "[CL] %s - Bad game mode %u.\n", conn->HisAddr.c_str(), p_gamemode);
         CLCMD_Kick(conn, P_BAD_GAMEMODE);
@@ -603,6 +610,8 @@ bool CL_Login(Client* conn, ByteStream& pack)
         conn->HatID = Config::HatIDSoftcore;
     else if (p_gamemode == GAMEMODE_Sandbox)
         conn->HatID = Config::HatIDSandbox;
+    else if (p_gamemode == GAMEMODE_Campaign)
+        conn->HatID = Config::HatIDCampaign;
     else if (p_gamemode == GAMEMODE_Arena)
         conn->HatID = 0xFFFFFFFF;
     else conn->HatID = Config::HatID;
@@ -1059,7 +1068,10 @@ bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2)
     uint32_t size;
     std::string nickname;
 
-    if(!Login_GetCharacter(conn->Login, id1, id2, size, data, nickname, (conn->GameMode == 2)) || !data)
+    bool use_generic_hat_id = (conn->GameMode == GAMEMODE_Softcore ||
+                               conn->GameMode == GAMEMODE_Sandbox ||
+                               conn->GameMode == GAMEMODE_Campaign);
+    if(!Login_GetCharacter(conn->Login, id1, id2, size, data, nickname, use_generic_hat_id) || !data)
     {
         Printf(LOG_Error, "[DB] Error: Login_GetCharacter(\"%s\", %u, %u, <size>, <data>, <nickname>).\n", conn->Login.c_str(), id1, id2);
         CLCMD_Kick(conn, P_UPDATE_ERROR);
@@ -1077,6 +1089,23 @@ bool CLCMD_SendCharacter(Client* conn, uint32_t id1, uint32_t id2)
 
     int ss = SOCK_SendPacket(conn->Socket, pack, conn->Version);
     return (ss == 0);
+}
+
+bool CL_CampaignChar(Client* conn, ByteStream& pack)
+{
+    uint8_t packet_id;
+    pack >> packet_id;
+
+    if (packet_id != 0xE8) {
+        return false;
+    }
+
+    uint32_t id1 = 0;
+    uint32_t id2 = 0;
+    pack >> id1 >> id2;
+    conn->SelectedCharId1 = id1;
+    conn->SelectedCharId2 = id2;
+    return true;
 }
 
 bool CL_ServerList(Client* conn, ByteStream& pack)
@@ -1107,6 +1136,13 @@ uint32_t ServerDifficultyLevel(ServerIDType server_id) {
 
 bool CLCMD_SendServerList(Client* conn)
 {
+    uint32_t selected_campaign_id = 0;
+    if (conn->GameMode == GAMEMODE_Campaign &&
+        (conn->SelectedCharId1 != 0 || conn->SelectedCharId2 != 0) &&
+        (conn->SelectedCharId2 & 0x3F000000) != 0x3F000000) {
+        selected_campaign_id = Campaign_GetCharacterCampaignId(conn->Login, conn->SelectedCharId1, conn->SelectedCharId2);
+    }
+
     ByteStream pack;
     pack << (uint8_t)0xCD;
     std::string list = "";
@@ -1140,14 +1176,34 @@ bool CLCMD_SendServerList(Client* conn)
             //    map_name = "PvM: " + map_name;
         }
 
-        list += Format("|%s|1.02|%s|%ux%u|%u|%u|%s:%u\n", srv_name.c_str(),
-                                                          map_name.c_str(),
-                                                          srv->Info.MapWidth,
-                                                          srv->Info.MapHeight,
-                                                          ServerDifficultyLevel(srv->Number),
-                                                          srv->Info.PlayerCount,
-                                                          srv->Address.c_str(),
-                                                          srv->Port);
+        if (conn->GameMode == GAMEMODE_Campaign) {
+            if (srv->ActiveCampaignId == 0) {
+                CampaignRecord rec;
+                if (Campaign_LoadOrCreateActive(srv->Number, rec)) {
+                    srv->ActiveCampaignId = rec.id;
+                }
+            }
+            const bool eligible = (selected_campaign_id == 0 ||
+                                   (srv->ActiveCampaignId != 0 && srv->ActiveCampaignId == selected_campaign_id));
+            list += Format("|%s|1.02|%s|%ux%u|%u|%u|%s:%u|%u\n", srv_name.c_str(),
+                                                                 map_name.c_str(),
+                                                                 srv->Info.MapWidth,
+                                                                 srv->Info.MapHeight,
+                                                                 ServerDifficultyLevel(srv->Number),
+                                                                 srv->Info.PlayerCount,
+                                                                 srv->Address.c_str(),
+                                                                 srv->Port,
+                                                                 eligible ? 1u : 0u);
+        } else {
+            list += Format("|%s|1.02|%s|%ux%u|%u|%u|%s:%u\n", srv_name.c_str(),
+                                                              map_name.c_str(),
+                                                              srv->Info.MapWidth,
+                                                              srv->Info.MapHeight,
+                                                              ServerDifficultyLevel(srv->Number),
+                                                              srv->Info.PlayerCount,
+                                                              srv->Address.c_str(),
+                                                              srv->Port);
+        }
         currentcnt++;
     }
     list = Format("CURRENTCOUNT|%2u$BREAK\nTOTALSERVERS|%2u$BREAK\n\n", currentcnt, totalcnt) + list;
@@ -1632,19 +1688,25 @@ bool CL_EnterServer(Client* conn, ByteStream& pack)
         bool is_regular = (p_nickname[0] != '_' && p_nickname[0] != '!' && p_nickname[0] != '@') && !is_circle;
         bool is_mage = (p_picture & sex::wizard) != 0;
 
-        // Start stats: body / reaction / mind / spirit
-        // regular warrior: 14 5 1 1, regular mage: 14 1 1 5, special (_ ! @) and circle (1-7): 1 1 1 1
+        // Start stats: campaign preserves player's point-buy stats (15..34, sum <= 136);
+        // regular PvP heroes get ez start (14/5/1/1), special (_ ! @) and circle (1-7) get 1/1/1/1.
         uint8_t body     = 1;
         uint8_t reaction = 1;
         uint8_t mind     = 1;
         uint8_t spirit   = 1;
 
-        if (is_regular) {
+        if (conn->GameMode == GAMEMODE_Campaign) {
+            body = p_body;
+            reaction = p_reaction;
+            mind = p_mind;
+            spirit = p_spirit;
+        } else if (is_regular) {
             body = 14;
-            if (is_mage)
+            if (is_mage) {
                 spirit = 5;
-            else
+            } else {
                 reaction = 5;
+            }
         }
 
         *(uint8_t*)(data + 5) = body;
@@ -1691,14 +1753,29 @@ bool CL_EnterServer(Client* conn, ByteStream& pack)
         std::string addr = Format("%s:%u", srv->Address.c_str(), srv->Port);
         if(addr == p_srvname)
         {
+            const bool is_campaign_srv = (srv->Info.GameMode == GAMEMODE_Campaign);
+            if (is_campaign_srv && srv->ActiveCampaignId == 0) {
+                CampaignRecord rec;
+                if (Campaign_LoadOrCreateActive(srv->Number, rec)) {
+                    srv->ActiveCampaignId = rec.id;
+                }
+            }
 
-            // new char should at first enter only 1st server
+            // new char should at first enter only 1st server (exempt for campaign servers)
             // (or it will exploit having 34-34-34-34 at server 3 right on)
-            if (is_created && srv->Number != 1)
+            if (is_created && !is_campaign_srv && srv->Number != 1)
             {
                 Printf(LOG_Error, "[CL] %s (%s) - Character \"%s\" rejected by hat from server ID %u (new char: go play 1 server).\n", conn->HisAddr.c_str(), conn->Login.c_str(), p_nickname.c_str(), srv->Number);
                 CLCMD_Kick(conn, P_TOO_STRONG);
                 return false;
+            }
+
+            if (is_created && is_campaign_srv) {
+                uint32_t camp_hat_id = (srv->HatId >= 0) ? static_cast<uint32_t>(srv->HatId) : Config::HatIDCampaign;
+                if (!Campaign_SetCharacterCampaignId(conn->Login, p_id1, p_id2, srv->ActiveCampaignId, camp_hat_id)) {
+                    CLCMD_Kick(conn, P_UPDATE_ERROR);
+                    return false;
+                }
             }
 
             // existing char
@@ -1726,11 +1803,29 @@ bool CL_EnterServer(Client* conn, ByteStream& pack)
 
                 if((p_id2 & 0x3F000000) != 0x3F000000)
                 {
+                    // Strict campaign isolation: campaign characters can only enter their bound campaign,
+                    // and regular MP characters cannot enter any campaign server.
+                    if (is_campaign_srv) {
+                        if (chrtc.CampaignId == 0 || chrtc.CampaignId != srv->ActiveCampaignId) {
+                            Printf(LOG_Hacking, "[CL] %s (%s) - Character \"%s\" rejected from campaign server ID %u (char campaign_id=%u != active=%u).\n",
+                                   conn->HisAddr.c_str(), conn->Login.c_str(), chrtc.Nick.c_str(), srv->Number, chrtc.CampaignId, srv->ActiveCampaignId);
+                            CLCMD_Kick(conn, P_FHTAGN);
+                            return false;
+                        }
+                    } else if (chrtc.CampaignId != 0) {
+                        Printf(LOG_Hacking, "[CL] %s (%s) - Campaign character \"%s\" (campaign_id=%u) rejected from non-campaign server ID %u.\n",
+                               conn->HisAddr.c_str(), conn->Login.c_str(), chrtc.Nick.c_str(), chrtc.CampaignId, srv->Number);
+                        CLCMD_Kick(conn, P_FHTAGN);
+                        return false;
+                    }
+
                     uint32_t srvHatId;
                     if (srv->Info.GameMode == GAMEMODE_Softcore)
                         srvHatId = Config::HatIDSoftcore;
                     else if (srv->Info.GameMode == GAMEMODE_Sandbox)
                         srvHatId = Config::HatIDSandbox;
+                    else if (srv->Info.GameMode == GAMEMODE_Campaign)
+                        srvHatId = Config::HatIDCampaign;
                     else srvHatId = Config::HatID;
 
                     if(conn->HatID != 0xFFFFFFFF && ((chrtc.HatId != srvHatId) || (chrtc.HatId != conn->HatID)))
@@ -1761,7 +1856,7 @@ bool CL_EnterServer(Client* conn, ByteStream& pack)
                     }
 
                     // Character can't enter server if he finished drinking stat potions for this particular server.
-                    if (!IsCharacterAllowed(chrtc, srv->Number)) {
+                    if (!is_campaign_srv && !IsCharacterAllowed(chrtc, srv->Number)) {
                         Printf(LOG_Error, "[CL] %s (%s) - Character \"%s\" rejected by hat from server ID %u (reason: stats check).\n", conn->HisAddr.c_str(), conn->Login.c_str(), p_nickname.c_str(), srv->Number);
                         CLCMD_Kick(conn, P_TOO_STRONG);
                         return false;

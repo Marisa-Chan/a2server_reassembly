@@ -72,6 +72,8 @@ struct Client
 
     uint32_t SessionID1;
     uint32_t SessionID2;
+    uint32_t SelectedCharId1;
+    uint32_t SelectedCharId2;
     std::string SessionNickname;
     HatServer* SessionServer;
     uint32_t SessionTime;
@@ -109,6 +111,7 @@ bool IsCharacterAllowed(const CCharacter& chr, ServerIDType srvid);
 bool CL_Login(Client* conn, ByteStream& pack);
 bool CL_Authorize(Client* conn, ByteStream& pack);
 bool CL_Character(Client* conn, ByteStream& pack);
+bool CL_CampaignChar(Client* conn, ByteStream& pack);
 bool CL_ServerList(Client* conn, ByteStream& pack);
 bool CL_EnterServer(Client* conn, ByteStream& pack);
 bool CL_CheckNickname(Client* conn, ByteStream& pack);

@@ -14,14 +14,19 @@ namespace tangar_hat {
 
 namespace hat_ctrl_cmd {
 enum : uint8_t {
-    auth            = 0x10,
-    shutdown        = 0x11,
-    update_info     = 0x12,
-    broadcast       = 0x13,
-    unlock_login    = 0x14,
-    recv_broadcast  = 0x63,
-    recv_screenshot = 0x64,
-    recv_mute       = 0x65,
+    auth                 = 0x10,
+    shutdown             = 0x11,
+    update_info          = 0x12,
+    broadcast            = 0x13,
+    unlock_login         = 0x14,
+    campaign_load_req    = 0x20,
+    campaign_save_req    = 0x21,
+    campaign_set_mission = 0x22,
+    campaign_reset_req   = 0x23,
+    recv_broadcast       = 0x63,
+    recv_screenshot      = 0x64,
+    recv_mute            = 0x65,
+    recv_campaign_state  = 0x70,
 };
 } // namespace hat_ctrl_cmd
 
@@ -61,6 +66,10 @@ bool NetCmdShutdown();
 bool NetCmdUpdateInfo();
 bool NetCmdBroadcast(const std::string& what);
 bool NetCmdUnlockLogin(const std::string& login);
+bool NetCmdCampaignLoad();
+bool NetCmdCampaignSave(int32_t status, bool include_live_snapshots);
+bool NetCmdCampaignSetInMission(bool in_mission);
+bool NetCmdCampaignReset(int32_t archive_status);
 
 // Lobby-info update hook equivalent (imp_UpdateInfo): snapshot then send.
 void NetHatUpdateInfo(uint8_t player_count, const char* name, uint8_t level, uint8_t type, uint8_t size);

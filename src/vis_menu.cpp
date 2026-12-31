@@ -768,28 +768,59 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
 : VisMenuWnd(_id, l, t, r, b, _bitmap, unk, _r) {
     MainWindow* mwnd = GetMainWindow();
 
-    //Save game
-    MenuButton* btn = new MenuButton(1, txt_dialogs.GetLine(34), g_font1, 0, 0x41a, 'S', "");
+    const bool is_campaign = (mwnd->sessionMode != SESSION_LOCAL_BATTLE) &&
+        (ActiveCampaign().client_synced ||
+         (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+          mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
 
-    if (mwnd->sessionMode == SESSION_SINGLEPLAYER || mwnd->sessionMode == SESSION_CLIENT) {
-        btn->ChangeFlags(FLAG_ENABLED, false);
-    }
+    MenuButton* btn = nullptr;
+    if (is_campaign) {
+        if (ActiveCampaign().client_synced && ActiveCampaign().client_is_city) {
+            // "Start Mission" (opens Global Map in town)
+            btn = new MenuButton(1, TxtFile::AllLines[0xED], g_font1, 0, MAIN_MSG_CAMPAIGN_OPEN_GLOBAL_MAP, 'M', "");
+            this->AddElement(btn, 30);
+        } else {
+            // Victory! (enabled for main player once mission objectives are complete)
+            btn = new MenuButton(1, txt_dialogs.GetLine(43), g_font1, 0, MAIN_MSG_CAMPAIGN_VICTORY, 'V', "");
+            const bool can_victory = ActiveCampaign().client_synced &&
+                !ActiveCampaign().client_is_city &&
+                ActiveCampaign().client_mission_complete &&
+                mwnd->vis_map_context != nullptr &&
+                mwnd->vis_map_context->my_main_unit != nullptr &&
+                ActiveCampaign().client_main_player_id == mwnd->vis_map_context->my_main_unit->index;
+            if (!can_victory) {
+                btn->ChangeFlags(FLAG_ENABLED, false);
+            }
+            this->AddElement(btn, 30);
+        }
 
-    this->AddElement(btn, 30);
+        // Make camp (available directly from the ESC menu in campaign mode)
+        btn = new MenuButton(7, txt_patch.GetLine(208), g_font1, 0, 0x41d, 'C', "");
+        this->AddElement(btn, 30);
+    } else {
+        //Save game
+        btn = new MenuButton(1, txt_dialogs.GetLine(34), g_font1, 0, 0x41a, 'S', "");
 
-    if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
-        //Load game
-        btn = new MenuButton(2, txt_dialogs.GetLine(35), g_font1, 0, 0x418, 'L', "");
-
-        if (AppHasAnySaveFile() == 0) {
+        if (mwnd->sessionMode == SESSION_SINGLEPLAYER || mwnd->sessionMode == SESSION_CLIENT) {
             btn->ChangeFlags(FLAG_ENABLED, false);
         }
-    } else {
-        //Diplomacy
-        btn = new MenuButton(7, txt_dialogs.GetLine(76), g_font1, 0, 0x43c, 'D', "");
-    }
 
-    this->AddElement(btn, 30);
+        this->AddElement(btn, 30);
+
+        if (mwnd->sessionMode == SESSION_LOCAL_BATTLE) {
+            //Load game
+            btn = new MenuButton(2, txt_dialogs.GetLine(35), g_font1, 0, 0x418, 'L', "");
+
+            if (AppHasAnySaveFile() == 0) {
+                btn->ChangeFlags(FLAG_ENABLED, false);
+            }
+        } else {
+            //Diplomacy
+            btn = new MenuButton(7, txt_dialogs.GetLine(76), g_font1, 0, 0x43c, 'D', "");
+        }
+
+        this->AddElement(btn, 30);
+    }
 
 
     //options
@@ -801,7 +832,8 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
     if (mwnd->net_session.internet_game == 0 || mwnd->hat_settings.ishat == 0 || mwnd->hat_settings.deathmatch != 3) {
         btn = new MenuButton(5, txt_dialogs.GetLine(38), g_font1, 0, 0x420, 'M', "");
         this->AddElement(btn, 30);
-        if (mwnd->sessionMode != SESSION_LOCAL_BATTLE) {
+        const bool has_campaign_objectives = is_campaign && ActiveCampaign().client_synced && !ActiveCampaign().client_is_city;
+        if (mwnd->sessionMode != SESSION_LOCAL_BATTLE && !has_campaign_objectives) {
             btn->ChangeFlags(FLAG_ENABLED, false);
         }
     } else {
@@ -1450,9 +1482,12 @@ EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
     MainWindow* mwnd = GetMainWindow();
 
     MenuButton* btn = nullptr;
-    if (mwnd->sessionMode == SESSION_SINGLEPLAYER && mwnd->net_session.internet_game && mwnd->hat_settings.ishat && mwnd->hat_settings.deathmatch == 0)
+    const bool is_hat_campable = ActiveCampaign().client_synced ||
+        (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+         (mwnd->hat_settings.deathmatch == 0 || mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+    if (mwnd->sessionMode == SESSION_SINGLEPLAYER && is_hat_campable) {
         btn = new MenuButton(1, txt_patch.GetLine(208), g_font1, nullptr, 0x41d, 'R', "");
-    else if (mwnd->sessionMode == SESSION_CLIENT || mwnd->sessionMode == SESSION_SERVER || mwnd->sessionMode == SESSION_SINGLEPLAYER) {
+    } else if (mwnd->sessionMode == SESSION_CLIENT || mwnd->sessionMode == SESSION_SERVER || mwnd->sessionMode == SESSION_SINGLEPLAYER) {
         btn = new MenuButton(1, txt_dialogs.GetLine(42), g_font1, nullptr, 0x41d, 'C', ""); //restart mission
     } else {
         btn = new MenuButton(1, txt_dialogs.GetLine(43), g_font1, nullptr, 0x41d, 'V', ""); //win
@@ -1463,7 +1498,7 @@ EndGameMenu::EndGameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
-    if (g_Director->ll_driver.GetProvider() == PROVIDER_HAT_TCP && mwnd->hat_settings.deathmatch != 0) {
+    if (g_Director->ll_driver.GetProvider() == PROVIDER_HAT_TCP && !is_hat_campable) {
         btn->ChangeFlags(FLAG_ENABLED, false);
     }
 
@@ -1621,7 +1656,10 @@ void SoundPreferencesDialogVisualObject::OnCreate() {
     btn_raport->ReadData(&g_settings.Acknowledgement);
     this->AddChild(btn_raport);
 
-    if (mwnd->sessionMode == SESSION_SINGLEPLAYER || mwnd->sessionMode == SESSION_CLIENT) {
+    const bool is_campaign_voice = ActiveCampaign().client_synced ||
+        (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+         mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN);
+    if ((mwnd->sessionMode == SESSION_SINGLEPLAYER || mwnd->sessionMode == SESSION_CLIENT) && !is_campaign_voice) {
         btn_raport->ChangeFlags(FLAG_ENABLED, false);
     }
 

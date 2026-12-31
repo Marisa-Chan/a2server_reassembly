@@ -20,6 +20,7 @@ namespace Config
     uint32_t HatID = 1000;
     uint32_t HatIDSoftcore = 2000;
     uint32_t HatIDSandbox = 3000;
+    uint32_t HatIDCampaign = 4000;
 
     std::string HatAddress = "0.0.0.0";
     uint16_t HatPort = 8000;
@@ -334,6 +335,11 @@ bool ReadConfigInternal(std::string filename, bool is_root)
                 {
                     if(CheckInt(value))
                         Config::HatIDSandbox = StrToInt(value);
+                }
+                else if(parameter == "hatidcampaign")
+                {
+                    if(CheckInt(value))
+                        Config::HatIDCampaign = StrToInt(value);
                 }
                 else if(parameter == "usefirewall")
                 {

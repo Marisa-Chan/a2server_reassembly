@@ -584,12 +584,13 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
 
         // Query to check if character exists
         std::string query_checkchr = Format(
-            "SELECT `id`, `ascended`, `completed_circles`, `collected_treasures` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u'",
+            "SELECT `id`, `ascended`, `completed_circles`, `collected_treasures`, `campaign_id` FROM `characters` WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u'",
             login_id, id1, id2);
         int character_id = -1;
         uint32_t db_ascended = 0;
         uint8_t db_completed_circles = 0;
         uint64_t db_collected_treasures = 0;
+        uint32_t db_campaign_id = 0;
         result = SQL_Select(query_checkchr);
         if (!result) {
             return false;
@@ -603,6 +604,8 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
             db_ascended = static_cast<uint32_t>(result->GetInt("ascended"));
             db_completed_circles = static_cast<uint8_t>(result->GetInt("completed_circles"));
             db_collected_treasures = static_cast<uint64_t>(result->GetInt64("collected_treasures"));
+            int cid = result->GetInt("campaign_id");
+            db_campaign_id = (cid > 0) ? static_cast<uint32_t>(cid) : 0;
             create = false;
         }
         result.reset();
@@ -688,6 +691,7 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
             chr.Ascended = db_ascended;
             chr.CompletedCircles = db_completed_circles;
             chr.CollectedTreasures = db_collected_treasures;
+            chr.CampaignId = db_campaign_id;
 
             if(chr.Clan.size() > 0) // Process clan data
             {
@@ -702,7 +706,7 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
             }
 
             // Giga-characters are restored from a checkpoint if they've died.
-            if (chr.Nick[0] == '_') {
+            if (db_campaign_id == 0 && chr.Nick[0] == '_') {
                 checkpoint::Checkpoint saved(character_id);
                 bool can_restore = true;
 
@@ -791,8 +795,11 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
             // create FLAG is false - update an existing character
             else
             {
-                auto update_result = UpdateCharacter(chr, srvid, shelf::StoreOnShelf, true, discord_role);
-                update_character::SaveTreasurePoints(chr.ID, srvid, update_result.points);
+                UpdateCharacterResult update_result{false, false, 0};
+                if (db_campaign_id == 0) {
+                    update_result = UpdateCharacter(chr, srvid, shelf::StoreOnShelf, true, discord_role);
+                    update_character::SaveTreasurePoints(chr.ID, srvid, update_result.points);
+                }
 
                 // Query to update character with new attributes
                 // (((NOTE: ascended field is not at the server. It's DB-only field so we can update it only
@@ -1070,6 +1077,10 @@ bool Login_GetCharacter(std::string login, uint32_t id1, uint32_t id2, CCharacte
         chr.Ascended = static_cast<uint32_t>(result->GetInt("ascended"));
         chr.CompletedCircles = static_cast<uint8_t>(result->GetInt("completed_circles"));
         chr.CollectedTreasures = static_cast<uint64_t>(result->GetInt64("collected_treasures"));
+        {
+            int cid = result->GetInt("campaign_id");
+            chr.CampaignId = (cid > 0) ? static_cast<uint32_t>(cid) : 0;
+        }
         chr.Id1 = result->GetInt("id1");
         chr.Id2 = result->GetInt("id2");
         chr.HatId = result->GetInt("hat_id");
@@ -1150,8 +1161,12 @@ bool Login_GetCharacterList(std::string login, std::vector<CharacterInfo>& info,
         }
 
         std::string query_character = Format("SELECT `id1`, `id2` FROM `characters` WHERE `login_id`='%d' AND `deleted`='0' AND `retarded`='0'", login_id);
-        if (hatId > 0) {
-            query_character += Format(" AND (`hat_id`='%d' or (`id2`&0x3F000000)=0x3F000000)", hatId);
+        if (hatId == static_cast<int>(Config::HatIDCampaign)) {
+            query_character += " AND (`campaign_id` IN (SELECT `id` FROM `campaigns` WHERE `status`='0') OR (`id2`&0x3F000000)=0x3F000000)";
+        } else if (hatId > 0) {
+            query_character += Format(" AND `campaign_id`='0' AND (`hat_id`='%d' or (`id2`&0x3F000000)=0x3F000000)", hatId);
+        } else {
+            query_character += " AND `campaign_id`='0'";
         }
         result = SQL_Select(query_character);
         if (!result) {

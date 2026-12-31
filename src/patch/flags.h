@@ -33,6 +33,7 @@
 #define GAMEMODE_SOFTCORE    2
 #define GAMEMODE_ARENA       3
 #define GAMEMODE_SANDBOX     4
+#define GAMEMODE_CAMPAIGN    5
 
 // Server logging flags
 #define SVL_SAVES            0x00000001

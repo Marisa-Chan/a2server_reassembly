@@ -264,6 +264,19 @@ int32_t VisHatBrowserList::IsItemEnabled(int32_t idx) {
     if ((main_wnd->m_GameSession.sessionKeyPart2 & GMF_ANY) == GMF_ANY) {
         return 1;
     }
+    if (main_wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
+        int32_t f7 = GetFieldPos(item, 7);
+        if (f7 >= 0 && f7 < IntSize(item)) {
+            int32_t sep = StrFind(StrMid(item, f7), '|');
+            if (sep >= 0) {
+                int32_t f8 = f7 + sep + 1;
+                if (f8 < IntSize(item) && item[f8] == '0') {
+                    return 0;
+                }
+            }
+        }
+        return players != 16 ? 1 : 0;
+    }
     if (main_wnd->net_session.internet_game == 0 || main_wnd->hat_settings.ishat == 0 || main_wnd->hat_settings.deathmatch == 0) {
 #ifdef A2TANGAR_HAT
         // Tangar GUI_softcoreEnter (44DD0F): stats-based server-level selection
@@ -491,8 +504,12 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lpar
                 VisHatBrowserList* list = (VisHatBrowserList*)this->FindChild(1);
                 list->Redraw();
 #ifdef A2TANGAR_HAT
-                // Allow entering greyed-out servers (server/HAT enforces brackets; lets desynced local chars join).
-                this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->state > 0 && list->IsValidIndex(list->GetSelectedIndex()));
+                if (main_wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
+                    this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->IsItemEnabled(list->GetSelectedIndex()) != 0);
+                } else {
+                    // Allow entering greyed-out servers (server/HAT enforces brackets; lets desynced local chars join).
+                    this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->state > 0 && list->IsValidIndex(list->GetSelectedIndex()));
+                }
 #else
                 this->FindChild(0x14)->ChangeFlags(FLAG_ENABLED, list->IsItemEnabled(list->GetSelectedIndex()));
 #endif
@@ -536,9 +553,21 @@ int32_t VisHatBrowserDlg::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lpar
             if (IntSize(g_WwwServerList) <= sel_index) {
                 sel_index = IntSize(g_WwwServerList) - 1;
             }
-            if (!g_WwwServerList.empty() && sel_index < 0) {
-                sel_index = 0;
-#ifdef A2TANGAR_HAT
+            if (!g_WwwServerList.empty() && (sel_index < 0 ||
+                (main_wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN && list->IsItemEnabled(sel_index) == 0))) {
+                if (sel_index < 0) {
+                    sel_index = 0;
+                }
+#ifndef A2TANGAR_HAT
+                if (main_wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
+                    for (int32_t i = 0; i < IntSize(list->entries); i++) {
+                        if (list->IsItemEnabled(i) != 0) {
+                            sel_index = i;
+                            break;
+                        }
+                    }
+                }
+#else
                 for (int32_t i = 0; i < IntSize(list->entries); i++) {
                     if (list->IsItemEnabled(i) != 0) {
                         sel_index = i;
@@ -838,17 +867,19 @@ void VisHatServerListDlg::OnResult(int32_t code) {
         this->FindChild(3)->WriteData(&this->hat_settings->deathmatch);
 #ifdef A2TANGAR_HAT
         // Tangar GUI_softcoreSwitch (44C966): dropdown value -> registry mode
-        // remap (0=PvP, 1=PvE->2, 2=Sandbox->4, 3=Arena->3).
-        if (this->hat_settings->deathmatch == 2) {
+        // remap (0=PvP, 1=Campaign->5, or legacy softcore/sandbox/arena values).
+        if (this->hat_settings->deathmatch == 1) {
+            this->hat_settings->deathmatch = GAME_TYPE_CAMPAIGN;
+        } else if (this->hat_settings->deathmatch == 2) {
             this->hat_settings->deathmatch = 4;
-        } else if (this->hat_settings->deathmatch == 1) {
-            this->hat_settings->deathmatch = 2;
         } else if (this->hat_settings->deathmatch != 3) {
             this->hat_settings->deathmatch = 0;
         }
 #else
         if (this->hat_settings->deathmatch == 1) {
             this->hat_settings->deathmatch = 3;
+        } else if (this->hat_settings->deathmatch == 3) {
+            this->hat_settings->deathmatch = GAME_TYPE_CAMPAIGN;
         }
 #endif
         this->FindChild(9)->WriteData(&this->hat_settings->store);
@@ -913,12 +944,10 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
     }
 
 #ifdef A2TANGAR_HAT
-    // Tangar GUI_sandboxSwitch (44CB2D) + GUI_softcoreResetSwitch (44CBC7): the
-    // game-mode radio collapses to a single "hardcore" entry in a taller box; the
-    // shown index comes from the z_softcore override (1->2, 2->4) or the stored
-    // deathmatch value, remapped for display (2->1, 4->2).
+    // Tangar GUI_sandboxSwitch (44CB2D) + GUI_softcoreResetSwitch (44CBC7) + Campaign radio entry.
     VisRadioGroup* deathmatch_radio = new VisRadioGroup(3, r.left, 0x7C, r.right, 0xDC, g_font1, p_clrsh_Black, nullptr);
     deathmatch_radio->AddEntry(txt_patch.GetLine(0x68));
+    deathmatch_radio->AddEntry(txt_patch.GetLineOrDefault(0xF1, "Co-op campaign"));
     this->AddChild(deathmatch_radio);
     int32_t dm_value;
     if (tangar_cfg::z_softcore == 1) {
@@ -929,7 +958,7 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
         dm_value = hat->deathmatch;
     }
     int32_t dm_display;
-    if (dm_value == 2) {
+    if (dm_value == GAME_TYPE_CAMPAIGN) {
         dm_display = 1;
     } else if (dm_value == 4) {
         dm_display = 2;
@@ -943,15 +972,18 @@ CVisualObject* VisHatServerListDlg::CreateContent(const void* data, const RECT& 
         deathmatch_radio->ChangeFlags(FLAG_ENABLED, false);
     }
 #else
-    VisRadioGroup* deathmatch_radio = new VisRadioGroup(3, r.left, 0x6c, r.right, 0x9c + dy, g_font1, p_clrsh_Black, nullptr);
+    VisRadioGroup* deathmatch_radio = new VisRadioGroup(3, r.left, 0x6c, r.right, 0x9c + dy + 0x10, g_font1, p_clrsh_Black, nullptr);
     deathmatch_radio->AddEntry(txt_patch.GetLine(0x68));
     deathmatch_radio->AddEntry(txt_patch.GetLine(0xd5));
     deathmatch_radio->AddEntry(txt_patch.GetLine(0x6d));
+    deathmatch_radio->AddEntry(txt_patch.GetLineOrDefault(0xF1, "Co-op campaign"));
 
     this->AddChild(deathmatch_radio);
     int32_t dm_display = hat->deathmatch;
     if (dm_display == 3) {
         dm_display = 1;
+    } else if (dm_display == GAME_TYPE_CAMPAIGN) {
+        dm_display = 3;
     }
 
     deathmatch_radio->ReadData(&dm_display);

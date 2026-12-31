@@ -2023,6 +2023,7 @@ void MainWindow::ReturnToMainMenu() {
     this->net_session.connect_address.clear();
     this->net_session.hat_id = 0;
     g_ConnectedServerID = 0;
+    ActiveCampaign().ResetClientState();
 #ifdef A2TANGAR_HAT
     ClearServerItemDefs();
     ClearServerPlayerProgress();
@@ -2202,12 +2203,17 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         } else {
             this->m_GameSession.flags |= 4;
 #ifdef A2TANGAR_HAT
-            // Starting stats on the chargen screen are visual-only; send 34-34-34-34
+            // Starting stats on the chargen screen are visual-only in regular MP; send 34-34-34-34
             // to satisfy hat's CL_EnterServer validation (each >= 15, sum <= 136).
-            this->m_GameSession.body = 34;
-            this->m_GameSession.reaction = 34;
-            this->m_GameSession.mind = 34;
-            this->m_GameSession.spirit = 34;
+            // In Campaign mode (local SP or HAT co-op campaign), keep the player's allocated stats.
+            bool use_provided_stats = this->sessionMode == SESSION_LOCAL_BATTLE;
+            use_provided_stats |= this->net_session.internet_game != 0 && this->hat_settings.ishat != 0 && this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN;
+            if (!use_provided_stats) {
+                this->m_GameSession.body = 34;
+                this->m_GameSession.reaction = 34;
+                this->m_GameSession.mind = 34;
+                this->m_GameSession.spirit = 34;
+            }
 #endif
 
             if (this->sessionMode == SESSION_LOCAL_BATTLE) {
@@ -2336,6 +2342,17 @@ void MainWindow::OnChildScreenClosed(CVisualObject* obj) {
         }
     } else if (obj == this->vis_globalmap) {
         this->dialogsMask &= ~DIALOG_MASK_GLOBAL_MAP;
+        if (ActiveCampaign().client_synced) {
+            ActiveCampaign().client_loaded_mission_text_id = 0;
+            this->SyncCampaignMissionText();
+        }
+        if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0) {
+            if (this->vis_map_context != nullptr) {
+                this->vis_map_context->full_redraw_requested = 1;
+            }
+            this->vis_root->Redraw();
+            g_Cursors[CURSOR_DEFAULT]->Use();
+        }
     } else if (obj == this->vis_credits) {
         this->dialogsMask &= ~DIALOG_MASK_CREDITS;
 
@@ -3124,6 +3141,18 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         }
         break;
 
+    case MAIN_MSG_CAMPAIGN_VICTORY:
+        if (this->dialogsMask == DIALOG_MASK_INGAME && ActiveCampaign().client_synced) {
+            g_Director->net_local.SendClientScenarioAction(CAMPAIGN_ACTION_VICTORY, 0);
+        }
+        break;
+
+    case MAIN_MSG_CAMPAIGN_OPEN_GLOBAL_MAP:
+        if (this->dialogsMask == DIALOG_MASK_INGAME && ActiveCampaign().client_synced && ActiveCampaign().client_is_city) {
+            g_Director->net_local.SendClientScenarioAction(CAMPAIGN_ACTION_OPEN_GLOBAL_MAP, 0);
+        }
+        break;
+
     case MAIN_MSG_SHOW_GAME_OPTIONS: {
         int32_t win_h = (g_ScreenSize.bottom >= 488) ? 488 : 424;
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
@@ -3157,18 +3186,21 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             g_Director->server->ProcessPlayers();
             PostMessage(MAIN_MSG_SELECT_MAP, 0, 0);
         } else if (this->sessionMode == SESSION_SINGLEPLAYER) {
-            if (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch != 0) {
-                vis_map_context->ResetWorldState(1);
-                if ((dialogsMask & DIALOG_MASK_INGAME) != 0)
-                    UnloadMapAssets();
+            const bool is_hat_campable = ActiveCampaign().client_synced ||
+                (this->net_session.internet_game != 0 && this->hat_settings.ishat != 0 &&
+                (this->hat_settings.deathmatch == 0 || this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+            if (!is_hat_campable) {
+                this->vis_map_context->ResetWorldState(1);
+                if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0) {
+                    this->UnloadMapAssets();
+                }
 
                 g_Director->ll_driver.Close();
-                tick_anchor_time = 0x7fffffff;
-                last_tic_time = 0x7fffffff;
+                this->tick_anchor_time = 0x7fffffff;
+                this->last_tic_time = 0x7fffffff;
                 this->PostMessage(MAIN_MSG_SHOW_NET_SESSIONS, 0, 0);
-            }
-            else {
-                vis_map_context->SendGroupStopAfk();
+            } else {
+                this->vis_map_context->SendGroupStopAfk();
             }
         } else if (this->in_famehall_mission == 0) {
             this->ProcessPlayersTick();
@@ -3398,6 +3430,10 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             if (this->sessionMode != SESSION_LOCAL_BATTLE && tangar_signs::ShowSignDialog(this, this->last_event_id)) {
                 break;
             }
+            const bool in_campaign_town = ActiveCampaign().client_synced && ActiveCampaign().client_is_city;
+            if (!in_campaign_town && !tangar_cfg::mission_dialogs) {
+                break;
+            }
             std::string local_850;
             local_850 = StrFormat("event%d", this->last_event_id);
             ShowRoleKeyDialog(local_850.c_str());
@@ -3488,7 +3524,9 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_SHOW_DIPLOMACY:
-        if (this->dialogsMask == DIALOG_MASK_INGAME) {
+        if (this->dialogsMask == DIALOG_MASK_INGAME && !ActiveCampaign().client_synced &&
+            !(this->net_session.internet_game != 0 && this->hat_settings.ishat != 0 &&
+              this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)) {
             this->ClearDiplomacyEntries();
             // The original passes the address of the array pointer so the dialog
             // re-reads the current array on every ReadData (see VisDiplomacy::diplomacy).
@@ -3721,6 +3759,10 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             if (this->dialogsMask & DIALOG_MASK_TAVERN) {
                 vis_root->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
             }
+
+            if ((this->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0 && this->vis_globalmap != nullptr) {
+                this->vis_globalmap->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+            }
             
             this->vis_map_context->ResetWorldState(1);
 
@@ -3796,7 +3838,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
     case MAIN_MSG_TOGGLE_QUEST_STATUS: {
         CVisualObject* obj = this->vis_map_context->FindChild(MAP_CHILD_QUEST_STATUS);
         if (obj == nullptr) {
-            if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 || this->hat_settings.deathmatch == 0) {
+            if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 ||
+                this->hat_settings.deathmatch == 0 || this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
                 this->vis_map_context->AddChild(new VisQuestStatus(MAP_CHILD_QUEST_STATUS, 10, 20, 370, 188));
             } else {
                 this->vis_map_context->AddChild(new VisHatSession(MAP_CHILD_HAT_SESSION, 10, 20, 274, 188));
@@ -3870,6 +3913,20 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_CONNECT_DONE:
+        if (this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
+            if (!Resources::TryStaticAddResFile("campaign_a2.res")) {
+                std::string msg = std::string(txt_patch.GetLineOrDefault(0xF2, "campaign_a2.res is required to play Co-op Campaign.")) +
+                    "\r\n" +
+                    txt_patch.GetLineOrDefault(0xF3, "Please download it from:") +
+                    "\r\nhttps://github.com/igroglaz/a2";
+                this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, msg.c_str(), nullptr, 0));
+                if (!this->IsDestroyed()) {
+                    this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
+                }
+                break;
+            }
+            tangar_signs::LoadSigns();
+        }
         if (this->RunModalLoopClient() == 0) {
             if (!this->IsDestroyed()) {
                 this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
@@ -3959,7 +4016,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             this->UnloadMapAssets();
         }
 
-        if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 || this->hat_settings.deathmatch == 0) {
+        if (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 ||
+            this->hat_settings.deathmatch == 0 || this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
             this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(189), nullptr, 0));
         } else {
             this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, txt_patch.GetLine(187 + wParam), nullptr, 0x1000));
@@ -4052,6 +4110,7 @@ void MainWindow::SendHatJoinName(std::string name) {
 void MainWindow::ShowGlobalMapDialog() {
 
     this->vis_root->AddChild(this->vis_globalmap);
+    ActiveCampaign().client_loaded_mission_text_id = 0;
     this->vis_globalmap->DoOpen();
     this->vis_root->Redraw();
 
@@ -4065,6 +4124,43 @@ void MainWindow::ShowGlobalMapDialog() {
         this->music_player->SetPlayList(playlist);
         this->music_player->Play();
     }
+
+    g_Cursors[CURSOR_DEFAULT]->Use();
+}
+
+void MainWindow::ShowCampaignGlobalMapDialog(int32_t town_id) {
+    if (this->vis_globalmap == nullptr) {
+        return;
+    }
+
+    if (g_mousept.GetSelectState() != 0) {
+        g_mousept.ResetStates();
+        this->ApplyCursorClip();
+    }
+
+    if (this->vis_map_context != nullptr && this->vis_map_context->IsBookOpen() != 0) {
+        this->vis_map_context->CloseSpellBook();
+    }
+
+    g_Cursors[CURSOR_WAIT]->Use();
+
+    this->vis_globalmap->umoirMapMode = (town_id == 1) ? 1 : 0;
+    ScenarioLocation* origin = ScenarioFindLocation(2, town_id);
+    if (origin != nullptr) {
+        this->vis_globalmap->SetTravelOrigin(origin->rect.TopLeft());
+    }
+    this->vis_globalmap->travelProgress = 0;
+    this->vis_globalmap->travelRoutePoints.clear();
+    this->vis_globalmap->hoveredLocationTitle.clear();
+    this->vis_globalmap->hoveredLocationLines.clear();
+    this->vis_globalmap->RebuildScenarioLocations();
+
+    this->vis_root->AddChild(this->vis_globalmap);
+    ActiveCampaign().client_loaded_mission_text_id = 0;
+    this->vis_globalmap->DoOpen();
+    this->dialogsMask |= DIALOG_MASK_GLOBAL_MAP;
+    this->vis_root->Redraw();
+    this->app_initialized = 0;
 
     g_Cursors[CURSOR_DEFAULT]->Use();
 }
@@ -4395,7 +4491,12 @@ int MainWindow::RunSessionBootstrap(int mode) {
             PostMessage(MAIN_MSG_AUTOSAVE, 0, 0);
         }
     } else {
-        ReadFileToString(tangar_locale::quest, &g_MissionText);
+        if (ActiveCampaign().client_synced) {
+            ActiveCampaign().client_loaded_mission_text_id = 0;
+            this->SyncCampaignMissionText();
+        } else {
+            ReadFileToString(tangar_locale::quest, &g_MissionText);
+        }
     }
 
     g_Cursors[CURSOR_DEFAULT]->Use();
@@ -4752,6 +4853,9 @@ void MainWindow::LoadSavegame() {
 
 // 48f6f7 (client: 493b50)
 void MainWindow::UnloadMapAssets() {
+    if ((this->dialogsMask & DIALOG_MASK_GLOBAL_MAP) != 0 && this->vis_globalmap != nullptr) {
+        this->vis_globalmap->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+    }
 
     this->vis_map_context->StopAmbientSounds();
     if (g_SoundSettings.music_allowed != 0) {
@@ -5057,6 +5161,9 @@ void MainWindow::ShowInnDialog(uint32_t id, int32_t interact_target) {
         g_Director->server->DespawnScenarioUnits(ScenarioGetVar(0x300), arr);
 
         this->vis_map_context->ProcessPackets(0);
+    } else if (ActiveCampaign().client_synced && ActiveCampaign().client_is_city) {
+        ActiveCampaign().client_loaded_mission_text_id = 0;
+        this->SyncCampaignMissionText();
     } else {
         this->vis_map_context->NetOnOpenInnDialog();
     }
@@ -5073,6 +5180,53 @@ void MainWindow::ShowInnDialog(uint32_t id, int32_t interact_target) {
     this->app_initialized = 0;
 
     g_Cursors[CURSOR_DEFAULT]->Use();
+}
+
+void MainWindow::SyncCampaignMissionText() {
+    CampaignRuntime& rt = ActiveCampaign();
+    if (!rt.client_synced) {
+        return;
+    }
+
+    if (rt.client_is_city) {
+        if (rt.client_loaded_mission_text_id != -1) {
+            ReadFileToString(tangar_locale::town, &g_MissionText);
+            rt.client_loaded_mission_text_id = -1;
+        }
+        return;
+    }
+
+    if (rt.client_current_kind == 1 && rt.client_current_id > 0 &&
+        rt.client_loaded_mission_text_id != rt.client_current_id) {
+        char buf[128];
+        snprintf(buf, sizeof(buf), tangar_locale::mission_fmt, rt.client_current_id);
+        ReadFileToString(buf, &g_MissionText);
+        MissionGetBriefing(&g_MissionBriefing);
+
+        g_MissionFailures.clear();
+        std::string tmp;
+        for (int32_t i = 2; ; i++) {
+            MissionGetFailure(i, &tmp);
+            if (tmp.empty()) {
+                if (i > 4) {
+                    break;
+                }
+                tmp = TxtFile::AllLines[0x118 + i];
+            }
+            g_MissionFailures.push_back(tmp);
+        }
+
+        g_MissionSubjs.clear();
+        for (int32_t i = 0; ; i++) {
+            MissionGetSubj(i, &tmp);
+            if (tmp.empty()) {
+                break;
+            }
+            g_MissionSubjs.push_back(tmp);
+        }
+
+        rt.client_loaded_mission_text_id = rt.client_current_id;
+    }
 }
 
 
@@ -5889,6 +6043,13 @@ int32_t MainWindow::LeaveServerMode() {
     LeaveServerModeGuard guard(this->leaving_server_mode);
     VisHatBrowserDlg* browser = this->vis_hatbrowser;
 
+    if (this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
+        HatCharId chid;
+        chid.id1 = this->m_GameSession.sessionKeyPart1;
+        chid.id2 = this->m_GameSession.sessionKeyPart2;
+        g_Director->net_local.SendHatCampaignChar(chid);
+    }
+
     g_Director->net_local.SendHatLogout();
     g_GameStatusCode = SESSION_ERROR_NONE;
 
@@ -6173,14 +6334,22 @@ void CGameSession::ResetUnitClass() {
     this->main_sphere = 0;
     this->RecreateCUnit();
 #ifdef A2TANGAR_HAT
-    // Display the actual starting stats that hat's CL_EnterServer will create:
-    // Regular heroes start with 10/1/1/1, females with 7/1/1/1/,
-    // solo/pure/legend (_,!,@) start with 1/1/1/1).
-    const CharacterClassCode cls(static_cast<uint8_t>(this->type));
-    const char kind = *this->character_name;
-    const bool is_regular = kind != '_' && kind != '!' && kind != '@';
-    const int32_t start_body = is_regular ? (cls.is_female ? 7 : 10) : 1;
-    this->SetCharacterStats(start_body, 1, 1, 1, 0);
+    MainWindow* mwnd = GetMainWindow();
+    const bool is_campaign_chargen = (mwnd != nullptr) &&
+        ((mwnd->sessionMode == SESSION_LOCAL_BATTLE) ||
+         (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+          mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+    if (!is_campaign_chargen) {
+        // Display the actual starting stats that hat's CL_EnterServer will create:
+        // Regular heroes start with 10/1/1/1, females with 7/1/1/1/,
+        // solo/pure/legend (_,!,@) start with 1/1/1/1).
+        // TODO: update and sync with CL_EnterServer.
+        const CharacterClassCode cls(static_cast<uint8_t>(this->type));
+        const char kind = *this->character_name;
+        const bool is_regular = kind != '_' && kind != '!' && kind != '@';
+        const int32_t start_body = is_regular ? (cls.is_female ? 7 : 10) : 1;
+        this->SetCharacterStats(start_body, 1, 1, 1, 0);
+    }
 #endif
 }
 
@@ -6224,10 +6393,15 @@ void CGameSession::RecreateCUnit() {
         }
 
 #ifdef A2TANGAR_HAT
-        hm->InitCreationSkills(this->main_sphere, 1);
+        const bool is_campaign_chargen = (mwnd != nullptr) &&
+            ((mwnd->sessionMode == SESSION_LOCAL_BATTLE) ||
+             (mwnd->net_session.internet_game != 0 && mwnd->hat_settings.ishat != 0 &&
+              mwnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+        hm->InitCreationSkills(this->main_sphere, is_campaign_chargen ? 20 : 1);
 #else
         hm->InitCreationSkills(this->main_sphere, 20);
 #endif
+        hm->RecalcStats();
         cu->CopyFromUnit(*hm);
 
         this->body = cu->stat_body = cu->body;

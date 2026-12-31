@@ -9,6 +9,7 @@
 #define GAMEMODE_Arena 3
 #define GAMEMODE_Softcore 2
 #define GAMEMODE_Sandbox 4
+#define GAMEMODE_Campaign 5
 
 namespace Config
 {
@@ -21,6 +22,7 @@ namespace Config
     extern uint32_t HatID;
     extern uint32_t HatIDSoftcore;
     extern uint32_t HatIDSandbox;
+    extern uint32_t HatIDCampaign;
 
     extern std::string HatAddress;
     extern uint16_t HatPort;

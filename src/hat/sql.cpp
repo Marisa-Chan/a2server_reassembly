@@ -354,6 +354,13 @@ void SQL_UpdateCirclesAndTreasures(bool force_backfill) {
     }
 }
 
+void SQL_UpdateCampaign() {
+    if (!SQL_CheckConnected()) {
+        return;
+    }
+    SQL::ActiveDatabase->UpdateCampaign();
+}
+
 std::string SQL_BuildInsertCharacterQuery(uint32_t login_id, CCharacter& chr) {
     std::vector<uint8_t>& data_40A40A40 = chr.Section40A40A40.GetBuffer();
     std::vector<uint8_t>& data_55555555 = chr.Section55555555.GetBuffer();

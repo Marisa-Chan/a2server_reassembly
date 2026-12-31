@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "server.h"
+#include "director.h"
 #include "main_window.h"
 #include "gfx.h"
 #include "gfx_sprite_gl3.h"
@@ -28,6 +29,10 @@
 #include "vis_tavern.h"
 #include "vis_menu.h"
 #include "gameplay.h"
+#include "vis_playing_area.h"
+#include "vis_char.h"
+#include "vis_inventory.h"
+#include "gfx_render_pipeline.h"
 
 static void ClearTavernEntryList(std::vector<CUnit*>& entries) {
     for (CUnit* unit : entries) {
@@ -37,10 +42,29 @@ static void ClearTavernEntryList(std::vector<CUnit*>& entries) {
     }
     entries.clear();
 }
-#include "vis_playing_area.h"
-#include "vis_char.h"
-#include "vis_inventory.h"
-#include "gfx_render_pipeline.h"
+
+static bool IsScenarioTavernMode(MainWindow* main_wnd) {
+    if (main_wnd == nullptr) {
+        return false;
+    }
+    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        return true;
+    }
+    const CampaignRuntime& rt = ActiveCampaign();
+    return rt.client_synced && rt.client_is_city;
+}
+
+static int32_t GetTavernTownId(MainWindow* main_wnd, const VisTav* tav) {
+    if (main_wnd != nullptr) {
+        if (tav == main_wnd->vis_tavkaarg) {
+            return 2;
+        }
+        if (tav == main_wnd->vis_tavdruid) {
+            return 3;
+        }
+    }
+    return 1;
+}
 
 // Vanilla VC++ 6.0 CMap used `key >> 4` as HashKey, so all quests for the same
 // (building_id, player_id) collided in one bucket and survived server->client
@@ -165,10 +189,14 @@ void VisTav::DoOpen() {
         this->tips = nullptr;
     }
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         int32_t ids[32];
-        int32_t count;
-        ScenarioEnterInn(ids, &count);
+        int32_t count = 0;
+        if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+            ScenarioEnterInn(ids, &count);
+        } else {
+            ScenarioEnterInnForTown(GetTavernTownId(main_wnd, this), ids, &count);
+        }
         this->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
             this->entrie_id.push_back(ids[i]);
@@ -179,10 +207,14 @@ void VisTav::DoOpen() {
     ClearTavernEntryList(this->reserved_entries);
     for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
         ScenarioTavernEntryId entry_info(this->entrie_id[i]);
+        CUnit* entry_unit = this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id);
+        if (entry_unit == nullptr) {
+            continue;
+        }
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            this->avail_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->avail_entries.push_back(entry_unit);
         } else {
-            this->reserved_entries.push_back(this->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            this->reserved_entries.push_back(entry_unit);
         }
     }
 
@@ -210,7 +242,7 @@ void VisTav::DoOpen() {
         name = StrFormat("graphics\\interface\\inn\\candle\\t%.4d.bmp", i);
         names.push_back(name);
     }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->scene->anims[0].LoadAnimFrames(&names);
     }
     names.clear();
@@ -219,7 +251,7 @@ void VisTav::DoOpen() {
         name = StrFormat("graphics\\interface\\inn\\cauldron\\t%.4d.bmp", i);
         names.push_back(name);
     }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->scene->anims[1].LoadAnimFrames(&names);
     }
     names.clear();
@@ -228,7 +260,7 @@ void VisTav::DoOpen() {
         name = StrFormat("graphics\\interface\\inn\\tender\\breath\\br%.4d.bmp", i);
         names.push_back(name);
     }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->scene->anims[2].LoadAnimFrames(&names);
     }
     names.clear();
@@ -237,7 +269,7 @@ void VisTav::DoOpen() {
         name = StrFormat("graphics\\interface\\inn\\tender\\drink\\dr%.4d.bmp", i);
         names.push_back(name);
     }
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->scene->anims[3].LoadAnimFrames(&names);
     }
     names.clear();
@@ -477,7 +509,11 @@ void VisTav::ShowHireResponseDialog() {
         text = StrFormat("npc%daccept%d", npc_id, ScenarioGetVar(0x300));
         ShowRoleKeyDialog(text.c_str());
         this->entrie_id[entry] |= ScenarioTavernEntryId::HIRED_FLAG;
-        ScenarioTalkTo(this->entrie_id[entry]);
+        if (GetMainWindow()->sessionMode == SESSION_LOCAL_BATTLE) {
+            ScenarioTalkTo(this->entrie_id[entry]);
+        } else {
+            g_Director->net_local.SendClientScenarioAction(CAMPAIGN_ACTION_TALK_INN, this->entrie_id[entry]);
+        }
     } else {
         text = StrFormat("npc%dreject%d", npc_id, ScenarioGetVar(0x300));
         ShowRoleKeyDialog(text.c_str());
@@ -496,7 +532,11 @@ void VisTav::ShowReservedNpcTalk() {
     std::string text;
     text = StrFormat("npc%dtalk%d", v.entry_id, v.talk_or_mission_id);
     ShowRoleKeyDialog(text.c_str());
-    ScenarioTalkTo(this->entrie_id[entry]);
+    if (GetMainWindow()->sessionMode == SESSION_LOCAL_BATTLE) {
+        ScenarioTalkTo(this->entrie_id[entry]);
+    } else {
+        g_Director->net_local.SendClientScenarioAction(CAMPAIGN_ACTION_TALK_INN, this->entrie_id[entry]);
+    }
 
     CSound::Play(this->sounds[12]);
 }
@@ -510,9 +550,39 @@ void VisTav::RetalkAvailNpc() {
 
     unit = this->avail_entries[this->selection_index];
     entry = this->FindEntryIndexForUnit(unit);
-    ScenarioTalkTo(this->entrie_id[entry]);
+    if (GetMainWindow()->sessionMode == SESSION_LOCAL_BATTLE) {
+        ScenarioTalkTo(this->entrie_id[entry]);
+    } else {
+        g_Director->net_local.SendClientScenarioAction(CAMPAIGN_ACTION_TALK_INN, this->entrie_id[entry]);
+    }
 
     CSound::Play(this->sounds[6]);
+}
+
+void VisTav::SyncScenarioEntries() {
+    if (this->dialog_active == 0) {
+        return;
+    }
+    MainWindow* main_wnd = GetMainWindow();
+    if (main_wnd == nullptr || main_wnd->sessionMode == SESSION_LOCAL_BATTLE || !IsScenarioTavernMode(main_wnd)) {
+        return;
+    }
+    int32_t ids[32];
+    int32_t count = 0;
+    ScenarioEnterInnForTown(GetTavernTownId(main_wnd, this), ids, &count);
+    for (int32_t i = 0; i < IntSize(this->entrie_id); i++) {
+        uint32_t base_id = static_cast<uint32_t>(this->entrie_id[i]) & ~ScenarioTavernEntryId::HIRED_FLAG;
+        for (int32_t j = 0; j < count; j++) {
+            uint32_t latest_id = static_cast<uint32_t>(ids[j]);
+            if ((latest_id & ~ScenarioTavernEntryId::HIRED_FLAG) == base_id) {
+                this->entrie_id[i] = ids[j];
+                break;
+            }
+        }
+    }
+    if (this->right_panel != nullptr) {
+        this->right_panel->UpdateButtonLabels();
+    }
 }
 
 
@@ -545,7 +615,7 @@ int32_t VisTav::OnKeyDown(uint32_t wparam) {
         return 1;
     }
     MainWindow* main_wnd = GetMainWindow();
-    if (this->dialog_active != 0 && main_wnd->sessionMode != SESSION_LOCAL_BATTLE && main_wnd->console_active == 0) {
+    if (this->dialog_active != 0 && !IsScenarioTavernMode(main_wnd) && main_wnd->console_active == 0) {
         if ((wparam >= '1' && wparam <= '9') || wparam == '0') {
             int32_t slot = (wparam == '0') ? 9 : (int32_t)(wparam - '1');
             int32_t idx = -1;
@@ -646,7 +716,7 @@ const char* VisTavLeftPanel::GetHint() {
         return nullptr;
     }
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         return nullptr;
     }
     Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
@@ -778,7 +848,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
     this->bmp_left_picture->Draw(screen_rect.left, screen_rect.top + 0xEE, 0, 0, 0);
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         if (unit == nullptr) {
             g_font2->DrawTextWithShadow(screen_rect.left + 0x58, screen_rect.top + 0x36, TxtFile::AllLines[0x2F], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
             g_font2->DrawTextWithShadow(screen_rect.left + 0x58, screen_rect.top + 0x42, TxtFile::AllLines[0x30], CGameFont::ALIGN_HCENTER, clrsh_DullGold, 1);
@@ -812,7 +882,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                 sprintf(full_path, "%s%s", temp_path, fname);
                 if (strcmp(this->picture_name, fname) != 0) {
                     strcpy(this->picture_name, fname);
-                    if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
+                    if ((unit->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0 || !FsExists(full_path)) {
                         {
                             RenderCpuOffscreenScope cpu_offscreen;
                             unit->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
@@ -871,7 +941,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
                     sprintf(full_path, "%s%s", temp_path, fname);
                     if (strcmp(this->picture_name, fname) != 0) {
                         strcpy(this->picture_name, fname);
-                        if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0) {
+                        if ((target->unitFlags & UNIT_FLAG_EQUIP_CHANGED) != 0 || !FsExists(full_path)) {
                             {
                                 RenderCpuOffscreenScope cpu_offscreen;
                                 target->RenderHeroPortrait(full_path, this->portrait_bmp, this->hitmap);
@@ -982,7 +1052,7 @@ void VisTavLeftPanel::DrawUnitPanel(CUnit* unit) {
 void VisTavLeftPanel::SelectRosterEntry(int32_t idx) {
     MainWindow* main_wnd = GetMainWindow();
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->vis_tav->selection_index = idx;
         this->vis_tav->right_panel->UpdateButtonLabels();
     } else {
@@ -1002,7 +1072,7 @@ int32_t VisTavRightPanel::OnLButtonUp(uint32_t wparam, Point pos) {
         this->pressed_btn = -1;
         this->UpdateHoveredButton(wparam, pos);
 
-        if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+        if (IsScenarioTavernMode(main_wnd)) {
             if (button == 0) {
                 if (this->vis_tav->selection_index >= 0 && this->vis_tav->selection_index < IntSize(this->vis_tav->avail_entries)) {
                     CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
@@ -1223,7 +1293,7 @@ void VisTavRightPanel::FreeRightPanelBmps() {
 void VisTavRightPanel::UpdateButtonLabels() {
     MainWindow* main_wnd = GetMainWindow();
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         if ((IntSize(this->vis_tav->avail_entries) - 1) < this->vis_tav->selection_index || this->vis_tav->selection_index == -1) {
             this->texts[0] = "";
         } else {
@@ -1414,7 +1484,7 @@ void VisTavScene::Draw() {
 
     this->bmp_background->Draw(x, y, 0, 0, 0);
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->anims[0].Draw(x, y + 0x30);
         this->anims[1].Draw(x + 0x104, y + 0xA0);
         if (now - tavscene_anims_ts > 100) {
@@ -1545,7 +1615,7 @@ void VisTavScene::FreeSceneGfx() {
     this->bmp_ru_over = nullptr;
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
             this->quest_bmps[i] = nullptr;
@@ -1611,7 +1681,7 @@ void VisTavScene::LoadSceneGfx() {
     g_mousept.Update();
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         std::string name;
         for (int32_t i = 0; i < 13; i++) {
             name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
@@ -1651,7 +1721,7 @@ const char* VisTavScene::GetHint() {
 int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, Point pos) {
     MainWindow* main_wnd = GetMainWindow();
 
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         if (main_wnd->vis_map_context->quest_map->OnEvent(Quest::EVENT_QUERY_PLAYER_INN_QUEST, main_wnd->vis_map_context->my_main_unit->index, this->vis_tav->inn_id) != 0) {
             this->vis_tav->quest_alt_close = (this->vis_tav->quest_alt_close == 0) ? 1 : 0;
             return 1;
@@ -1662,7 +1732,7 @@ int32_t VisTavScene::OnLButtonDblClk(uint32_t wparam, Point pos) {
         return 0;
     }
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         if (this->vis_tav->selection_index < IntSize(this->vis_tav->avail_entries)) {
             CUnit* unit = this->vis_tav->avail_entries[this->vis_tav->selection_index];
             int32_t entry = this->vis_tav->FindEntryIndexForUnit(unit);
@@ -1880,7 +1950,7 @@ int32_t VisTavScene::HitTestRoster(Point* pos) {
 
     MainWindow* main_wnd = GetMainWindow();
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         int32_t count = IntSize(this->vis_tav->avail_entries) + IntSize(this->vis_tav->reserved_entries);
         for (int32_t i = 0; i < count; i++) {
             int32_t row = i / 6;
@@ -1938,7 +2008,7 @@ void VisTavSceneDruid::Draw() {
 
     this->bmp_background->Draw(x, y, 0, 0, 0);
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         this->anims_druid[0].Draw(x + 0xA8, y + 0x90);
         if (now - tavscene_druid_anims_ts > 100) {
             if (this->anims_druid[0].frame_idx == 0) {
@@ -2077,7 +2147,7 @@ void VisTavSceneDruid::Draw() {
     }
     CVisualObject::Draw();
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient_last_tick > this->ambient_interval) {
+    if (IsScenarioTavernMode(main_wnd) && now - this->ambient_last_tick > this->ambient_interval) {
         switch (GetRandS16(3) + 1) {
         case 1:
             CSound::Play((CSound&)tav_druid->snd_druid[8]);
@@ -2128,7 +2198,7 @@ void VisTavSceneDruid::FreeSceneGfx() {
     this->bmp_flash = nullptr;
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
             this->quest_bmps[i] = nullptr;
@@ -2164,7 +2234,7 @@ void VisTavSceneDruid::LoadSceneGfx() {
     g_mousept.Update();
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         std::string name;
         for (int32_t i = 0; i < 13; i++) {
             name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
@@ -2197,7 +2267,7 @@ void VisTavSceneKaarg::Draw() {
 
     this->bmp_background->Draw(x, y, 0, 0, 0);
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         if (tavscene_kaarg_anim_state == -1) {
             this->script_frame_index = 0;
             int32_t which = Random0N(0x14) + 1;
@@ -2340,7 +2410,7 @@ void VisTavSceneKaarg::Draw() {
     }
     }
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient2_last_tick > this->ambient2_interval) {
+    if (IsScenarioTavernMode(main_wnd) && now - this->ambient2_last_tick > this->ambient2_interval) {
         switch (GetRandS16(3) + 1) {
         case 1:
             CSound::Play((CSound&)tav_kaarg->snd_kaarg[7]);
@@ -2356,7 +2426,7 @@ void VisTavSceneKaarg::Draw() {
         this->ambient2_last_tick = GetTicksMs();
     }
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE && now - this->ambient1_last_tick > this->ambient1_interval) {
+    if (IsScenarioTavernMode(main_wnd) && now - this->ambient1_last_tick > this->ambient1_interval) {
         switch (GetRandS16(4) + 1) {
         case 1:
             CSound::Play((CSound&)tav_kaarg->snd_kaarg[0]);
@@ -2409,7 +2479,7 @@ void VisTavSceneKaarg::FreeSceneGfx() {
     this->bmp_ru_over = nullptr;
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         for (int32_t i = 0; i < 13; i++) {
             delete this->quest_bmps[i];
             this->quest_bmps[i] = nullptr;
@@ -2443,7 +2513,7 @@ void VisTavSceneKaarg::LoadSceneGfx() {
     g_mousept.Update();
 
     MainWindow* main_wnd = GetMainWindow();
-    if (main_wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+    if (!IsScenarioTavernMode(main_wnd)) {
         std::string name;
         for (int32_t i = 0; i < 13; i++) {
             name = StrFormat("graphics\\interface\\inn\\quests\\%02d.bmp", i + 1);
@@ -2515,10 +2585,14 @@ void OpenTavernCommon(VisTav* self, LoadAnimsFn&& load_anims, AmbientSfxT* ambie
         self->tips = nullptr;
     }
 
-    if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    if (IsScenarioTavernMode(main_wnd)) {
         int32_t ids[32];
-        int32_t count;
-        ScenarioEnterInn(ids, &count);
+        int32_t count = 0;
+        if (main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+            ScenarioEnterInn(ids, &count);
+        } else {
+            ScenarioEnterInnForTown(GetTavernTownId(main_wnd, self), ids, &count);
+        }
         self->entrie_id.clear();
         for (int32_t i = 0; i < count; i++) {
             self->entrie_id.push_back(ids[i]);
@@ -2529,10 +2603,14 @@ void OpenTavernCommon(VisTav* self, LoadAnimsFn&& load_anims, AmbientSfxT* ambie
     ClearTavernEntryList(self->reserved_entries);
     for (int32_t i = 0; i < IntSize(self->entrie_id); i++) {
         ScenarioTavernEntryId entry_info(self->entrie_id[i]);
+        CUnit* entry_unit = self->map_context->FindOrCreateUnitByServerId(entry_info.entry_id);
+        if (entry_unit == nullptr) {
+            continue;
+        }
         if (entry_info.kind == ScenarioTavernEntryId::KIND_HIREABLE_ALLY || entry_info.kind == ScenarioTavernEntryId::KIND_FIXED_ALLY) {
-            self->avail_entries.push_back(self->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            self->avail_entries.push_back(entry_unit);
         } else {
-            self->reserved_entries.push_back(self->map_context->FindOrCreateUnitByServerId(entry_info.entry_id));
+            self->reserved_entries.push_back(entry_unit);
         }
     }
 
@@ -2552,7 +2630,7 @@ void OpenTavernCommon(VisTav* self, LoadAnimsFn&& load_anims, AmbientSfxT* ambie
     self->selected_entries[self->select_party]->unitFlags |= UNIT_FLAG_EQUIP_CHANGED;
 
     self->scene->LoadUnitSprites();
-    load_anims(main_wnd->sessionMode == SESSION_LOCAL_BATTLE);
+    load_anims(IsScenarioTavernMode(main_wnd));
 
     self->right_panel->LoadRightPanelBmps();
     self->right_panel->ResetButtonStates();
@@ -2799,10 +2877,3 @@ VisTavKaarg::VisTavKaarg(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b
 VisTavKaarg::~VisTavKaarg() {
     this->FreeTavernSfx();
 }
-
-
-
-
-
-
-

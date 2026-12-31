@@ -227,6 +227,10 @@ enum PacketId : uint8_t {
 #ifdef A2TANGAR_HAT
     SERVER_PLAYER_PROGRESS = 0xE4, // server->client: completed_circles, ascended, collected_treasures
 #endif
+    SERVER_SCENARIO_STATE  = 0xE5, // server->client: campaign ScenarioState + locations sync
+    CLIENT_SCENARIO_ACTION = 0xE6, // client->server: campaign tavern talk/hire or travel action
+    OPEN_GLOBAL_MAP        = 0xE7, // server->client: open campaign global map overlay (param1 = town_id)
+    HAT_CAMPAIGN_CHAR      = 0xE8, // client->hat: selected character id pair before campaign server list request
 };
 
 // ChatType: relay mode of a CHAT packet, carried in PacketJoin::token_id.
@@ -475,6 +479,8 @@ public:
 
     void SendLatency(int32_t latency, Player* player); // 51c7cc (client: 50d8ab) - Send latency update to player
     void SendGameEvent(Player* player, int32_t event_id, int32_t value2); // 51cd2a (client: 50de39) - Send in-game event trigger
+    void SendScenarioState(Player* player);
+    void SendClientScenarioAction(uint32_t action_kind, uint32_t param);
     void SendArenaScore(std::string& name, uint32_t score, char type, Player* player); // 51cdfb (client: none) - send arena score
 
     void ResendPlayerUnits(Player* player); // 51c46e (client: 50d66d)
@@ -522,6 +528,7 @@ public:
 
     void SendHatCredentials(const std::string& login, const std::string& password, uint32_t flags); // 51d8d6 (client: 50e48b)
     void SendHatCharId(HatCharId charid); // 51d9d0 (client: 50e58b)
+    void SendHatCampaignChar(HatCharId charid);
     void SendHatLogout(); // 51d9a0 (client: 50e55b)
 
     void WriteStatsLog(std::string fname); // 51f124 (client: 50f846)

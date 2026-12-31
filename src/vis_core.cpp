@@ -3673,13 +3673,18 @@ bool VisRoleKeyScreen::AdvanceSpeechLine() {
         char gender = 0;
         if (this->spoken_by_player != 0 || id == 0x15) {
             CUnit* unit = main_wnd->vis_map_context->FindOrCreateUnitByServerId(0x15);
-            if ((unit->unitFlags & UNIT_FLAG_FEMALE) == 0) {
-                gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 'm' : 'f';
-            } else {
-                gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 's' : 'a';
+            if (unit == nullptr) {
+                unit = main_wnd->vis_map_context->my_unit;
             }
-            if ((unit->unitFlags & UNIT_FLAG_REMOTE_HERO) != 0) {
-                delete unit;
+            if (unit != nullptr) {
+                if ((unit->unitFlags & UNIT_FLAG_FEMALE) == 0) {
+                    gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 'm' : 'f';
+                } else {
+                    gender = (unit->unitFlags & UNIT_FLAG_MAGE) != 0 ? 's' : 'a';
+                }
+                if ((unit->unitFlags & UNIT_FLAG_REMOTE_HERO) != 0) {
+                    delete unit;
+                }
             }
         }
 

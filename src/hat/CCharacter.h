@@ -98,6 +98,7 @@ class CCharacter
         uint32_t Ascended = 0; // DB-only field.
         uint8_t CompletedCircles = 0; // DB-only bitmask: bits 0..6 for circles 1..7.
         uint64_t CollectedTreasures = 0; // DB-only bitmask: bits 0..30 for unique treasures 1..31.
+        uint32_t CampaignId = 0; // DB-only field: 0 = regular multiplayer, >0 = bound campaign instance id.
 
         uint8_t UnknownValue1,
                 UnknownValue2,

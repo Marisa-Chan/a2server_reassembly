@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "bitset.h"
+#include "campaign.h"
 #include "net.h"
 #include "packet.h"
 #include "perf.h"
@@ -122,6 +123,9 @@ struct Director {
     // Server & Tangar patch configuration.
     ServerConfig server_config;
     PatchConfig config;
+
+    // Campaign runtime state (scoped per-Director for multi-tenant isolation).
+    CampaignRuntime campaign;
 
     // Tangar patch runtime state.
     PlayerInfo player_info[32] = {};

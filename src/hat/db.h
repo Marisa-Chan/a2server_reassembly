@@ -46,6 +46,7 @@ public:
     virtual bool UpdateSigil() = 0;
     virtual bool UpdateCheckpoint() = 0;
     virtual bool UpdateCirclesAndTreasures(bool* added_character_columns = nullptr) = 0;
+    virtual bool UpdateCampaign() = 0;
     virtual bool RenameTable(const std::string& from, const std::string& to) = 0;
 
 protected:

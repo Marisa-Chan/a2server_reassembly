@@ -103,6 +103,14 @@ char* TxtFile::GetLine(int index) {
     return AllLines[this->start_index + index];
 }
 
+const char* TxtFile::GetLineOrDefault(int32_t index, const char* fallback) {
+    if (index < 0 || static_cast<uint32_t>(index) >= this->line_count) {
+        return fallback;
+    }
+    const char* line = this->GetLine(index);
+    return (line != nullptr && line[0] != '\0') ? line : fallback;
+}
+
 
 // 43cd30 (client: 43f130)
 int TxtFile::GetCount() {

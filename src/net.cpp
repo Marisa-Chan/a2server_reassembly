@@ -285,6 +285,33 @@ void CHlDriver::SendInfoPacket(uint8_t id, int32_t value1, int32_t value2, Playe
     this->QueuePacketSend(&packet);
 }
 
+void CHlDriver::SendScenarioState(Player* player) {
+    std::vector<uint8_t> payload;
+    if (!ScenarioBuildSyncPayload(payload)) {
+        return;
+    }
+    PacketData& packet = g_Director->packets.packet_data;
+    if (payload.size() > sizeof(packet.data)) {
+        return;
+    }
+    packet.id = SERVER_SCENARIO_STATE;
+    packet.to_player_id = player ? player->player_id : 0;
+    packet.count = static_cast<uint32_t>(payload.size());
+    if (packet.count > 0) {
+        std::memcpy(packet.data, payload.data(), packet.count);
+    }
+    this->QueuePacketSend(&packet);
+}
+
+void CHlDriver::SendClientScenarioAction(uint32_t action_kind, uint32_t param) {
+    Packet2Dwords& packet = g_Director->packets.packet_2dwords;
+    packet.id = CLIENT_SCENARIO_ACTION;
+    packet.to_player_id = 0;
+    packet.param1 = static_cast<int32_t>(action_kind);
+    packet.param2 = static_cast<int32_t>(param);
+    this->QueuePacketSend(&packet);
+}
+
 // 51c7cc (client: 50d8ab) - Send latency update to player
 void CHlDriver::SendLatency(int32_t latency, Player* player) {
     PacketDword& packet = g_Director->packets.packet_dword;
@@ -839,17 +866,19 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     pkt->data_offset = 0;
 
     int is_humanoid = unit->IsHumanoid();
+    const bool is_campaign_mode = (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN);
+    const bool is_campaign_inn_preview = (is_campaign_mode && unit->building_id >= 0x7F00);
 
     if (is_humanoid == 0) {
         if (unit->building_id < 0x6000) {
             if (unit->server_id > 20) {
                 mask &= UNIT_UPD_SUMMON_MASK;
             }
-        } else if (g_Director->server->multiplayer != 0) {
+        } else if (g_Director->server->multiplayer != 0 && !is_campaign_mode) {
             mask &= ~UNIT_UPD_SERVER_ID;
         }
 
-        if (unit->pOwner != player) {
+        if (unit->pOwner != player && !is_campaign_inn_preview) {
             mask &= UNIT_UPD_MONSTER_MASK;
 
 #ifndef A2CLIENT
@@ -876,7 +905,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
             }
         }
     } else { // Humanoid units
-        if (unit->pOwner != player) {
+        if (unit->pOwner != player && !is_campaign_inn_preview) {
             uint16_t tid = unit->typeId;
             if (tid < unit_type::hero_fighter_male || tid > unit_type::humanoid_last) {
                 mask &= UNIT_UPD_OTHER_HERO_MASK;
@@ -893,7 +922,7 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
                 }
             }
         }
-        if (g_Director->server->multiplayer != 0) {
+        if (g_Director->server->multiplayer != 0 && !is_campaign_mode) {
             mask &= ~UNIT_UPD_SERVER_ID;
         }
     }
@@ -1140,6 +1169,7 @@ bool IsAllowedClientPacketId(uint8_t c) {
         SET_DIPLOMACY, SET_PARAMETER, JOIN_MAP, CHEAT_SUMMON,
         REQUEST_UNITS_RESEND, REQUEST_RESPAWN, HURT_SELF, GROUP_STOP_AFK,
         CHAT, ANNOUNCEMENT, REQUEST_UNIT_UPDATE, LATENCY, HAT_TICKET, SERVER_TICK,
+        CLIENT_SCENARIO_ACTION,
     };
     for (size_t i = 0; i < sizeof(kAllowedClientPackets) / sizeof(kAllowedClientPackets[0]); ++i) {
         if (c == kAllowedClientPackets[i]) {
@@ -1185,7 +1215,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
         break;
 
     case JOIN_MISSION: case JOIN_ERROR: case REQUEST_MAP_INFO: case REQUEST_FILE_CHUNK: case HAT_SCORE_LIST: case HAT_PICK_CHAR:
-    case HAT_CHAR_REQUEST: case HAT_TICKET: case HAT_LOGIN_OK: case HAT_JOIN_OK: case HAT_PLAYER_CHECK:
+    case HAT_CHAR_REQUEST: case HAT_TICKET: case HAT_LOGIN_OK: case HAT_JOIN_OK: case HAT_PLAYER_CHECK: case HAT_CAMPAIGN_CHAR:
         pkt = &g_Director->packets.packet_2dwords;
         pkt->ReadFrom(ns2);
         break;
@@ -1255,7 +1285,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
 
     case DROP_GOLD: case EXIT_INN: case UNKNOWN_3D: case CHEAT_MONEY: case CHEAT_SHOP: case UNKNOWN_40:
     case SET_PARAMETER: case JOIN_MAP: case OPEN_SHOP: case OPEN_INN: case TEAM_NOTIFY: case KILL_NOTICE:
-    case MAP_REVEAL: case GAME_START:
+    case MAP_REVEAL: case GAME_START: case CLIENT_SCENARIO_ACTION: case OPEN_GLOBAL_MAP:
         pkt = &g_Director->packets.packet_2dwords;
         pkt->ReadFrom(ns2);
         break;
@@ -1346,6 +1376,7 @@ Packet* CHlDriver::DecodePacket(uint8_t cmd, NetClientPeer* ns2) {
     case SERVER_ITEM_DEFS:
     case SERVER_PLAYER_PROGRESS:
 #endif
+    case SERVER_SCENARIO_STATE:
         pkt = &g_Director->packets.packet_data;
         pkt->ReadFrom(ns2);
         break;
@@ -4380,6 +4411,15 @@ void CHlDriver::SendHatCredentials(const std::string& login, const std::string& 
 void CHlDriver::SendHatCharId(HatCharId chid) {
     Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
     pkt->id = HAT_PICK_CHAR;
+    pkt->param1 = chid.id1;
+    pkt->param2 = chid.id2;
+    pkt->to_player_id = 0;
+    this->QueuePacketSend(pkt);
+}
+
+void CHlDriver::SendHatCampaignChar(HatCharId chid) {
+    Packet2Dwords* pkt = &g_Director->packets.packet_2dwords;
+    pkt->id = HAT_CAMPAIGN_CHAR;
     pkt->param1 = chid.id1;
     pkt->param2 = chid.id2;
     pkt->to_player_id = 0;

@@ -201,6 +201,30 @@ public:
 
     void DespawnScenarioUnits(int32_t var300, std::vector<uint32_t>& arr); // 501b9e (client: 4fbe72)
 
+    // Multiplayer co-op campaign helpers (GAME_TYPE_CAMPAIGN).
+    bool IsCampaignMode() const;
+    Player* GetCampaignMainPlayer() const;
+    bool IsCampaignMainPlayer(const Player* player) const;
+    bool IsCampaignQuestItem(uint16_t item_id) const;
+    void DropCampaignQuestItems(Humanoid* unit);
+    bool SerializeCharacterToBuffer(Humanoid* humanoid, std::vector<uint8_t>& out);
+    void SnapshotCampaignPlayer(Player* player);
+    void RefreshCampaignCityShops();
+    bool FindCampaignTownPos(int32_t town_id, uint8_t& out_x, uint8_t& out_y);
+    bool StartCampaignMission(int32_t mission_id);
+    void HandleCampaignVictory(Player* requester);
+    void HandleCampaignAbandon(Player* requester);
+    void HandleCampaignStartNew(Player* requester);
+    void HandleCampaignMissionFail(const char* reason);
+    void ReturnToCampaignCity(bool commit_progress);
+    bool HandleCampaignChatCommand(Player* player, const std::string& text);
+    void HandleClientScenarioAction(Player* player, uint32_t action_kind, uint32_t param);
+    Unit* CreateCampaignMercenaryUnit(int32_t uid, int32_t chapter, bool* out_is_human = nullptr) const;
+    void SendCampaignInnPreviewUnits(Player* player, int32_t town_id);
+    void ClearCampaignInnPreviewUnits(Player* player);
+    void SpawnCampaignMercenariesForPlayer(Player* player, bool claim_unassigned_for_main);
+    int32_t PlaceCampaignUnit(Unit* unit, uint8_t x, uint8_t y);
+
     void ResetSavePtrMaps() {
         this->saved_ptr_map.clear();
         this->save_ptr_ids.clear();
@@ -351,6 +375,7 @@ enum GameType : uint32_t {
     GAME_TYPE_DEATHMATCH  = 1, // everyone is an enemy
     GAME_TYPE_TEAMPLAY    = 2, // teams (parser value name: teamplay, internally: softcore)
     GAME_TYPE_ARENA       = 3, // arena with time/score limits
+    GAME_TYPE_CAMPAIGN    = 5, // multiplayer co-op campaign (matches GAMEMODE_Campaign)
 };
 
 struct ServerConfig {

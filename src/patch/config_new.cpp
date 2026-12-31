@@ -366,7 +366,7 @@ int ReadConfigInternal(const char* filename, bool is_root)
                     uint32_t gmode = 0;
                     if (CheckInt(value)) {
                         uint32_t val = StrToUInt(value);
-                        if (val > 3) {
+                        if (val > 3 && val != GAMEMODE_CAMPAIGN) {
                             return lnid;
                         }
                         gmode = val;
@@ -382,6 +382,8 @@ int ReadConfigInternal(const char* filename, bool is_root)
                             gmode = GAMEMODE_ARENA;
                         } else if (value == "sandbox") {
                             gmode = GAMEMODE_SANDBOX;
+                        } else if (value == "campaign") {
+                            gmode = GAMEMODE_CAMPAIGN;
 #ifndef A2TANGAR_HAT
                         } else if (value == "teamplay") {
                             // Retail server.cfg compatibility

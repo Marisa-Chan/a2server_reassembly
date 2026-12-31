@@ -19,6 +19,7 @@ public:
     void Free(); // 475de9 (client: 479b35)
 
     char* GetLine(int index); // 475e57 (client: 479ba3)
+    const char* GetLineOrDefault(int32_t index, const char* fallback);
     int GetCount(); // 43cd30 (client: 43f130)
 
 public:

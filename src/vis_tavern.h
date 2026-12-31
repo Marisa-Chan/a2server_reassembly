@@ -191,6 +191,7 @@ public:
     void ShowHireResponseDialog(); // 49ef63 (client: 4a2f91)
     void RetalkAvailNpc(); // 49f0da (client: 4a3108)
     void ShowReservedNpcTalk(); // 49f179 (client: 4a31a7)
+    void SyncScenarioEntries();
 
     VisTav(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 49db79 (client: 4a1ba7)
 

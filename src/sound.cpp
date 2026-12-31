@@ -1312,6 +1312,34 @@ void UnloadAllSfx() {
     }
 }
 
+void ReloadCharacterSoundBanks() {
+    static const char* names[] = {
+        "m_fighter",
+        "f_fighter",
+        "m_mage",
+        "f_mage",
+        "m_peasant",
+        "f_peasant",
+    };
+    static const char* other_names[12] = {
+        "aldor", "sagita", "hildarius", "galinel", "igles", "dina",
+        "xbow", "knight", "druid", "troll", "orc", "mage",
+    };
+
+    for (int32_t i = 0; i < 2; i++) {
+        SoundBank_fighter[i].Unload();
+        SoundBank_mage[i].Unload();
+        SoundBank_peasant[i].Unload();
+        SoundBank_fighter[i].Load(names[i]);
+        SoundBank_mage[i].Load(names[2 + i]);
+        SoundBank_peasant[i].Load(names[4 + i]);
+    }
+    for (int32_t i = 0; i < 12; i++) {
+        SoundBank_other[i].Unload();
+        SoundBank_other[i].Load(other_names[i]);
+    }
+}
+
 // 476c0d (client: 47a959)
 void UpdatePositionalMusic(int32_t x, int32_t y) {
     int32_t best = -1;

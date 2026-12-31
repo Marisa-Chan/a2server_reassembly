@@ -1,12 +1,30 @@
 #include "game_app.h"
+#include "building.h"
+#include "campaign.h"
 #include "item.h"
 #include "map_stuff.h"
+#ifndef A2EDITOR
+#include "director.h"
+#endif
 
-ScenarioState g_scenarioState; // 10036028
-ScenarioLocation* g_currentScenarioLocation; //10037560
-std::list<ScenarioLocation*> g_allLocations; //10037028
-std::list<ScenarioLocation*> g_availableLocations; //10035f90
-AssortGenParams g_ShopsAssortment[4][4]; //10037420
+#include <cstring>
+
+static CampaignRuntime g_fallbackCampaignRuntime;
+
+CampaignRuntime& ActiveCampaign() {
+#ifndef A2EDITOR
+    if (g_Director != nullptr) {
+        return g_Director->campaign;
+    }
+#endif
+    return g_fallbackCampaignRuntime;
+}
+
+#define g_scenarioState           (ActiveCampaign().state)
+#define g_currentScenarioLocation (ActiveCampaign().current_location)
+#define g_allLocations            (ActiveCampaign().all_locations)
+#define g_availableLocations      (ActiveCampaign().available_locations)
+#define g_ShopsAssortment         (ActiveCampaign().shops_assortment)
 
 ScenarioLocation g_scenarioLocationTown1_1(2, 1, 215, 234, 0, 0); //10035f60
 ScenarioLocation g_scenarioLocationTown1_2(2, 2, 370, 305, 0, 0); //10035f78
@@ -117,77 +135,83 @@ void InitAllScenatioLocations() {
     g_allLocations.push_back(&g_scenarioLocationMission110);
 }
 
-
-// scenario.dll: 1000286b
-void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
+void ScenarioEnterInnForTown(int32_t town_id, int32_t* ids, int32_t* ids_num) {
     *ids_num = 0;
 
     switch (g_scenarioState.scenarioChapter) {
     case 10:
-        ids[*ids_num] = 0x900cf;
-        *ids_num += 1;
-        ids[*ids_num] = 0x8083c;
-        *ids_num += 1;
-        ids[*ids_num] = 0x300a0205;
-        *ids_num += 1;
+        if (town_id == 1) {
+            ids[*ids_num] = 0x900cf;
+            *ids_num += 1;
+            ids[*ids_num] = 0x8083c;
+            *ids_num += 1;
+            ids[*ids_num] = 0x300a0205;
+            *ids_num += 1;
+        }
         break;
 
     case 30:
-        ids[*ids_num] = 0x301e0016;
-        *ids_num += 1;
+        if (town_id == 2) {
+            ids[*ids_num] = 0x301e0016;
+            *ids_num += 1;
 
-        if (g_scenarioState.completedLocationFlags[31] == 0) {
-            ids[*ids_num] = 0x301f083c;
+            if (g_scenarioState.completedLocationFlags[31] == 0) {
+                ids[*ids_num] = 0x301f083c;
+                *ids_num += 1;
+            }
+
+            ids[*ids_num] = 0x27083e;
             *ids_num += 1;
         }
-
-        ids[*ids_num] = 0x27083e;
-        *ids_num += 1;
         break;
 
     case 40:
-        ids[*ids_num] = 0x30280016;
-        *ids_num += 1;
-
-        ids[*ids_num] = 0x30083c;
-        *ids_num += 1;
-
-        if (g_scenarioState.completedLocationFlags[41] == 0) {
-            ids[*ids_num] = 0x302907df;
+        if (town_id == 2) {
+            ids[*ids_num] = 0x30280016;
             *ids_num += 1;
-        }
 
-        if (g_scenarioState.completedLocationFlags[42] == 0) {
-            ids[*ids_num] = 0x302a083f;
+            ids[*ids_num] = 0x30083c;
             *ids_num += 1;
-        }
 
-        if (g_scenarioState.completedLocationFlags[43] == 0) {
-            ids[*ids_num] = 0x302b07d4;
-            *ids_num += 1;
+            if (g_scenarioState.completedLocationFlags[41] == 0) {
+                ids[*ids_num] = 0x302907df;
+                *ids_num += 1;
+            }
+
+            if (g_scenarioState.completedLocationFlags[42] == 0) {
+                ids[*ids_num] = 0x302a083f;
+                *ids_num += 1;
+            }
+
+            if (g_scenarioState.completedLocationFlags[43] == 0) {
+                ids[*ids_num] = 0x302b07d4;
+                *ids_num += 1;
+            }
         }
         break;
 
     case 50:
-        ids[*ids_num] = 0x310017;
-        *ids_num += 1;
-
-        if (g_scenarioState.locationEntryStates[1] != 0 && g_scenarioState.completedLocationFlags[51] == 0) {
-            ids[*ids_num] = 0x30330002;
+        if (town_id == 2) {
+            ids[*ids_num] = 0x310017;
             *ids_num += 1;
-        }
 
-        if (g_scenarioState.completedLocationFlags[53] == 0) {
-            ids[*ids_num] = 0x303507e3;
-            *ids_num += 1;
+            if (g_scenarioState.locationEntryStates[1] != 0 && g_scenarioState.completedLocationFlags[51] == 0) {
+                ids[*ids_num] = 0x30330002;
+                *ids_num += 1;
+            }
+
+            if (g_scenarioState.completedLocationFlags[53] == 0) {
+                ids[*ids_num] = 0x303507e3;
+                *ids_num += 1;
+            }
         }
         break;
 
     case 60:
     case 70:
     case 80:
-        if (g_currentScenarioLocation->GetId() == 3 && 
-            g_scenarioState.innSceneUnlockedLowConfidence != 0 && 
+        if (town_id == 3 &&
+            g_scenarioState.innSceneUnlockedLowConfidence != 0 &&
             g_scenarioState.completedLocationFlags[70] == 0) {
             ids[*ids_num] = 0x304602a8;
             *ids_num += 1;
@@ -198,15 +222,15 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
             }
         }
 
-        if (g_currentScenarioLocation->GetId() == 3 && 
+        if (town_id == 3 &&
             g_scenarioState.scenarioChapter == 80 &&
-            g_scenarioState.completedLocationFlags[83] == 0 && 
+            g_scenarioState.completedLocationFlags[83] == 0 &&
             g_scenarioState.locationEntryStates[4] != 0) {
             ids[*ids_num] = 0x305302a5;
             *ids_num += 1;
         }
 
-        if (g_currentScenarioLocation->GetId() == 2 && g_scenarioState.scenarioChapter == 60) {
+        if (town_id == 2 && g_scenarioState.scenarioChapter == 60) {
             if (g_scenarioState.completedLocationFlags[61] == 0) {
                 ids[*ids_num] = 0x303d07d6;
                 *ids_num += 1;
@@ -218,7 +242,7 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
             }
         }
 
-        if (g_currentScenarioLocation->GetId() == 2 && g_scenarioState.scenarioChapter == 70) {
+        if (town_id == 2 && g_scenarioState.scenarioChapter == 70) {
             if (g_scenarioState.completedLocationFlags[73] == 0) {
                 ids[*ids_num] = 0x304907d4;
                 *ids_num += 1;
@@ -230,7 +254,7 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
             }
         }
 
-        if (g_scenarioState.scenarioChapter == 80 && g_currentScenarioLocation->GetId() == 2) {
+        if (g_scenarioState.scenarioChapter == 80 && town_id == 2) {
             if (g_scenarioState.isMage == 0) {
                 if (g_scenarioState.completedLocationFlags[82] == 0) {
                     ids[*ids_num] = 0x305207d9;
@@ -244,10 +268,10 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
         break;
 
     case 90:
-        if (g_currentScenarioLocation->GetId() == 2) {
+        if (town_id == 2) {
             ids[*ids_num] = 0x305a07d4;
             *ids_num += 1;
-        } else if (g_currentScenarioLocation->GetId() == 3) {
+        } else if (town_id == 3) {
             if (g_scenarioState.completedLocationFlags[91] == 0) {
                 ids[*ids_num] = 0x305b02a9;
                 *ids_num += 1;
@@ -261,7 +285,7 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
         break;
 
     case 100:
-        if (g_currentScenarioLocation->GetId() == 2) {
+        if (town_id == 2) {
             ids[*ids_num] = 0x306407d6;
             *ids_num += 1;
 
@@ -274,35 +298,35 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
                 ids[*ids_num] = 0x306707d5;
                 *ids_num += 1;
             }
-        } else if ((g_currentScenarioLocation->GetId() == 3) && (g_scenarioState.completedLocationFlags[0x65] == 0)) {
+        } else if ((town_id == 3) && (g_scenarioState.completedLocationFlags[0x65] == 0)) {
             ids[*ids_num] = 0x306502a9;
             *ids_num += 1;
         }
         break;
 
     case 110:
-        if (g_currentScenarioLocation->GetId() == 2) {
+        if (town_id == 2) {
             ids[*ids_num] = 0x306e07d6;
             *ids_num += 1;
         }
         break;
     }
 
-    if (g_scenarioState.scenarioChapter > 60 && g_scenarioState.laterSceneStateLowConfidence == 1 && g_currentScenarioLocation->GetId() == 3) {
+    if (g_scenarioState.scenarioChapter > 60 && g_scenarioState.laterSceneStateLowConfidence == 1 && town_id == 3) {
         ids[*ids_num] = 0x4f0005;
         *ids_num += 1;
     }
 
-    if (g_scenarioState.scenarioChapter > 60 && g_scenarioState.specialDialogStateLowConfidence == 1 && g_currentScenarioLocation->GetId() == 3) {
+    if (g_scenarioState.scenarioChapter > 60 && g_scenarioState.specialDialogStateLowConfidence == 1 && town_id == 3) {
         ids[*ids_num] = 0x4e02a3;
         *ids_num += 1;
     }
 
-    if (g_currentScenarioLocation->GetId() == 2) {
-        if (g_scenarioState.completedLocationFlags[63] != 0 && 
+    if (town_id == 2) {
+        if (g_scenarioState.completedLocationFlags[63] != 0 &&
             g_scenarioState.completedLocationFlags[74] == 0 &&
             g_scenarioState.completedLocationFlags[75] == 0 &&
-            g_scenarioState.completedLocationFlags[76] == 0 && 
+            g_scenarioState.completedLocationFlags[76] == 0 &&
             g_scenarioState.completedLocationFlags[77] == 0) {
             if (g_scenarioState.isMage == 0) {
                 if (g_scenarioState.isFemale == 0) {
@@ -323,9 +347,9 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
 
         if ((g_scenarioState.completedLocationFlags[74] != 0 || g_scenarioState.completedLocationFlags[75] != 0 ||
             g_scenarioState.completedLocationFlags[76] != 0 || g_scenarioState.completedLocationFlags[77] != 0) &&
-            g_scenarioState.completedLocationFlags[84] == 0 && 
+            g_scenarioState.completedLocationFlags[84] == 0 &&
             g_scenarioState.completedLocationFlags[85] == 0 &&
-            g_scenarioState.completedLocationFlags[86] == 0 && 
+            g_scenarioState.completedLocationFlags[86] == 0 &&
             g_scenarioState.completedLocationFlags[87] == 0) {
             if (g_scenarioState.isMage == 0) {
                 if (g_scenarioState.isFemale == 0) {
@@ -346,9 +370,9 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
 
         if ((g_scenarioState.completedLocationFlags[84] != 0 || g_scenarioState.completedLocationFlags[85] != 0 ||
             g_scenarioState.completedLocationFlags[86] != 0 || g_scenarioState.completedLocationFlags[87] != 0) &&
-            g_scenarioState.completedLocationFlags[94] == 0 && 
+            g_scenarioState.completedLocationFlags[94] == 0 &&
             g_scenarioState.completedLocationFlags[95] == 0 &&
-            g_scenarioState.completedLocationFlags[96] == 0 && 
+            g_scenarioState.completedLocationFlags[96] == 0 &&
             g_scenarioState.completedLocationFlags[93] == 0) {
             if (g_scenarioState.isMage == 0) {
                 if (g_scenarioState.isFemale == 0) {
@@ -368,16 +392,16 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
         }
     }
 
-    if (g_currentScenarioLocation->GetId() == 2 &&
+    if (town_id == 2 &&
         g_scenarioState.scenarioChapter > 59 &&
-        g_scenarioState.completedLocationFlags[62] == 0 && 
+        g_scenarioState.completedLocationFlags[62] == 0 &&
         g_scenarioState.completedLocationFlags[53] != 0) {
         ids[*ids_num] = 0x303e0016;
         *ids_num += 1;
     }
 
     for (int i = 0; i < 20; i++) {
-        if (g_scenarioState.locationEntryLocationIds[i] == g_currentScenarioLocation->GetId()) {
+        if (g_scenarioState.locationEntryLocationIds[i] == town_id) {
             if (g_scenarioState.locationEntryStates[i] == 1) {
                 ids[*ids_num] = (i + 1) | 0x10000000 | ((g_scenarioState.locationEntrySelectionFlags[i] > 0) << 31);
                 *ids_num += 1;
@@ -389,6 +413,11 @@ void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
     }
 }
 
+// scenario.dll: 1000286b
+void __stdcall ScenarioEnterInn(int32_t *ids, int32_t* ids_num) {
+    int32_t town_id = (g_currentScenarioLocation != nullptr) ? g_currentScenarioLocation->GetId() : 1;
+    ScenarioEnterInnForTown(town_id, ids, ids_num);
+}
 
 // scenario.dll: 10001d22
 void __stdcall ScenarioEnterLocation(ScenarioLocation* loc) {
@@ -396,6 +425,7 @@ void __stdcall ScenarioEnterLocation(ScenarioLocation* loc) {
     for (int i = 0; i < 16; i++) {
         g_scenarioState.currentLocationTransientFlags[i] = 0;
     }
+    ActiveCampaign().scenario_dirty = true;
 }
 
 // scenario.dll: 1000285f
@@ -420,7 +450,122 @@ ScenarioLocation* __stdcall ScenarioGetCurrentLocation() {
 
 // scenario.dll: 100037e8
 AssortGenParams* __stdcall ScenarioGetShopAssortment() {
-    return g_ShopsAssortment[g_currentScenarioLocation->GetId()];
+    int32_t town_id = (g_currentScenarioLocation != nullptr) ? g_currentScenarioLocation->GetId() : 1;
+    if (town_id < 1 || town_id > 3) {
+        town_id = 1;
+    }
+    return g_ShopsAssortment[town_id];
+}
+
+AssortGenParams* ScenarioGetShopAssortmentForTown(int32_t town_id) {
+    if (town_id < 1 || town_id > 3) {
+        return nullptr;
+    }
+    return g_ShopsAssortment[town_id];
+}
+
+ScenarioLocation* ScenarioFindLocation(int32_t kind, int32_t id) {
+    if (g_allLocations.empty()) {
+        InitAllScenatioLocations();
+    }
+    for (ScenarioLocation* loc : g_allLocations) {
+        if (loc->GetKind() == kind && loc->GetId() == id) {
+            return loc;
+        }
+    }
+    return nullptr;
+}
+
+int32_t ScenarioTownIdFromBuildingType(uint8_t type_id) {
+    switch (type_id) {
+    case Building::TYPE_SHOP_PLAGAT_1:
+    case Building::TYPE_SHOP_PLAGAT_2:
+    case Building::TYPE_INN_PLAGAT_1:
+    case Building::TYPE_INN_PLAGAT_2:
+    case Building::TYPE_INN_PLAGAT_3:
+        return 1;
+    case Building::TYPE_SHOP_KAARG_1:
+    case Building::TYPE_SHOP_KAARG_2:
+    case Building::TYPE_SHOP_KAARG_3:
+    case Building::TYPE_INN_KAARG_1:
+    case Building::TYPE_INN_KAARG_2:
+    case Building::TYPE_INN_KAARG_3:
+        return 2;
+    case Building::TYPE_SHOP_DRUID_1:
+    case Building::TYPE_SHOP_DRUID_2:
+    case Building::TYPE_SHOP_DRUID_3:
+    case Building::TYPE_INN_DRUID_1:
+    case Building::TYPE_INN_DRUID_2:
+    case Building::TYPE_INN_DRUID_3:
+        return 3;
+    default:
+        return 0;
+    }
+}
+
+bool ScenarioIsCampaignHeroUnitId(uint32_t unit_script_id) {
+    return unit_script_id >= 10001 && unit_script_id <= 10003;
+}
+
+const char* ScenarioGetMissionTitle(int32_t mission_id) {
+    switch (mission_id) {
+    case 10:  return "Great Mage Skrakan";
+    case 20:  return "The Road to Kaarg";
+    case 21:  return "The Brigands Camp";
+    case 30:  return "Lyrisha Village";
+    case 31:  return "Adamantium Mines";
+    case 32:  return "After the Sword";
+    case 40:  return "The Astrologer";
+    case 41:  return "The Besieged Tower";
+    case 42:  return "Killer Dragon";
+    case 43:  return "Dirty Work";
+    case 50:  return "The Ancient Forest";
+    case 51:  return "Rebel Battalion";
+    case 52:  return "The Hermit";
+    case 53:  return "The Traveler";
+    case 60:  return "The Desert Star";
+    case 61:  return "Village Under Attack";
+    case 62:  return "The Outlaws Camp";
+    case 63:  return "Talena's Request";
+    case 70:  return "The Elf";
+    case 71:  return "Ill-Tempered Squirrels";
+    case 72:  return "The Disappearing Caravans";
+    case 73:  return "A Rebel Stronghold";
+    case 74:  return "Minge the Shaman";
+    case 75:  return "The Old Warrior";
+    case 76:  return "The Dangerous Forest";
+    case 77:  return "A Mage's Spirit";
+    case 80:  return "The Scarab Wastes";
+    case 81:  return "The Battle Mages";
+    case 82:  return "The Elite Knights";
+    case 83:  return "The Stone Web";
+    case 84:  return "Tekel Knows!";
+    case 85:  return "The Storyteller";
+    case 86:  return "The Swamp Mage";
+    case 87:  return "The Dark Library";
+    case 90:  return "A Kings Request";
+    case 91:  return "The Orcologist";
+    case 92:  return "The Ancient Crypt";
+    case 93:  return "The Magic Source of Fire";
+    case 94:  return "The Magic Source of Earth";
+    case 95:  return "The Magic Source of Water";
+    case 96:  return "The Magic Source of Air";
+    case 100: return "The King's Hunt";
+    case 101: return "Forest Madness";
+    case 102: return "Mysterious Amulet";
+    case 103: return "The Desert Oracle";
+    case 110: return "The Last Battle";
+    default:  return "Unknown Mission";
+    }
+}
+
+const char* ScenarioGetTownTitle(int32_t town_id) {
+    switch (town_id) {
+    case 1:  return "Plagat";
+    case 2:  return "Kaarg";
+    case 3:  return "The Druids Camp";
+    default: return "Town";
+    }
 }
 
 // scenario.dll: 10001cfd
@@ -617,7 +762,7 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
             } else {
                 g_ShopsAssortment[3][i].min_cost = 499;
             }
-            
+
             if (i == 0 || i == 3) {
                 g_ShopsAssortment[3][i].max_count = 100;
             } else {
@@ -655,7 +800,7 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
         if (g_scenarioState.unk == 0 && g_scenarioState.pairedObjectiveBCompletedLowConfidence != 0) {
             *loc = 3;
         }
-        
+
         g_scenarioState.unk = 1;
         g_scenarioState.specialDialogStateLowConfidence = 1;
         break;
@@ -694,7 +839,7 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
     if (id % 10 == 0) {
         g_scenarioState.scenarioChapter += 10;
     }
-    
+
     switch (g_scenarioState.scenarioChapter) {
     case 30:
         for (int i = 0; i < 4; i++) {
@@ -763,6 +908,7 @@ int32_t ScenarioOnCompleted(int32_t* loc, int32_t id) {
         }
         break;
     }
+    ActiveCampaign().scenario_dirty = true;
     return 0;
 }
 
@@ -783,6 +929,7 @@ int32_t __stdcall ScenarioLeaveLocation(int32_t* loc) {
             }
         }
         g_currentScenarioLocation = nullptr;
+        ActiveCampaign().scenario_dirty = true;
         return 0;
     }
 
@@ -823,12 +970,16 @@ void __stdcall ScenarioLoad(BinaryFile* fl) {
 
     fl->Read(&num, 4);
 
-    auto pos = g_availableLocations.begin();
-    for (int i = 0; i != num; i++) {
-         ++pos;
+    if (num >= 0 && num < IntSize(g_availableLocations)) {
+        auto pos = g_availableLocations.begin();
+        for (int i = 0; i != num; i++) {
+            ++pos;
+        }
+        g_currentScenarioLocation = *pos;
+    } else {
+        g_currentScenarioLocation = nullptr;
     }
-
-    g_currentScenarioLocation = *pos;
+    ActiveCampaign().scenario_dirty = true;
 }
 
 // scenario.dll: 10003585
@@ -843,16 +994,229 @@ void __stdcall ScenarioSave(BinaryFile* fl) {
     int32_t num = IntSize(g_availableLocations);
     fl->Write(&num, 4);
 
-    int i = 0;
+    int32_t current_idx = -1;
+    int32_t i = 0;
     for (auto pos = g_availableLocations.begin(); pos != g_availableLocations.end(); i++) {
         ScenarioLocation* loc = *pos++;
         loc->Write(fl);
         if (g_currentScenarioLocation == loc) {
-            num = i;
+            current_idx = i;
         }
     }
 
-    fl->Write(&num, 4);
+    fl->Write(&current_idx, 4);
+}
+
+bool ScenarioSaveToBuffer(std::vector<uint8_t>& out) {
+    out.clear();
+    auto append = [&out](const void* ptr, size_t len) {
+        const uint8_t* bytes = static_cast<const uint8_t*>(ptr);
+        out.insert(out.end(), bytes, bytes + len);
+    };
+
+    append(&g_scenarioState, sizeof(ScenarioState));
+    for (int32_t i = 0; i < 4; i++) {
+        for (int32_t j = 0; j < 4; j++) {
+            append(&g_ShopsAssortment[i][j], sizeof(AssortGenParams));
+        }
+    }
+
+    int32_t count = IntSize(g_availableLocations);
+    append(&count, sizeof(int32_t));
+    for (ScenarioLocation* loc : g_availableLocations) {
+        int32_t kind = loc->GetKind();
+        int32_t id = loc->GetId();
+        append(&kind, sizeof(int32_t));
+        append(&id, sizeof(int32_t));
+    }
+
+    int32_t cur_kind = (g_currentScenarioLocation != nullptr) ? g_currentScenarioLocation->GetKind() : 0;
+    int32_t cur_id = (g_currentScenarioLocation != nullptr) ? g_currentScenarioLocation->GetId() : 0;
+    append(&cur_kind, sizeof(int32_t));
+    append(&cur_id, sizeof(int32_t));
+    return true;
+}
+
+bool ScenarioLoadFromBuffer(const uint8_t* data, size_t size) {
+    const size_t min_size = sizeof(ScenarioState) + 16 * sizeof(AssortGenParams) + 3 * sizeof(int32_t);
+    if (data == nullptr || size < min_size) {
+        return false;
+    }
+
+    size_t offset = 0;
+    auto read_bytes = [&](void* dst, size_t len) -> bool {
+        if (offset + len > size) {
+            return false;
+        }
+        std::memcpy(dst, data + offset, len);
+        offset += len;
+        return true;
+    };
+
+    ScenarioState new_state = {};
+    AssortGenParams new_shops[4][4] = {};
+    if (!read_bytes(&new_state, sizeof(ScenarioState))) {
+        return false;
+    }
+    for (int32_t i = 0; i < 4; i++) {
+        for (int32_t j = 0; j < 4; j++) {
+            if (!read_bytes(&new_shops[i][j], sizeof(AssortGenParams))) {
+                return false;
+            }
+        }
+    }
+
+    int32_t count = 0;
+    if (!read_bytes(&count, sizeof(int32_t)) || count < 0 || count > 256) {
+        return false;
+    }
+
+    std::vector<std::pair<int32_t, int32_t>> avail;
+    avail.reserve(count);
+    for (int32_t i = 0; i < count; i++) {
+        int32_t kind = 0;
+        int32_t id = 0;
+        if (!read_bytes(&kind, sizeof(int32_t)) || !read_bytes(&id, sizeof(int32_t))) {
+            return false;
+        }
+        avail.push_back({kind, id});
+    }
+
+    int32_t cur_kind = 0;
+    int32_t cur_id = 0;
+    if (!read_bytes(&cur_kind, sizeof(int32_t)) || !read_bytes(&cur_id, sizeof(int32_t))) {
+        return false;
+    }
+
+    g_scenarioState = new_state;
+    for (int32_t i = 0; i < 4; i++) {
+        for (int32_t j = 0; j < 4; j++) {
+            g_ShopsAssortment[i][j] = new_shops[i][j];
+        }
+    }
+
+    InitAllScenatioLocations();
+    g_availableLocations.clear();
+    for (const auto& entry : avail) {
+        if (entry.first == 1) {
+            ScenarioMakeMissionAvailable(entry.second);
+        } else if (entry.first == 2) {
+            ScenarioMakeTownAvailable(entry.second);
+        }
+    }
+    g_currentScenarioLocation = (cur_kind != 0) ? ScenarioFindLocation(cur_kind, cur_id) : nullptr;
+    ActiveCampaign().scenario_dirty = true;
+    return true;
+}
+
+bool ScenarioBuildSyncPayload(std::vector<uint8_t>& out) {
+    CampaignRuntime& rt = ActiveCampaign();
+    out.clear();
+    auto append = [&out](const void* ptr, size_t len) {
+        const uint8_t* bytes = static_cast<const uint8_t*>(ptr);
+        out.insert(out.end(), bytes, bytes + len);
+    };
+
+    uint8_t version = 1;
+    uint8_t flags = 0;
+    if (rt.is_city) {
+        flags |= 0x01;
+    }
+    if (rt.mission_complete_notified) {
+        flags |= 0x02;
+    }
+    uint16_t main_pid = rt.main_player_id;
+    int32_t cur_kind = (rt.current_location != nullptr) ? rt.current_location->GetKind() : 0;
+    int32_t cur_id = (rt.current_location != nullptr) ? rt.current_location->GetId() : 0;
+    if (rt.in_mission && rt.active_mission_id > 0) {
+        cur_kind = 1;
+        cur_id = rt.active_mission_id;
+    } else if (rt.is_city) {
+        cur_kind = 2;
+        cur_id = rt.current_town_id;
+    }
+
+    append(&version, 1);
+    append(&flags, 1);
+    append(&main_pid, 2);
+    append(&cur_kind, 4);
+    append(&cur_id, 4);
+    append(&rt.state, sizeof(ScenarioState));
+
+    uint16_t avail_count = static_cast<uint16_t>(IntSize(rt.available_locations));
+    append(&avail_count, 2);
+    for (ScenarioLocation* loc : rt.available_locations) {
+        uint8_t kind = static_cast<uint8_t>(loc->GetKind());
+        uint16_t id = static_cast<uint16_t>(loc->GetId());
+        append(&kind, 1);
+        append(&id, 2);
+    }
+    return true;
+}
+
+bool ScenarioApplySyncPayload(const uint8_t* data, size_t size) {
+    const size_t header_size = 1 + 1 + 2 + 4 + 4 + sizeof(ScenarioState) + 2;
+    if (data == nullptr || size < header_size) {
+        return false;
+    }
+
+    size_t offset = 0;
+    auto read_bytes = [&](void* dst, size_t len) -> bool {
+        if (offset + len > size) {
+            return false;
+        }
+        std::memcpy(dst, data + offset, len);
+        offset += len;
+        return true;
+    };
+
+    uint8_t version = 0;
+    uint8_t flags = 0;
+    uint16_t main_pid = 0;
+    int32_t cur_kind = 0;
+    int32_t cur_id = 0;
+    ScenarioState new_state = {};
+    uint16_t avail_count = 0;
+
+    if (!read_bytes(&version, 1) || version != 1) {
+        return false;
+    }
+    if (!read_bytes(&flags, 1) ||
+        !read_bytes(&main_pid, 2) ||
+        !read_bytes(&cur_kind, 4) ||
+        !read_bytes(&cur_id, 4) ||
+        !read_bytes(&new_state, sizeof(ScenarioState)) ||
+        !read_bytes(&avail_count, 2)) {
+        return false;
+    }
+    if (offset + static_cast<size_t>(avail_count) * 3 > size) {
+        return false;
+    }
+
+    CampaignRuntime& rt = ActiveCampaign();
+    rt.state = new_state;
+    InitAllScenatioLocations();
+    rt.available_locations.clear();
+    for (uint16_t i = 0; i < avail_count; i++) {
+        uint8_t kind = 0;
+        uint16_t id = 0;
+        read_bytes(&kind, 1);
+        read_bytes(&id, 2);
+        if (kind == 1) {
+            ScenarioMakeMissionAvailable(id);
+        } else if (kind == 2) {
+            ScenarioMakeTownAvailable(id);
+        }
+    }
+
+    rt.current_location = (cur_kind != 0) ? ScenarioFindLocation(cur_kind, cur_id) : nullptr;
+    rt.client_synced = true;
+    rt.client_is_city = (flags & 0x01) != 0;
+    rt.client_mission_complete = (flags & 0x02) != 0;
+    rt.client_main_player_id = main_pid;
+    rt.client_current_kind = cur_kind;
+    rt.client_current_id = cur_id;
+    return true;
 }
 
 
@@ -871,7 +1235,7 @@ void __stdcall ScenarioNewGame() {
 
     g_availableLocations.clear();
     g_availableLocations.push_back(&g_scenarioLocationTown1_1);
-    
+
     ScenarioEnterLocation(&g_scenarioLocationTown1_1);
 
     for (int i = 0; i < 4; i++) {
@@ -907,12 +1271,17 @@ void __stdcall ScenarioNewGame() {
     g_ShopsAssortment[2][1].flags = 0x2bc3c304;
     g_ShopsAssortment[2][2].flags = AssortFlags::ALLOW_CONSUMABLES;
     g_ShopsAssortment[2][3].flags = 0x10438305;
+
+    ActiveCampaign().scenario_dirty = true;
 }
 
 
 // scenario.dll: 10001d0e
 void __stdcall ScenarioSetVar(int32_t id, int32_t value) {
-    g_scenarioState.vars[id] = value;
+    if (g_scenarioState.vars[id] != value) {
+        g_scenarioState.vars[id] = value;
+        ActiveCampaign().scenario_dirty = true;
+    }
 }
 
 // scenario.dll: 100032c0
@@ -947,6 +1316,7 @@ void __stdcall ScenarioTalkTo(uint32_t t) {
             g_scenarioState.locationEntryLocationIds[1] = 2;
         }
     }
+    ActiveCampaign().scenario_dirty = true;
 }
 
 

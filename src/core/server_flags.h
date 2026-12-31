@@ -15,6 +15,7 @@
 #define SVF_SANDBOX          0x00004000
 #define SVF_ENTERMAGE        0x00008000
 #define SVF_ENTERWARRIOR     0x00010000
+#define SVF_CAMPAIGN         0x00020000
 
 // Server capabilities
 #define SVC_DETAILED_INFO    0x00000001

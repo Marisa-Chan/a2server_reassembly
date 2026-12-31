@@ -15,29 +15,38 @@
 // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 int __cdecl CalcFileChecksum(std::string filename) {
     DiskFile file;
+    ResArchiveFile res_file;
+    BinaryFile* active_file = nullptr;
     int checksum = 0;
 
 #if !defined(A2CLIENT) && !defined(A2EDITOR)
     // loading_map_bug hook (4F1D4A): resolve relative map paths against the tenant
-    // directory first, falling back to the server executable directory.
+    // directory first, falling back to the server executable directory, then .res archives.
     std::string open_path = ResolveTenantPath(filename, true);
-    if (!file.Open(open_path.c_str(), BinaryFile::kRead) &&
-        (open_path == filename || !file.Open(filename.c_str(), BinaryFile::kRead))) {
+    if (file.Open(open_path.c_str(), BinaryFile::kRead) || (open_path != filename && file.Open(filename.c_str(), BinaryFile::kRead))) {
+        active_file = &file;
+    } else if (res_file.Open(filename.c_str(), BinaryFile::kRead)) {
+        active_file = &res_file;
+    } else {
         return checksum;
     }
 #else
-    if (!file.Open(filename.c_str(), BinaryFile::kRead)) {
+    if (file.Open(filename.c_str(), BinaryFile::kRead)) {
+        active_file = &file;
+    } else if (res_file.Open(filename.c_str(), BinaryFile::kRead)) {
+        active_file = &res_file;
+    } else {
         return checksum;
     }
 #endif
 
-    const uint32_t file_length = static_cast<uint32_t>(file.GetLength());
+    const uint32_t file_length = static_cast<uint32_t>(active_file->GetLength());
     const uint32_t padded_length = (file_length & 0xfffffffc) + 4;
     const uint32_t word_count = padded_length / sizeof(int32_t);
     std::vector<int32_t> buffer(word_count, 0);
 
-    file.Read(buffer.data(), file_length);
-    file.Close();
+    active_file->Read(buffer.data(), file_length);
+    active_file->Close();
 
     for (uint32_t index = 0; index < word_count; index++) {
         checksum += buffer[index];

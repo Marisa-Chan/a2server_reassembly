@@ -27,7 +27,7 @@ public:
         TYPE_SHOP_PLAGAT_1  = 0x22,
         TYPE_SHOP_PLAGAT_2  = 0x23,
         TYPE_BRIDGE_HORIZ   = 0x25,
-        TYPE_HAT_PORTAL     = 0x42,
+        TYPE_HAT_PORTAL     = 0x42, // TODO: Rename to "Church"
         TYPE_INN_PLAGAT_1   = 0x43,
         TYPE_INN_PLAGAT_2   = 0x44,
         TYPE_INN_PLAGAT_3   = 0x45,

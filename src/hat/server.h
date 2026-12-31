@@ -72,6 +72,8 @@ struct HatServer
 
     ServerInfo Info;
     bool ShuttingDown;
+    uint32_t ActiveCampaignId = 0;
+    bool CampaignInMission = false;
 };
 
 extern std::vector<HatServer*> Servers;
@@ -103,6 +105,7 @@ bool SL_Broadcast(HatServer* srv, ByteStream& pack);
 
 bool SLCMD_Screenshot(HatServer* srv, std::string login, uint32_t uid, bool done, std::string url);
 bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate);
+bool SLCMD_CampaignState(HatServer* srv, uint32_t campaign_id, int32_t current_town_id, const std::vector<uint8_t>& scenario_blob);
 
 void Net_ProcessServers();
 

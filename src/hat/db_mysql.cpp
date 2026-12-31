@@ -380,6 +380,9 @@ bool MySqlDatabase::CreateTables() {
     if (!this->UpdateSigil()) {
         ok = false;
     }
+    if (!this->UpdateCampaign()) {
+        ok = false;
+    }
 
     return ok;
 }
@@ -485,6 +488,34 @@ bool MySqlDatabase::UpdateCheckpoint() {
 
 bool MySqlDatabase::UpdateCirclesAndTreasures(bool* added_character_columns) {
     return this->UpdateCirclesAndTreasuresColumns("TINYINT UNSIGNED", "BIGINT UNSIGNED", added_character_columns);
+}
+
+bool MySqlDatabase::UpdateCampaign() {
+    bool ok = true;
+    if (!this->HasColumn("characters", "campaign_id")) {
+        if (!this->Execute("ALTER TABLE `characters` ADD COLUMN `campaign_id` INT UNSIGNED NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `campaign_id` column to `characters`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
+    }
+    const char* sql = R"(
+        CREATE TABLE IF NOT EXISTS `campaigns` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `server_id` INT NOT NULL,
+            `status` INT NOT NULL DEFAULT 0,
+            `current_town_id` INT NOT NULL DEFAULT 1,
+            `scenario_blob` MEDIUMBLOB NOT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`id`),
+            INDEX `campaigns_server_status_index` (`server_id`, `status`)
+        );
+    )";
+    if (!this->Execute(sql)) {
+        Printf(LOG_Warning, "[DB] Warning: failed to create `campaigns` table: %s\n", this->LastError().c_str());
+        ok = false;
+    }
+    return ok;
 }
 
 bool MySqlDatabase::RenameTable(const std::string& from, const std::string& to) {

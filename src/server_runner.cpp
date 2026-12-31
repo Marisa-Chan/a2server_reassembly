@@ -340,6 +340,19 @@ bool ServerRunner::Initialize(std::string* error_out) {
 }
 
 std::string ServerRunner::SelectCurrentMap() const {
+    if (this->director_.server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        const CampaignRuntime& rt = this->director_.campaign;
+        if (rt.in_mission && rt.active_mission_id > 0) {
+            return StrFormat("%d.alm", rt.active_mission_id);
+        }
+        if (!this->options_.map_override.empty()) {
+            return this->options_.map_override;
+        }
+        if (!this->director_.server_config.map_names.empty()) {
+            return this->director_.server_config.map_names[0];
+        }
+        return rt.town_map_name;
+    }
     if (!this->options_.map_override.empty()) {
         return this->options_.map_override;
     }
@@ -394,6 +407,50 @@ bool ServerRunner::StartServerSession() {
     }
 
     this->director_.password_manager.OpenFile("passbase.txt");
+
+    if (this->director_.server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        CampaignRuntime& rt = this->director_.campaign;
+        if (!this->director_.server_config.map_names.empty()) {
+            rt.town_map_name = this->director_.server_config.map_names[0];
+        }
+        if (!rt.active) {
+            ScenarioNewGame();
+            rt.active = true;
+            rt.current_town_id = 1;
+        }
+        rt.handling_mission_end = false;
+        rt.player_respawn_ready_ms.clear();
+        rt.mission_complete_notified = false;
+        if (rt.pending_next_mission_id > 0) {
+            rt.in_mission = true;
+            rt.is_city = false;
+            rt.active_mission_id = rt.pending_next_mission_id;
+            rt.pending_next_mission_id = 0;
+            ScenarioLocation* mloc = ScenarioFindLocation(1, rt.active_mission_id);
+            if (mloc != nullptr) {
+                ScenarioEnterLocation(mloc);
+            }
+            ScenarioSaveToBuffer(rt.mission_start_scenario_blob);
+            rt.mission_quest_item_ids.clear();
+            rt.mission_live_snapshots.clear();
+            rt.inn_preview_count_by_player.clear();
+            for (int32_t i = 0; i < 20; i++) {
+                rt.merc_spawned_in_mission[i] = false;
+            }
+        } else {
+            rt.in_mission = false;
+            rt.is_city = true;
+            rt.active_mission_id = 0;
+            rt.ResetMissionRuntime();
+            if (ScenarioIsTownAvailable(2) && rt.current_town_id < 2) {
+                rt.current_town_id = 2;
+            }
+            ScenarioLocation* tloc = ScenarioFindLocation(2, rt.current_town_id);
+            if (tloc != nullptr) {
+                ScenarioEnterLocation(tloc);
+            }
+        }
+    }
 
     std::string map_name = this->SelectCurrentMap();
     if (map_name.empty()) {
@@ -519,7 +576,23 @@ bool ServerRunner::StepTick() {
                 return false;
             }
 
-            if (server->game_started != 0 &&
+            bool wait_for_campaign_reset = false;
+            if (this->director_.server_config.gameType == GAME_TYPE_CAMPAIGN &&
+                this->director_.campaign.reset_in_progress) {
+                if (GetTicksMs() - this->director_.campaign.reset_requested_ms < 5000u) {
+                    wait_for_campaign_reset = true;
+                } else {
+                    Printf("[campaign] Timed out waiting for HAT reset confirmation; resetting locally.");
+                    CampaignRuntime& rt = this->director_.campaign;
+                    rt.ResetForNewCampaign(0, 1);
+                    ScenarioNewGame();
+                    rt.active = true;
+                    rt.loaded_from_hat = false;
+                }
+            }
+
+            if (!wait_for_campaign_reset &&
+                server->game_started != 0 &&
                 this->director_.players != nullptr &&
                 this->director_.players->CountHumanPlayers() == 0 &&
                 server->FileList.empty()) {

@@ -16,6 +16,7 @@
 #include "player.h"
 #include "server.h"
 #include "shop_assortment.h"
+#include "campaign.h"
 
 class Item;
 class MainWindow;
@@ -167,33 +168,6 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
 void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id); // 5498b8 (client: 52dcaf)
 
 void __stdcall ShowRoleKeyDialog(const char* str); // 41d723 (client: 41efa5)
-
-
-
-struct ScenarioState {
-    int32_t vars[512];
-    int32_t locationEntrySelectionFlags[20];
-    int32_t locationEntryStates[20];
-    int32_t locationEntryLocationIds[20];
-    int32_t reserved23cTo2ef[180];
-    int32_t currentLocationTransientFlags[16];
-    int32_t scenarioChapter;
-    int32_t startMissionAllowed;
-    int32_t specialDialogStateLowConfidence;
-    int32_t innSceneUnlockedLowConfidence;
-    int32_t followupLocationUnlockFlagLowConfidence;
-    int32_t locationTransitionStateLowConfidence;
-    int32_t laterSceneStateLowConfidence;
-    int32_t rebuildAvailableLocationsPending;
-    int32_t isMage;
-    int32_t unk;
-    int32_t pairedObjectiveBCompletedLowConfidence;
-    int32_t endingVariantFlagLowConfidence;
-    int32_t mission31UnlockedLowConfidence;
-    int32_t isFemale;
-    int32_t reserved30eTo37f[114];
-    int32_t completedLocationFlags[128];
-};
 
 struct ScenarioLocation;
 

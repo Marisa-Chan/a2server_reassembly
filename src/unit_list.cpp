@@ -192,14 +192,17 @@ void UnitList::ProcessTick() {
                     if (unit_type::hero_sprite_base < unit->typeId && unit->typeId < unit_type::monster_first && unit->last_hit_by->IsUnit() != 0 && unit->last_hit_by->monster_info != NULL) {
                         #ifdef A2TANGAR_HAT
                         // player_killed hook (557005)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.KilledExpMult);
+                        if (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
+                            TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.KilledExpMult);
+                        }
                         #endif
                         std::string msg;
                         uint8_t y = unit->position->GetY();
                         uint8_t x = unit->position->GetX();
                         msg = StrFormat("Player %s killed by %s ID=%d at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->monster_info->name.c_str(), unit->last_hit_by->building_id, x, y);
                         LogMessage(msg);
-                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
+                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE &&
+                            g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
                             if (g_Director->server_config.gameType == GAME_TYPE_TEAMPLAY && unit->last_hit_by->pOwner != nullptr) {
                                 if (unit->last_hit_by->pOwner->name == "Red" && unit->pOwner->team == 1) {
                                     g_Director->server->ctf_score[0]++;
@@ -227,7 +230,7 @@ void UnitList::ProcessTick() {
                     if (unit->pOwner->is_ai == 0) {
                         #ifdef A2TANGAR_HAT
                         // player_died hook (556A56)
-                        if (unit->IsHumanoid() != 0) {
+                        if (unit->IsHumanoid() != 0 && g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
                             TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.DeathExpMult);
                         }
                         #endif
@@ -237,7 +240,9 @@ void UnitList::ProcessTick() {
                         LogMessage(msg);
                     }
                     unit->last_hit_by = nullptr;
-                    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE && unit->pOwner->is_ai == 0 && g_Director->server->tick > 50) {
+                    if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE &&
+                        g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN &&
+                        unit->pOwner->is_ai == 0 && g_Director->server->tick > 50) {
                         unit->pOwner->frags--;
                         g_Director->server->ctf_score[unit->pOwner->team]--;
                         g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, 0xc0000, nullptr);
@@ -259,7 +264,9 @@ void UnitList::ProcessTick() {
 
                         #ifdef A2TANGAR_HAT
                         // player_pkilled hook (556BE6)
-                        TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.PKExpMult);
+                        if (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
+                            TangarApplyDeathExpPenalty(static_cast<Humanoid*>(unit), g_Director->config.PKExpMult);
+                        }
                         #endif
 
                         std::string msg;
@@ -269,7 +276,8 @@ void UnitList::ProcessTick() {
                         msg = StrFormat("Player %s pkilled by %s at %d,%d", unit->pOwner->name.c_str(), unit->last_hit_by->pOwner->name.c_str(), x, y);
                         LogMessage(msg);
                         uint32_t kill_sphere = 0;
-                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE) {
+                        if (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE &&
+                            g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
                             if ((unit->last_hit_by->unit_attrs & Unit::ATTR_MAGE) == 0) {
                                 kill_sphere = unit->last_hit_by->hit_values.physical_damage_type;
                             } else if (unit->last_hit_spell_id != 0) {
@@ -279,7 +287,8 @@ void UnitList::ProcessTick() {
                         if (g_Director->server->multiplayer != 0 && kill_sphere != 0) {
                             g_Director->net_main.SendInfoPacket(KILL_NOTICE, unit->pOwner->player_id, unit->last_hit_by->pOwner->player_id | (kill_sphere << 16), nullptr);
                         }
-                        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE) {
+                        if (g_Director->server_config.gameType == GAME_TYPE_COOPERATIVE ||
+                            g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
                             unit->last_hit_by->pOwner->player_kills++;
                         } else {
                             g_Director->server->ctf_score[unit->last_hit_by->pOwner->team]++;

@@ -9,6 +9,7 @@
 #include "UnitTest++.h"
 
 #include "../CCharacter.h"
+#include "../campaign_db.h"
 #include "../checkpoint.h"
 #include "../circle.h"
 #include "../config.h"
@@ -557,6 +558,119 @@ TEST(Character_LoadFromBufferRoundTripsWithCCharacter) {
     CHECK_EQUAL(300000u, parsed.ExpAirBludgeon);
     CHECK_EQUAL(400000u, parsed.ExpEarthPike);
     CHECK_EQUAL(500000u, parsed.ExpAstralShooting);
+}
+
+TEST(Sqlite_CampaignPersistenceAndCharacterIsolation) {
+    ScopedSqliteDb db;
+    SQL_UpdateCampaign();
+
+    const uint32_t saved_hat_id = Config::HatID;
+    const uint32_t saved_camp_id = Config::HatIDCampaign;
+    struct RestoreConfig {
+        uint32_t h1;
+        uint32_t h2;
+        ~RestoreConfig() {
+            Config::HatID = this->h1;
+            Config::HatIDCampaign = this->h2;
+        }
+    } restore{saved_hat_id, saved_camp_id};
+    Config::HatID = 1000;
+    Config::HatIDCampaign = 4000;
+
+    // 1. Load-or-create creates an active campaign for server 7.
+    CampaignRecord rec;
+    CHECK(Campaign_LoadOrCreateActive(7, rec));
+    CHECK(rec.id > 0);
+    CHECK_EQUAL(7, rec.server_id);
+    CHECK_EQUAL(0, rec.status);
+    CHECK_EQUAL(1, rec.current_town_id);
+
+    // Calling again returns the same active campaign.
+    CampaignRecord rec2;
+    CHECK(Campaign_LoadOrCreateActive(7, rec2));
+    CHECK_EQUAL(rec.id, rec2.id);
+
+    // 2. Save binary scenario_blob containing NUL, quotes, backslashes, and 0xFF.
+    rec.current_town_id = 2;
+    rec.scenario_blob = { 0x00, 0x27, 0x5C, 0xFF, 0x42, 0x00, 0xAB, 0xCD };
+    CHECK(Campaign_SaveState(rec));
+
+    CampaignRecord loaded;
+    CHECK(Campaign_LoadById(rec.id, loaded));
+    CHECK_EQUAL(2, loaded.current_town_id);
+    CHECK_EQUAL(rec.scenario_blob.size(), loaded.scenario_blob.size());
+    CHECK(loaded.scenario_blob == rec.scenario_blob);
+
+    // 3. Create one regular MP char and two campaign chars; test strict isolation & main-player binding.
+    CHECK(Login_Create("p1", "pw"));
+    CHECK(Login_Create("p2", "pw"));
+
+    auto save_full_char = [](const std::string& login, const std::string& nick, uint32_t id1, uint32_t id2, uint32_t hat_id) {
+        CCharacter chr{};
+        chr.Id1 = id1;
+        chr.Id2 = id2;
+        chr.HatId = hat_id;
+        chr.Nick = nick;
+        chr.Picture = 2;
+        chr.Body = 14;
+        chr.Reaction = 5;
+        chr.Mind = 1;
+        chr.Spirit = 1;
+        chr.MainSkill = 1;
+        chr.Bag = Login_UnserializeItems("[0,0,0,1]");
+        chr.Dress = Login_UnserializeItems("[0,0,0,1]");
+        ByteStream bs;
+        if (!chr.SaveToStream(bs)) {
+            return false;
+        }
+        std::vector<uint8_t> bytes = bs.GetBuffer();
+        return Login_SetCharacter(login, id1, id2, static_cast<uint32_t>(bytes.size()),
+                                  reinterpret_cast<char*>(bytes.data()), nick, EASY);
+    };
+
+    CHECK(save_full_char("p1", "RegularHero", 101, 201, Config::HatID));
+    CHECK(save_full_char("p1", "CampHero1", 102, 202, Config::HatIDCampaign));
+    CHECK(save_full_char("p2", "CampHero2", 103, 203, Config::HatIDCampaign));
+
+    uint32_t c1_db_id = 0;
+    uint32_t c2_db_id = 0;
+    CHECK(Campaign_SetCharacterCampaignId("p1", 102, 202, rec.id, Config::HatIDCampaign, &c1_db_id));
+    CHECK(Campaign_SetCharacterCampaignId("p2", 103, 203, rec.id, Config::HatIDCampaign, &c2_db_id));
+    CHECK(c1_db_id > 0);
+    CHECK(c2_db_id > 0);
+    CHECK_EQUAL(rec.id, Campaign_GetCharacterCampaignId("p1", 102, 202));
+    CHECK_EQUAL(0u, Campaign_GetCharacterCampaignId("p1", 101, 201));
+
+    // Verify CCharacter::CampaignId is loaded via Login_GetCharacter.
+    CCharacter ch_mp, ch_c1;
+    CHECK(Login_GetCharacter("p1", 101, 201, ch_mp));
+    CHECK_EQUAL(0u, ch_mp.CampaignId);
+    CHECK(Login_GetCharacter("p1", 102, 202, ch_c1));
+    CHECK_EQUAL(rec.id, ch_c1.CampaignId);
+
+    // Verify Login_GetCharacterList isolates regular MP vs Campaign.
+    std::vector<CharacterInfo> list_mp;
+    std::vector<CharacterInfo> list_camp;
+    CHECK(Login_GetCharacterList("p1", list_mp, static_cast<int>(Config::HatID)));
+    CHECK(Login_GetCharacterList("p1", list_camp, static_cast<int>(Config::HatIDCampaign)));
+    CHECK_EQUAL(1u, list_mp.size());
+    if (!list_mp.empty()) {
+        CHECK_EQUAL(101u, list_mp[0].ID1);
+    }
+    CHECK_EQUAL(1u, list_camp.size());
+    if (!list_camp.empty()) {
+        CHECK_EQUAL(102u, list_camp[0].ID1);
+    }
+
+    // 4. Resetting the campaign archives the old campaign so old campaign heroes no longer appear in active list.
+    CampaignRecord rec_new;
+    CHECK(Campaign_ResetActive(7, 1, rec_new));
+    CHECK(rec_new.id > rec.id);
+    CHECK_EQUAL(0, rec_new.status);
+
+    list_camp.clear();
+    CHECK(Login_GetCharacterList("p1", list_camp, static_cast<int>(Config::HatIDCampaign)));
+    CHECK_EQUAL(0u, list_camp.size());
 }
 
 } // namespace

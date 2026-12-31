@@ -111,6 +111,9 @@ extern bool autoupdate;
 // Right-clicking on the map when no order mode is active deselects selected units (default true).
 extern bool rclick_deselect;
 
+// Show in-mission story dialog popups (default true; sign posts and town/inn dialogs always show).
+extern bool mission_dialogs;
+
 // Allow scrolling 8 tiles past the playable map edge with crumbled border tiles and black void (default false).
 extern bool map_edge;
 
