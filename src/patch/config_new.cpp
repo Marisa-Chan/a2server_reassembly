@@ -215,8 +215,8 @@ int ReadConfigInternal(const char* filename, bool is_root)
         g_Director->SetBaseDirFromConfigPath(filename);
         // A* pathfinding is on by default
         g_Director->server_config.astar_pathfinding = true;
-        // Effect duration packets are enabled by default
-        g_Director->server_config.send_effect_duration = true;
+        // Effect duration packets are disabled by default
+        g_Director->server_config.send_effect_duration = false;
 #ifdef A2TANGAR_HAT
         // set defaults
         g_Director->server_config.ip_address = "127.0.0.1:8001";   // 0x6D15B0
