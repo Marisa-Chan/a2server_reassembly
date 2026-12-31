@@ -3742,6 +3742,9 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
     // of extending PacketEffect: old clients read the fixed 4-byte effect
     // packet and would desynchronize on trailing bytes.
     auto send_duration = [&](Player* player) {
+        if (!g_Director->server_config.send_effect_duration) {
+            return;
+        }
         if (packet.id != EFFECT_HANG) {
             return;
         }

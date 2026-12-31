@@ -215,6 +215,8 @@ int ReadConfigInternal(const char* filename, bool is_root)
         g_Director->SetBaseDirFromConfigPath(filename);
         // A* pathfinding is on by default
         g_Director->server_config.astar_pathfinding = true;
+        // Effect duration packets are enabled by default
+        g_Director->server_config.send_effect_duration = true;
 #ifdef A2TANGAR_HAT
         // set defaults
         g_Director->server_config.ip_address = "127.0.0.1:8001";   // 0x6D15B0
@@ -684,6 +686,15 @@ int ReadConfigInternal(const char* filename, bool is_root)
                         g_Director->server_config.astar_pathfinding = true;
                     } else if (mode == "off" || mode == "no" || mode == "n" || mode == "false" || mode == "0") {
                         g_Director->server_config.astar_pathfinding = false;
+                    } else {
+                        return lnid;
+                    }
+                } else if (parameter == "send_effect_duration" || parameter == "sendeffectduration") {
+                    std::string mode = ToLower(Trim(value));
+                    if (mode == "on" || mode == "yes" || mode == "y" || mode == "true" || mode == "1") {
+                        g_Director->server_config.send_effect_duration = true;
+                    } else if (mode == "off" || mode == "no" || mode == "n" || mode == "false" || mode == "0") {
+                        g_Director->server_config.send_effect_duration = false;
                     } else {
                         return lnid;
                     }

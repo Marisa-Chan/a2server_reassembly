@@ -387,6 +387,7 @@ struct ServerConfig {
     int32_t treasure_probability;
 //#endif
     bool astar_pathfinding;
+    bool send_effect_duration; // send UNKNOWN_AD effect duration packets to clients
 
     ServerConfig(); // 4f6fc9 (client: 4f8107)
 };

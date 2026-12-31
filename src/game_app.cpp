@@ -673,6 +673,14 @@ int32_t ParseConfig(const char* fname) {
                 } else {
                     return line_num;
                 }
+            } else if ((StrFind(lowered, "send_effect_duration") == 0 || StrFind(lowered, "sendeffectduration") == 0) && section_name == "settings") {
+                if (value_lowered == "on" || value_lowered == "yes" || value_lowered == "y" || value_lowered == "true" || value_lowered == "1") {
+                    g_Director->server_config.send_effect_duration = true;
+                } else if (value_lowered == "off" || value_lowered == "no" || value_lowered == "n" || value_lowered == "false" || value_lowered == "0") {
+                    g_Director->server_config.send_effect_duration = false;
+                } else {
+                    return line_num;
+                }
             } else {
                 return line_num;
             }
@@ -773,6 +781,9 @@ int32_t GameApp::InitInstance() {
 
 #ifdef A2CLIENT
     g_VisEffectsEnabled = g_Cli.show_effects;
+    g_VisEffectsPosition = g_Cli.show_effects_position;
+    g_VisEffectsOrientation = g_Cli.show_effects_orientation;
+    g_VisEffectsAlign = g_Cli.show_effects_align;
     // Tangar a2mgr DllMain_Init: wait before video/window initialization after
     // an auto-updater or settings-triggered self-restart ("-delay ...").
     if (g_Cli.delay_ms > 0) {
