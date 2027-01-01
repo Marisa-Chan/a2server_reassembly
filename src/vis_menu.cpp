@@ -126,6 +126,7 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector
     this->see_radios->resize(count);
     this->mute_radios->resize(count);
 
+    const bool lock_campaign_diplo = ActiveCampaign().client_synced;
     for (int32_t i = 0; i < count; i++) {
         DiplomacyEntry* entry = (*this->diplomacy)[i];
 
@@ -133,18 +134,27 @@ VisListBoxDiplomacy::VisListBoxDiplomacy(int32_t _id, const RECT& r, std::vector
         (*this->enemy_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->enemy);
+        if (lock_campaign_diplo) {
+            radio->ChangeFlags(FLAG_ENABLED, false);
+        }
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count, 0, 0, 0, 0, _font, _clr1, nullptr);
         (*this->ally_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->ally);
+        if (lock_campaign_diplo) {
+            radio->ChangeFlags(FLAG_ENABLED, false);
+        }
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count * 2, 0, 0, 0, 0, _font, _clr1, nullptr);
         (*this->see_radios)[i] = radio;
         radio->AddEntry(" ");
         radio->ReadData(&entry->see);
+        if (lock_campaign_diplo) {
+            radio->ChangeFlags(FLAG_ENABLED, false);
+        }
         this->AddChild(radio);
 
         radio = new VisCheckBoxGroup(i + count * 3, 0, 0, 0, 0, _font, _clr1, nullptr);
@@ -794,8 +804,12 @@ IngameMenu::IngameMenu(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, 
             this->AddElement(btn, 30);
         }
 
+        // Diplomacy (shows players and who is the campaign main player)
+        btn = new MenuButton(7, txt_dialogs.GetLine(76), g_font1, 0, 0x43c, 'D', "");
+        this->AddElement(btn, 30);
+
         // Make camp (available directly from the ESC menu in campaign mode)
-        btn = new MenuButton(7, txt_patch.GetLine(208), g_font1, 0, 0x41d, 'C', "");
+        btn = new MenuButton(9, txt_patch.GetLine(208), g_font1, 0, 0x41d, 'C', "");
         this->AddElement(btn, 30);
     } else {
         //Save game
@@ -3873,7 +3887,14 @@ void VisListBoxDiplomacy::UpdateRadioPositions(int32_t vis_start_index) {
 void VisListBoxDiplomacy::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
     if (this->IsValidIndex(idx)) {
         DiplomacyEntry* entry = (*this->diplomacy)[idx];
-        this->font->DrawTextWithShadow(pos.x, pos.y + (this->entry_height_full - this->entry_height) / 2, entry->name, CGameFont::ALIGN_LEFT_TOP, clr, 1);
+        std::string label = entry->name;
+        if (ActiveCampaign().client_synced &&
+            ActiveCampaign().client_main_player_id != 0 &&
+            entry->player_id == ActiveCampaign().client_main_player_id) {
+            label += " ";
+            label += txt_patch.GetLineOrDefault(0xF6, "(main)");
+        }
+        this->font->DrawTextWithShadow(pos.x, pos.y + (this->entry_height_full - this->entry_height) / 2, label.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
         (*this->enemy_radios)[idx]->Draw();
         (*this->ally_radios)[idx]->Draw();

@@ -329,6 +329,7 @@ struct DiplomacyEntry {
     int32_t ally = 0;
     int32_t see = 0;
     int32_t mute = 0;
+    uint32_t player_id = 0;
 
     DiplomacyEntry() = default; // C++ default ctor
     DiplomacyEntry(const char* _name, int e, int a, int s, int m); // 445a46 (client: 448117)

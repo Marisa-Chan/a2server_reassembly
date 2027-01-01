@@ -589,11 +589,68 @@ void World::SetWimpyThresholds(int32_t a, int32_t b, int32_t c, Player* player) 
     }
 }
 
+static void PropagateCampaignAiWar(Diplomacy* diplo, Player* src_owner, Player* dst_owner) {
+    if (g_Director == nullptr || g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN ||
+        g_Director->players == nullptr || src_owner == nullptr || dst_owner == nullptr) {
+        return;
+    }
+
+    const bool src_is_human = (src_owner->is_ai == 0);
+    const bool dst_is_human = (dst_owner->is_ai == 0);
+    if (src_is_human == dst_is_human) {
+        return;
+    }
+
+    Player* ai_player = src_is_human ? dst_owner : src_owner;
+    uint8_t ai_pid = ai_player->player_id;
+
+    // Keep "Self" (slot 1) in sync for scenario triggers and late-joining players.
+    Player* self_player = g_Director->players->FindByName("Self");
+    if (self_player != nullptr && self_player->player_id != ai_pid) {
+        uint8_t self_pid = self_player->player_id;
+        if (src_is_human) {
+            diplo->diplomacy[self_pid][ai_pid] = (diplo->diplomacy[self_pid][ai_pid] & ~DIPLO_ALLIANCE) | DIPLO_WAR;
+        } else {
+            diplo->diplomacy[ai_pid][self_pid] = (diplo->diplomacy[ai_pid][self_pid] & ~DIPLO_ALLIANCE) | DIPLO_WAR;
+        }
+    }
+
+    for (Player* p : g_Director->players->list) {
+        if (p == nullptr || p->is_ai != 0) {
+            continue;
+        }
+#ifndef A2CLIENT
+        if (p != src_owner && p != dst_owner && (p->flags & GMF_AI_ALLY) == GMF_AI_ALLY) {
+            continue;
+        }
+#endif
+        uint8_t pid = p->player_id;
+        if (src_is_human) {
+            if (p != src_owner && (diplo->diplomacy[pid][ai_pid] & DIPLO_WAR) == 0) {
+                diplo->diplomacy[pid][ai_pid] = (diplo->diplomacy[pid][ai_pid] & ~DIPLO_ALLIANCE) | DIPLO_WAR;
+                g_Director->net_main.SendVisibilityState(p);
+            }
+        } else {
+            if (p == dst_owner) {
+                g_Director->net_main.SendVisibilityState(p);
+            } else if ((diplo->diplomacy[ai_pid][pid] & DIPLO_WAR) == 0) {
+                diplo->diplomacy[ai_pid][pid] = (diplo->diplomacy[ai_pid][pid] & ~DIPLO_ALLIANCE) | DIPLO_WAR;
+                g_Director->net_main.SendVisibilityState(p);
+            }
+        }
+    }
+}
+
 // Record a PvP hit: set attacker->target war, conditionally set reverse war,
 // and increment target's hit counter when hit_flag is nonzero.
 // 5b5643 (client: 5837b3)
 void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) {
     if (attacker->pOwner == nullptr || target->pOwner == nullptr) {
+        return;
+    }
+
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN &&
+        attacker->pOwner->is_ai == 0 && target->pOwner->is_ai == 0) {
         return;
     }
 
@@ -613,6 +670,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
             g_Director->net_main.SendVisibilityState(attacker->pOwner);
             g_Director->net_main.SendVisibilityState(target->pOwner);
         }
+        PropagateCampaignAiWar(this, attacker->pOwner, target->pOwner);
     }
 
     // Set target -> attacker war (reverse) conditionally.
@@ -632,6 +690,7 @@ void Diplomacy::RecordHostility(Unit* attacker, Unit* target, int32_t hit_flag) 
             g_Director->net_main.SendVisibilityState(attacker->pOwner);
             g_Director->net_main.SendVisibilityState(target->pOwner);
         }
+        PropagateCampaignAiWar(this, target->pOwner, attacker->pOwner);
     }
 
     if (hit_flag != 0) {

@@ -2872,6 +2872,9 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                             mwnd->vis_tavdruid->SyncScenarioEntries();
                         }
                     }
+                    if (mwnd->vis_msgbox != nullptr) {
+                        mwnd->vis_msgbox->Redraw();
+                    }
                 }
             }
             break;

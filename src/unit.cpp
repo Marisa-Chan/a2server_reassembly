@@ -1729,26 +1729,37 @@ void Unit::Die() {
     {
 #endif
 #if !defined(A2TANGAR_HAT) || defined(A2CLIENT)
-        // partial_drop_skip_undress hook (52DA11): skipped in Tangar server build;
-        // equipped items are rolled individually in DropPartially instead.
-        if (this->shield != nullptr) {
-            this->inventory->PutItemIntoBagAtDefault(this->Unequip(this->shield));
-        }
-
-        // Unequip weapon only if it is player-equippable (natural monster weapons have suitable_for == 0).
-        if (this->weapon != nullptr && this->weapon->world_equip->Values().data()[0].suitable_for != equip_suitable::none) {
-            this->inventory->PutItemIntoBagAtDefault(this->Unequip(this->weapon));
-        }
-
-        // UnequipAll: unequip all remaining equipped items.
-        this->UnequipAll();
+        const bool should_undress = true;
+#else
+        // partial_drop_skip_undress hook (52DA11): skipped in Tangar server build
+        // for regular MP (equipped items are rolled individually in DropPartially),
+        // but kept for AI units in co-op campaign so mission humanoids drop their gear.
+        const bool should_undress = (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN &&
+            (this->pOwner == nullptr || this->pOwner->is_ai != 0));
 #endif
+        if (should_undress && this->inventory != nullptr) {
+            if (this->shield != nullptr) {
+                this->inventory->PutItemIntoBagAtDefault(this->Unequip(this->shield));
+            }
+
+            // Unequip weapon only if it is player-equippable (natural monster weapons have suitable_for == 0).
+            if (this->weapon != nullptr &&
+                this->weapon->world_equip != nullptr &&
+                !this->weapon->world_equip->Values().empty() &&
+                this->weapon->world_equip->Values().data()[0].suitable_for != equip_suitable::none) {
+                this->inventory->PutItemIntoBagAtDefault(this->Unequip(this->weapon));
+            }
+
+            // UnequipAll: unequip all remaining equipped items.
+            this->UnequipAll();
+        }
 
         bool is_npc = (StrFind(this->monster_info->name, "NPC") != -1);
         bool should_drop = false;
 
 #ifndef A2CLIENT
-        if (this->typeId >= unit_type::monster_first) {
+        if (this->typeId >= unit_type::monster_first &&
+            g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
             int roll = Random0N(99); // [0, 99]
             should_drop = (roll < 100 - g_Director->server_config.treasure_probability);
         }
@@ -3231,9 +3242,12 @@ static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weap
 
 // 530745 (client: 51c507)
 void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
+    if (this->pOwner == nullptr) {
+        return;
+    }
     #ifndef A2CLIENT
     // imp_GMNoLevelUp hook (530745): full GMs (GMF_ANY) don't level up
-    if (this->pOwner != nullptr && (this->pOwner->flags & GMF_ANY) == GMF_ANY) {
+    if ((this->pOwner->flags & GMF_ANY) == GMF_ANY) {
         return;
     }
     #endif
@@ -3347,7 +3361,7 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
     }
 
     if (target != nullptr && target->hp >= 0) {
-        if (target->pOwner == this->pOwner || this->pOwner == nullptr) {
+        if (target->pOwner == nullptr || target->pOwner == this->pOwner) {
             return;
         }
         if (g_Director->world != nullptr && (g_Director->world->diplomacy.diplomacy[target->pOwner->player_id][this->pOwner->player_id] & DIPLO_ALLIANCE) != 0) {
@@ -3463,6 +3477,9 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
 // 530e52 (client: 51cc07)
 void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
+    if (unit == nullptr) {
+        return;
+    }
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) == 0) {
         return;
     }
@@ -3471,9 +3488,6 @@ void Humanoid::AwardKillExperience(Unit* unit, int32_t spell_id) {
         sphere = GetGameDataRes().spells[spell_id].Values().data()->sphere;
     }
     this->AddExperience((int32_t)(unit->worth * 0.5), unit, sphere);
-    if (!unit) {
-        return;
-    }
     bool found = false;
     for (int32_t i = 0; i < IntSize(this->mob_kills_in_session); i++) {
         if (this->mob_kills_in_session[i].server_id == unit->server_id) {
@@ -3502,7 +3516,7 @@ void Humanoid::AwardDamageExperience(Unit* unit, uint32_t damage, int32_t spell_
     if (spell_id != 0 && (this->unit_attrs & Unit::ATTR_MAGE) != 0) {
         sphere = GetGameDataRes().spells[spell_id].Values().data()->sphere;
     }
-    if (unit != nullptr && unit->pOwner != nullptr && unit->pOwner->is_ai) {
+    if (unit != nullptr && unit->hp_max > 0 && unit->pOwner != nullptr && unit->pOwner->is_ai) {
         int32_t xp = (int32_t)(unit->worth * 0.5 * damage / unit->hp_max + 1.0);
         this->AddExperience(xp, unit, sphere);
     }

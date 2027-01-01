@@ -1994,7 +1994,7 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
                     // new_player_diplomacy hook (4FFEA6): apply the per-player
                     // default diplomacy (both directions) and the GM players-ally
                     // override, then sync vision_sharing_mask with DIPLO_VISION_SHARE.
-                    {
+                    if (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
                         settings::PlayerSettings* ps = settings::Find(player->name.c_str());
                         if (ps != nullptr && ps->default_diplomacy != 0) {
                             g_Director->world->diplomacy.diplomacy[player->player_id][p_id] = ps->default_diplomacy;
@@ -3332,8 +3332,12 @@ static bool ApplyPlayerDiplomacyTransition(Player* player, Player* other, uint8_
     uint8_t old_val = *diplo_slot;
     uint8_t new_val = requested_val & 0x17;
 
-    if (old_val == new_val) {
-        return false;
+    if (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        if (player->is_ai != 0 || other->is_ai != 0) {
+            return false;
+        }
+        // Co-op campaign: human players are always allied and share vision (only mute is optional).
+        new_val = (new_val & ~DIPLO_WAR) | DIPLO_ALLIANCE | DIPLO_VISION_SHARE;
     }
 
 #ifndef A2CLIENT
@@ -3346,6 +3350,10 @@ static bool ApplyPlayerDiplomacyTransition(Player* player, Player* other, uint8_
         new_val |= 0x02;
     }
 #endif
+
+    if (old_val == new_val) {
+        return false;
+    }
 
     *diplo_slot = new_val;
 
@@ -6169,7 +6177,10 @@ void Server::ProcessClientPacket(Packet* pkt) {
     case SET_DIPLOMACY: // Diplomacy bulk update
         CheckPacketType(pkt, "PacketTerrain");
         {
-            if (!g_Director->world || !g_Director->players || (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE && g_Director->server_config.gameType != GAME_TYPE_ARENA)) {
+            if (!g_Director->world || !g_Director->players ||
+                (g_Director->server_config.gameType != GAME_TYPE_COOPERATIVE &&
+                 g_Director->server_config.gameType != GAME_TYPE_ARENA &&
+                 g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN)) {
                 break;
             }
 
@@ -6191,6 +6202,8 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 memcpy(modification_copy.data(), packet_terrain->buf, static_cast<size_t>(count) * 2);
             }
             const uint16_t* modification = modification_copy.data();
+            const bool is_campaign = (g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN);
+            bool resync_sender = false;
 
             for (Player* other : g_Director->players->list) {
                 if (!other) {
@@ -6202,7 +6215,19 @@ void Server::ProcessClientPacket(Packet* pkt) {
                     continue;
                 }
 
-                ApplyPlayerDiplomacyTransition(player, other, static_cast<uint8_t>(modification[other_id] & 0x17));
+                if (is_campaign && other->is_ai != 0) {
+                    continue;
+                }
+
+                uint8_t req_val = static_cast<uint8_t>(modification[other_id] & 0x17);
+                ApplyPlayerDiplomacyTransition(player, other, req_val);
+                if (g_Director->world->diplomacy.diplomacy[player->player_id][other_id] != req_val) {
+                    resync_sender = true;
+                }
+            }
+
+            if (resync_sender) {
+                g_Director->net_main.SendVisibilityState(player);
             }
             break;
         }

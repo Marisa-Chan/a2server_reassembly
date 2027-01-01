@@ -645,6 +645,7 @@ void MainWindow::ClearDiplomacyEntries() {
             }
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
             DiplomacyEntry* entry = new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0);
+            entry->player_id = mpd->index;
             this->diplomacy_entries->push_back(entry);
             DiplomacyEntryMeta meta;
             meta.player_id = mpd->index;
@@ -711,11 +712,15 @@ void MainWindow::SyncDiplomacyRoster() {
 
         if (found >= 0) {
             DiplomacyEntry* prev = (*this->diplomacy_entries)[found];
-            new_entries.push_back(new DiplomacyEntry(mpd->name, prev->enemy, prev->ally, prev->see, prev->mute));
+            DiplomacyEntry* copy = new DiplomacyEntry(mpd->name, prev->enemy, prev->ally, prev->see, prev->mute);
+            copy->player_id = mpd->index;
+            new_entries.push_back(copy);
             new_meta.push_back(s_diplomacy_meta[found]);
         } else {
             uint16_t dipl_flags = this->vis_map_context->my_main_unit->diplomacy[mpd->index];
-            new_entries.push_back(new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0));
+            DiplomacyEntry* entry = new DiplomacyEntry(mpd->name, (dipl_flags & DIPLO_WAR) != 0, (dipl_flags & DIPLO_ALLIANCE) != 0, (dipl_flags & DIPLO_VISION_SHARE) != 0, (dipl_flags & DIPLO_MUTE) != 0);
+            entry->player_id = mpd->index;
+            new_entries.push_back(entry);
             DiplomacyEntryMeta meta;
             meta.player_id = mpd->index;
             meta.baseline_flags = dipl_flags & DIPLO_OUTGOING_MASK;
@@ -945,7 +950,7 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
                         this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
                     }
                 } else if (this->dialogsMask == DIALOG_MASK_INGAME
-                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3)
+                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3 || hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)
                           ) {
                     this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
                 }
@@ -1091,7 +1096,7 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
                         this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
                     }
                 } else if (this->dialogsMask == DIALOG_MASK_INGAME
-                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3)
+                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3 || hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)
                            ) {
                     this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
                 }
@@ -3524,9 +3529,7 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         break;
 
     case MAIN_MSG_SHOW_DIPLOMACY:
-        if (this->dialogsMask == DIALOG_MASK_INGAME && !ActiveCampaign().client_synced &&
-            !(this->net_session.internet_game != 0 && this->hat_settings.ishat != 0 &&
-              this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)) {
+        if (this->dialogsMask == DIALOG_MASK_INGAME) {
             this->ClearDiplomacyEntries();
             // The original passes the address of the array pointer so the dialog
             // re-reads the current array on every ReadData (see VisDiplomacy::diplomacy).

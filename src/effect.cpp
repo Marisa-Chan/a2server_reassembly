@@ -31,7 +31,7 @@ void Effect::ApplyToUnit(Unit* unit) {
             if (this->caster != nullptr) {
                 if (this->caster->hp < 0) {
                     this->caster = nullptr;
-                } else {
+                } else if (this->caster->pOwner != nullptr) {
                     this->caster->AwardDamageExperience(unit, damage, spell::poison_cloud);
                 }
             }
@@ -958,7 +958,7 @@ void DirectDamage::RemoveFromUnit(Unit* unit) {
         int32_t damage = unit->RollDamage(&this->unit_to_hit, this->caster);
         unit->hp -= (int16_t)damage;
         if (damage > 0) {
-            if (this->caster != nullptr && this->itemDataID != 0) {
+            if (this->caster != nullptr && this->caster->pOwner != nullptr && this->itemDataID != 0) {
                 this->caster->AwardDamageExperience(unit, damage, this->itemDataID);
             }
             g_Director->net_main.SendLevelUp(unit, damage);
