@@ -3891,8 +3891,7 @@ void VisListBoxDiplomacy::DrawItem(int32_t idx, Point pos, uint16_t* clr) {
         if (ActiveCampaign().client_synced &&
             ActiveCampaign().client_main_player_id != 0 &&
             entry->player_id == ActiveCampaign().client_main_player_id) {
-            label += " ";
-            label += txt_patch.GetLineOrDefault(0xF6, "(main)");
+            label += " (!)";
         }
         this->font->DrawTextWithShadow(pos.x, pos.y + (this->entry_height_full - this->entry_height) / 2, label.c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
 
