@@ -332,30 +332,61 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
                 return inf;
             }
         }
-        // Localized character voices ("sfx\characters\...") ->
-        // data\locale\<lang>\sfx\characters\... then campaign_a2\locale\<lang>\sfx\characters\...
-        if (_strnicmp(buf, "sfx\\characters\\", 15) == 0 || _strnicmp(buf, "sfx/characters/", 15) == 0) {
+        // Localized / original SFX ("sfx\..."):
+        // Prioritize data\locale\<lang>\sfx\... (for character voices), then sfx_<lang>.res,
+        // then sfx.res over unpacked data\sfx\... so original retail sfx.res / sfx_{en,ru}.res
+        // override the bundled Russian character voices in data\sfx\.
+        if (_strnicmp(buf, "sfx\\", 4) == 0 || _strnicmp(buf, "sfx/", 4) == 0) {
             const char* lang = tangar_cfg::z_russian ? "ru" : "en";
-            snprintf(dbuf, sizeof(dbuf), "data\\locale\\%s\\sfx\\characters\\%s", lang, buf + 15);
-            inf = this->GetFatInfo(dbuf);
-            if (inf != nullptr) {
-                return inf;
+            const bool is_char_voice = (_strnicmp(buf + 4, "characters\\", 11) == 0 || _strnicmp(buf + 4, "characters/", 11) == 0);
+            if (is_char_voice) {
+                snprintf(dbuf, sizeof(dbuf), "data\\locale\\%s\\sfx\\%s", lang, buf + 4);
+                inf = this->GetFatInfo(dbuf);
+                if (inf != nullptr) {
+                    return inf;
+                }
             }
-            snprintf(dbuf, sizeof(dbuf), "campaign_a2\\locale\\%s\\sfx\\characters\\%s", lang, buf + 15);
-            for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
-                FatInfo* cinf = this->res_files[i]->GetFatInfo(dbuf);
-                if (cinf != nullptr) {
-                    if (cinf != FATINFO_T1) {
-                        cinf->owner = this;
-                        return cinf;
+            auto find_in_res = [this](const char* path) -> FatInfo* {
+                for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
+                    FatInfo* rinf = this->res_files[i]->GetFatInfo(path);
+                    if (rinf != nullptr) {
+                        if (rinf != FATINFO_T1) {
+                            rinf->owner = this;
+                            return rinf;
+                        }
+                        break;
                     }
+                }
+                return nullptr;
+            };
+            char lang_root[16];
+            snprintf(lang_root, sizeof(lang_root), "sfx_%s", lang);
+            bool has_lang_sfx = false;
+            for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
+                if (this->res_files[i] != nullptr && _stricmp(this->res_files[i]->root.name, lang_root) == 0) {
+                    has_lang_sfx = true;
                     break;
                 }
             }
+            if (has_lang_sfx) {
+                snprintf(dbuf, sizeof(dbuf), "%s\\%s", lang_root, buf + 4);
+                inf = find_in_res(dbuf);
+                if (inf != nullptr) {
+                    return inf;
+                }
+            }
+            // Fall back to generic sfx.res unless a language-specific sfx_<lang>.res is mounted
+            // for character voices (prevents Russian sfx.res clips from leaking into EN).
+            if (!has_lang_sfx || !is_char_voice) {
+                inf = find_in_res(buf);
+                if (inf != nullptr) {
+                    return inf;
+                }
+            }
             // Prevent unpacked Russian voice clips in data\sfx\characters\ from leaking into
-            // English when EN has fewer clip variants (e.g. move\2.wav, knight\move\1.wav).
+            // English when EN has fewer clip variants (e.g. move\3.wav, knight\move\1.wav).
             // Flat combat grunts (<name>\easy.wav, hard.wav, dead.wav) still fall through.
-            if (!tangar_cfg::z_russian) {
+            if (is_char_voice && !tangar_cfg::z_russian) {
                 const char* sub = buf + 15;
                 const char* sep1 = strpbrk(sub, "\\/");
                 if (sep1 != nullptr && strpbrk(sep1 + 1, "\\/") != nullptr) {
@@ -387,26 +418,6 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
             break;
         }
     }
-
-#ifdef A2CLIENT
-    // Multi-root campaign pack fallback: campaign_a2.res bundles scenario/, graphics/global.map/, etc.
-    // Checked after loose data/ overrides and standard .res archives so data/patch/ and data/ always win.
-    if (_strnicmp(buf, "campaign_a2\\", 12) != 0 && _strnicmp(buf, "campaign_a2/", 12) != 0 &&
-        _strnicmp(buf, "data\\", 5) != 0 && _strnicmp(buf, "data/", 5) != 0) {
-        char cbuf[1024];
-        snprintf(cbuf, sizeof(cbuf), "campaign_a2\\%s", buf);
-        for (uint32_t i = 0; i < IntSize(this->res_files); i++) {
-            FatInfo* cinf = this->res_files[i]->GetFatInfo(cbuf);
-            if (cinf != nullptr) {
-                if (cinf != FATINFO_T1) {
-                    cinf->owner = this;
-                    return cinf;
-                }
-                break;
-            }
-        }
-    }
-#endif
 
 #if defined(A2CLIENT) || defined(A2EDITOR)
     for (uint32_t i = 0; i < IntSize(this->search_paths); i++) {
@@ -473,17 +484,28 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
 #ifdef A2CLIENT
     // If a localized asset (locale\<lang>\...) wasn't found in unpacked data\ or locale.res,
-    // fall back to its retail archive path (main\graphics\..., patch\patch.txt, or main\text\...)
-    // so retail main.res / patch.res can supply assets omitted from data\locale\.
-    if (strncmp(buf, "locale\\ru\\", 10) == 0 || strncmp(buf, "locale\\en\\", 10) == 0 ||
-        strncmp(buf, "locale/ru/", 10) == 0 || strncmp(buf, "locale/en/", 10) == 0) {
+    // fall back to main_<lang>.res first (e.g. main_en.res / main_ru.res), then retail
+    // main.res / patch.res (main\graphics\..., patch\patch.txt, or main\text\...).
+    if (_strnicmp(buf, "locale\\ru\\", 10) == 0 || _strnicmp(buf, "locale\\en\\", 10) == 0 ||
+        _strnicmp(buf, "locale/ru/", 10) == 0 || _strnicmp(buf, "locale/en/", 10) == 0) {
+        const char* lang = (_strnicmp(buf + 7, "ru", 2) == 0) ? "ru" : "en";
         const char* rest = buf + 10;
         char fallback[1024];
-        if (strncmp(rest, "graphics\\", 9) == 0 || strncmp(rest, "graphics/", 9) == 0) {
+        if (_strnicmp(rest, "graphics\\", 9) == 0 || _strnicmp(rest, "graphics/", 9) == 0) {
+            snprintf(fallback, sizeof(fallback), "main_%s\\%s", lang, rest);
+            FatInfo* inf = this->GetFatInfo(fallback);
+            if (inf != nullptr) {
+                return inf;
+            }
             snprintf(fallback, sizeof(fallback), "main\\%s", rest);
-        } else if (strcmp(rest, "patch.txt") == 0) {
+        } else if (_stricmp(rest, "patch.txt") == 0) {
             snprintf(fallback, sizeof(fallback), "patch\\patch.txt");
         } else {
+            snprintf(fallback, sizeof(fallback), "main_%s\\text\\%s", lang, rest);
+            FatInfo* inf = this->GetFatInfo(fallback);
+            if (inf != nullptr) {
+                return inf;
+            }
             snprintf(fallback, sizeof(fallback), "main\\text\\%s", rest);
         }
         FatInfo* inf = this->GetFatInfo(fallback);
@@ -494,7 +516,7 @@ FatInfo* Resources::GetFatInfo(const char* fpath) {
 
     // Downloaded campaign mission maps ("Scenario\<name>.alm") are saved under
     // maps\campaign_a2_<name>.alm by FILE_CHUNK; fall back to it if the client lacks
-    // campaign_a2.res / scenario.res.
+    // scenario.res.
     if (_strnicmp(buf, "scenario\\", 9) == 0 || _strnicmp(buf, "scenario/", 9) == 0) {
         char fallback[1024];
         snprintf(fallback, sizeof(fallback), "maps\\campaign_a2_%s", buf + 9);

@@ -3914,18 +3914,50 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
 
     case MAIN_MSG_CONNECT_DONE:
         if (this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN) {
-            if (!Resources::TryStaticAddResFile("campaign_a2.res")) {
-                std::string msg = std::string(txt_patch.GetLineOrDefault(0xF2, "campaign_a2.res is required to play Co-op Campaign.")) +
-                    "\r\n" +
-                    txt_patch.GetLineOrDefault(0xF3, "Please download it from:") +
-                    "\r\nhttps://github.com/igroglaz/a2";
+            // Try mounting original .res files on the fly in case the user copied them while the client was open.
+            Resources::TryStaticAddResFile("scenario.res");
+            Resources::TryStaticAddResFile("graphics.res");
+            Resources::TryStaticAddResFile("main.res");
+            Resources::TryStaticAddResFile("main_ru.res");
+            Resources::TryStaticAddResFile("main_en.res");
+            Resources::TryStaticAddResFile("sfx.res");
+            Resources::TryStaticAddResFile("sfx_ru.res");
+            Resources::TryStaticAddResFile("sfx_en.res");
+            Resources::TryStaticAddResFile("speech.res");
+            Resources::TryStaticAddResFile("speech_ru.res");
+            Resources::TryStaticAddResFile("speech_en.res");
+
+            auto has_res_file = [](const char* path) -> bool {
+                ResArchiveFile f;
+                if (f.Open(path, BinaryFile::kRead)) {
+                    f.Close();
+                    return true;
+                }
+                return false;
+            };
+
+            std::string missing;
+            if (!has_res_file("scenario\\10.alm")) {
+                missing += "\r\n  - scenario.res";
+            }
+            if (!has_res_file("graphics\\global.map\\pathmap.bmp")) {
+                missing += "\r\n  - graphics.res";
+            }
+            char m10_path[128];
+            snprintf(m10_path, sizeof(m10_path), tangar_locale::mission_fmt, 10);
+            if (!has_res_file(m10_path)) {
+                missing += "\r\n  - main.res (or main_en.res / main_ru.res)";
+            }
+            if (!missing.empty()) {
+                std::string msg = std::string(txt_patch.GetLineOrDefault(0xF2, "Original Allods 2 .res files are required to play Co-op Campaign:")) +
+                    missing + "\r\n\r\n" +
+                    txt_patch.GetLineOrDefault(0xF3, "Copy them from your Allods 2 / Rage of Mages II folder into the game directory.");
                 this->ModalScreen(new VisMessageBoxWithList(1, 64, 100, 428, 594, msg.c_str(), nullptr, 0));
                 if (!this->IsDestroyed()) {
                     this->PostMessage(MAIN_MSG_SHOW_HAT_SERVER_LIST, 0, 0);
                 }
                 break;
             }
-            tangar_signs::LoadSigns();
         }
         if (this->RunModalLoopClient() == 0) {
             if (!this->IsDestroyed()) {

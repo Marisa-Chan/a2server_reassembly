@@ -863,6 +863,10 @@ int32_t GameApp::InitInstance() {
 
     Resources::StaticAddResFile("graphics.res");
     Resources::StaticAddResFile("main.res");
+#ifdef A2CLIENT
+    Resources::TryStaticAddResFile("main_ru.res");
+    Resources::TryStaticAddResFile("main_en.res");
+#endif
     Resources::StaticAddResFile("patch.res");
 #ifdef A2CLIENT
     Resources::TryStaticAddResFile("locale.res");
@@ -913,11 +917,12 @@ int32_t GameApp::InitInstance() {
     g_Director->ll_driver.keepalive = 0;
 
     Resources::StaticAddResFile("sfx.res");
+#ifdef A2CLIENT
+    Resources::TryStaticAddResFile("sfx_ru.res");
+    Resources::TryStaticAddResFile("sfx_en.res");
+#endif
     Resources::StaticAddResFile("movies.res");
     Resources::StaticAddResFile("scenario.res");
-#ifdef A2CLIENT
-    Resources::TryStaticAddResFile("campaign_a2.res");
-#endif
     try {
 #ifndef A2CLIENT
         Resources::TryStaticAddResFile("speech.res");

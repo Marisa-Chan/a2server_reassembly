@@ -5,7 +5,6 @@
 #include "game_app.h"
 #include "gfx.h"
 #include "main_window.h"
-#include "patch/client_config.h"
 #include "patch/locale.h"
 #include "vis_core.h"
 
@@ -212,11 +211,6 @@ static void ParseSignsFile(const char* path) {
 
 void LoadSigns() {
     s_signs.clear();
-
-    const char* lang = tangar_cfg::z_russian ? "ru" : "en";
-    char camp_path[128];
-    snprintf(camp_path, sizeof(camp_path), "campaign_a2\\locale\\%s\\signs.txt", lang);
-    ParseSignsFile(camp_path);
     ParseSignsFile(tangar_locale::signs);
 }
 

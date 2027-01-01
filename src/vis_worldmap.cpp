@@ -429,27 +429,6 @@ void VisGlobalMap::DoOpen() {
     this->LoadBitmaps();
     this->LoadSamples();
     ReadFileToString(tangar_locale::globalmap, &g_MissionText);
-#ifdef A2CLIENT
-    if (g_MissionText.find("#town1") == std::string::npos) {
-        const char* lang = tangar_cfg::z_russian ? "ru" : "en";
-        char camp_gmap_path[128];
-        snprintf(camp_gmap_path, sizeof(camp_gmap_path), "campaign_a2\\locale\\%s\\globalmap.txt", lang);
-        ResArchiveFile camp_f;
-        if (camp_f.Open(camp_gmap_path, BinaryFile::kRead)) {
-            uint32_t len = static_cast<uint32_t>(camp_f.GetLength());
-            if (len > 0) {
-                std::vector<char> buf(len + 1, '\0');
-                camp_f.Read(buf.data(), len);
-                Cp1251ToCp866(buf.data(), buf.data());
-                if (!g_MissionText.empty() && g_MissionText.back() != '\n') {
-                    g_MissionText += "\r\n";
-                }
-                g_MissionText += buf.data();
-            }
-            camp_f.Close();
-        }
-    }
-#endif
     this->routePointSoundIndex = 0;
     GlobalMapGraph* thing = new GlobalMapGraph();
     this->graphNodePoints.clear();
