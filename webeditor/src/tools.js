@@ -1416,6 +1416,44 @@ export class ViewTools {
         return doc.commitUndoTransaction();
     }
 
+    // Add or crop rows/columns on any side of the map as a single undoable step, shifting the
+    // view's selection and scroll offset so the existing terrain stays in place.
+    resizeMap(doc, view, deltaTop, deltaBottom, deltaLeft, deltaRight, fillTile = null, fillHeight = null) {
+        const map = doc.map;
+        doc.beginUndoTransaction();
+        const resized = map.resize(deltaTop, deltaBottom, deltaLeft, deltaRight, fillTile, fillHeight);
+        if (!resized) {
+            doc.cancelUndoTransaction();
+            return false;
+        }
+        recalcLighting(map, 0, 0, 0, 0);
+        copyLightToDyn(map);
+        const committed = doc.commitUndoTransaction();
+        if (committed && view !== null && view !== undefined) {
+            if (view.sel_x1 !== 0 || view.sel_y1 !== 0 || view.sel_x2 !== 0 || view.sel_y2 !== 0) {
+                const x1 = view.sel_x1 + deltaLeft;
+                const y1 = view.sel_y1 + deltaTop;
+                const x2 = view.sel_x2 + deltaLeft;
+                const y2 = view.sel_y2 + deltaTop;
+                if (x1 < 0 || y1 < 0 || x2 < 0 || y2 < 0 || x1 >= map.width || x2 >= map.width ||
+                    y1 >= map.height || y2 >= map.height) {
+                    view.sel_x1 = 0;
+                    view.sel_y1 = 0;
+                    view.sel_x2 = 0;
+                    view.sel_y2 = 0;
+                } else {
+                    view.sel_x1 = x1;
+                    view.sel_y1 = y1;
+                    view.sel_x2 = x2;
+                    view.sel_y2 = y2;
+                }
+            }
+            view.scroll_x += deltaLeft;
+            view.scroll_y += deltaTop;
+        }
+        return committed;
+    }
+
     // CMapEditorView::OnEditPlayers (editor: 420b10): the dialog edits the players inside the
     // transaction; OK makes the active player the one the tools place for (light_dirty).
     editPlayers(doc, edit) {

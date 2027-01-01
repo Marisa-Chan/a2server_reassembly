@@ -27,7 +27,7 @@ import { EntityDialogs } from './entity_dialogs_dom.js';
 import { EntityPanels } from './entity_panels.js';
 import { objectPreviewPixels, previewPaths } from './previews.js';
 import { showMessage, discardChangesDialog, newMapDialog, NEW_MAP_TERRAINS, lightSettingsDialog, mapSettingsDialog,
-    playersDialog, showSliderValues } from './dialogs.js';
+    resizeMapDialog, playersDialog, showSliderValues } from './dialogs.js';
 
 // The mouse message flags the handlers of the view compare exactly with MK_LBUTTON or
 // MK_RBUTTON (winuser.h): Control or the middle button held breaks a drag, as in Windows.
@@ -230,8 +230,8 @@ function refreshCommands() {
     element('cut').disabled = noSelection;
     element('copy').disabled = noSelection;
     element('paste').disabled = !open || tools.clipboard === null;
-    for (const id of ['file-name', 'select', 'players', 'map-settings', 'export-full', 'export-simple', 'raise-all', 'lower-all',
-        'randomize-tiles', 'randomize-heights']) {
+    for (const id of ['file-name', 'select', 'players', 'map-settings', 'resize-map', 'export-full', 'export-simple',
+        'raise-all', 'lower-all', 'randomize-tiles', 'randomize-heights']) {
         element(id).disabled = !open;
     }
     showMapInfo();
@@ -961,17 +961,47 @@ objectFilter.addEventListener('input', fillObjectList);
 
 // CMapEditorView::OnEditUndo / OnEditRedo (editor: 41fa50)
 function undo() {
-    if (state.doc !== null && tools.undo(state.doc, hooks)) {
+    if (state.doc === null) {
+        return;
+    }
+    const prevW = state.map.width;
+    const prevH = state.map.height;
+    if (tools.undo(state.doc, hooks)) {
+        if (state.map.width !== prevW || state.map.height !== prevH) {
+            onMapDimensionsChanged();
+        }
         repaintVisibleBars();
         afterEdit();
     }
 }
 
 function redo() {
-    if (state.doc !== null && tools.redo(state.doc, hooks)) {
+    if (state.doc === null) {
+        return;
+    }
+    const prevW = state.map.width;
+    const prevH = state.map.height;
+    if (tools.redo(state.doc, hooks)) {
+        if (state.map.width !== prevW || state.map.height !== prevH) {
+            onMapDimensionsChanged();
+        }
         repaintVisibleBars();
         afterEdit();
     }
+}
+
+function onMapDimensionsChanged() {
+    state.originX = 0;
+    state.originY = 0;
+    if (state.view.sel_x1 >= state.map.width || state.view.sel_x2 >= state.map.width ||
+        state.view.sel_y1 >= state.map.height || state.view.sel_y2 >= state.map.height) {
+        state.view.sel_x1 = 0;
+        state.view.sel_y1 = 0;
+        state.view.sel_x2 = 0;
+        state.view.sel_y2 = 0;
+    }
+    measure();
+    rebuildMinimap();
 }
 
 // OnEditCut, OnEditCopy, OnEditPaste, OnToolSelectRect
@@ -1070,6 +1100,26 @@ async function mapSettings() {
             // A name the field cannot hold: the editor's edit controls never let one through.
             await showMessage(error.message);
         }
+    }
+}
+
+// Add or crop rows/columns on any side of the map.
+async function resizeMap() {
+    if (state.doc === null) {
+        return;
+    }
+    const answer = await resizeMapDialog(state.doc.map);
+    if (answer === null) {
+        return;
+    }
+    try {
+        if (tools.resizeMap(state.doc, state.view, answer.deltaTop, answer.deltaBottom, answer.deltaLeft,
+            answer.deltaRight, answer.fillTile, answer.fillHeight)) {
+            onMapDimensionsChanged();
+            afterEdit();
+        }
+    } catch (error) {
+        await showMessage(error.message);
     }
 }
 
@@ -1542,6 +1592,7 @@ element('paste').addEventListener('click', paste);
 element('select').addEventListener('click', selectArea);
 element('players').addEventListener('click', editPlayers);
 element('map-settings').addEventListener('click', mapSettings);
+element('resize-map').addEventListener('click', resizeMap);
 element('raise-all').addEventListener('click', raiseAll);
 element('lower-all').addEventListener('click', lowerAll);
 element('randomize-tiles').addEventListener('click', randomizeTiles);
@@ -1893,6 +1944,10 @@ function startFrame() {
     // The new map dialog's list of terrains; a list position is an option's value, as the
     // dialog's code reads the selection.
     element('new-terrain').replaceChildren(...NEW_MAP_TERRAINS.map(([name], index) => new Option(name, String(index))));
+    element('resize-terrain').replaceChildren(
+        new Option('Copy edge', 'edge'),
+        ...NEW_MAP_TERRAINS.map(([name], index) => new Option(name, String(index))),
+    );
     showSliderValues();
     buildObjectList();
     element('toolbar').disabled = false;

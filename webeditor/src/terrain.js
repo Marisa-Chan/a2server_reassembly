@@ -346,6 +346,7 @@ export class MapView {
         const palettes = assets.palettes;
         const slope = assets.slope;
         const borderCol = makeRgb16(200, 0, 0);
+        const impassableCol = makeRgb16(255, 140, 0);
         // recalcLighting leaves the outer 1-tile ring at 0; clamp to the lit interior when
         // sampling so the map's outer edge does not render washed out or read past the plane.
         const lightMinX = mw > 2 ? 1 : 0;
@@ -428,13 +429,16 @@ export class MapView {
                     drawLine16(surface, x0, yTl, x0, yBl, gridCol);
                 }
 
-                // Mark the 8-tile unplayable border around the map with red crosses, and outline
-                // the playable boundary so it stays visible even when the grid is off.
-                if (mx < MAP_BORDER || mx >= mw - MAP_BORDER || my < MAP_BORDER || my >= mh - MAP_BORDER) {
+                // Mark the 8-tile unplayable border around the map with red crosses, impassable
+                // tiles inside the playable area with orange crosses, and outline the playable
+                // boundary so it stays visible even when the grid is off.
+                const isBorder = mx < MAP_BORDER || mx >= mw - MAP_BORDER || my < MAP_BORDER || my >= mh - MAP_BORDER;
+                if (isBorder || highlightPass) {
                     const d1 = (yBr - yTl) >> 3;
                     const d2 = (yBl - yTr) >> 3;
-                    drawLine16(surface, x0 + 4, yTl + d1, x1 - 5, yBr - 1 - d1, borderCol);
-                    drawLine16(surface, x0 + 4, yBl - 1 - d2, x1 - 5, yTr + d2, borderCol);
+                    const crossCol = isBorder ? borderCol : impassableCol;
+                    drawLine16(surface, x0 + 4, yTl + d1, x1 - 5, yBr - 1 - d1, crossCol);
+                    drawLine16(surface, x0 + 4, yBl - 1 - d2, x1 - 5, yTr + d2, crossCol);
                 }
                 if (hasPlayableArea) {
                     if ((mx === MAP_BORDER || mx === mw - MAP_BORDER) && my >= MAP_BORDER && my < mh - MAP_BORDER) {

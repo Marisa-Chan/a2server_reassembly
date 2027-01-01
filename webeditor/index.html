@@ -28,6 +28,7 @@
             <span class="sep"></span>
             <button id="players" title="Change the map's players (Shift+P)">Players</button>
             <button id="map-settings" title="Map name, author and number of players (Ctrl+Shift+G)">Map settings</button>
+            <button id="resize-map" title="Add or remove rows and columns on any side of the map">Change size</button>
             <span class="sep"></span>
             <button id="panel-toggle" aria-pressed="true" title="The side panel: objects, minimap, time of day, settings (Ctrl+Shift+M)">Panel</button>
         </fieldset>
@@ -180,6 +181,33 @@
         <div class="field"><label for="map-rec-players">Rec. Players</label><input id="map-rec-players" type="number" step="1" required></div>
         <div class="field"><label>Min. Level</label><output id="map-level"></output><span class="note">OK stores the level computed from the map's units.</span></div>
         <menu><button value="ok">OK</button><button value="cancel" formnovalidate>Cancel</button></menu>
+    </form>
+</dialog>
+
+<dialog id="dlg-resize" class="dlg">
+    <form method="dialog">
+        <p class="caption">Change map size</p>
+        <div class="resize-grid">
+            <label class="resize-side resize-top">Top <input id="resize-top" type="number" step="1" value="0" required></label>
+            <label class="resize-side resize-left">Left <input id="resize-left" type="number" step="1" value="0" required></label>
+            <div class="resize-center">
+                <output id="resize-size-now"></output>
+                <output id="resize-size-next"></output>
+            </div>
+            <label class="resize-side resize-right">Right <input id="resize-right" type="number" step="1" value="0" required></label>
+            <label class="resize-side resize-bottom">Bottom <input id="resize-bottom" type="number" step="1" value="0" required></label>
+        </div>
+        <p id="resize-summary" class="note"></p>
+        <p id="resize-warning" class="note warning" hidden></p>
+        <div class="field"><label for="resize-terrain">New tiles</label>
+            <select id="resize-terrain"></select></div>
+        <div class="field"><label for="resize-height">New altitude</label>
+            <span class="resize-altitude">
+                <label class="check"><input type="checkbox" id="resize-edge-height" checked> Copy edge</label>
+                <input id="resize-height" type="number" min="0" max="126" step="1" value="64" disabled required>
+            </span></div>
+        <p class="note">Positive values add rows/columns; negative values crop them. Playable size: 1 &times; 1 to 240 &times; 240.</p>
+        <menu><button id="resize-ok" value="ok" disabled>Apply</button><button value="cancel" formnovalidate>Cancel</button></menu>
     </form>
 </dialog>
 

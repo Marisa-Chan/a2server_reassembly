@@ -718,6 +718,30 @@ function restoreMusic(map, ms) {
     map.music = ms.music.map((entry) => Object.assign(newMusicData(), cloneRecord(entry)));
 }
 
+// Restore every field and plane from a full snapshot (used when undoing/redoing a map resize).
+function restoreFullSnapshot(map, snap) {
+    const count = snap.width * snap.height;
+    map.width = snap.width;
+    map.height = snap.height;
+    map.tiles = snap.tiles.slice();
+    map.heights = snap.heights.slice();
+    map.objects = snap.objects.slice();
+    map.light_map = new Uint8Array(count);
+    map.dyn_light_map = new Uint8Array(count);
+    restoreHeader(map, snap.header);
+    restorePlayers(map, snap.players);
+    map.objects_by_id.clear();
+    for (const entry of snap.entities.entities) {
+        restoreEntity(map, entry.key, entry);
+    }
+    restoreLogic(map, snap.logic);
+    restoreSacksAndEffects(map, snap.sacks_effects);
+    restoreGroups(map, snap.groups);
+    restoreStructData(map, snap.struct_data);
+    restoreMusic(map, snap.music);
+    map.updateOccupancyFlags(1);
+}
+
 // ---------------------------------------------------------------------------
 // The entity diff
 // ---------------------------------------------------------------------------
@@ -832,7 +856,17 @@ export class EditorUndoHistory {
 
         const count = map.width * map.height;
         if (map.width !== this.current.width || map.height !== this.current.height) {
-            this.init(map);
+            const after = captureFullSnapshot(map);
+            const step = {
+                full_before: copySnapshot(this.current),
+                full_after: copySnapshot(after),
+                before_rev: this.current_revision,
+                after_rev: this.next_revision++,
+            };
+            this.current = after;
+            this.current_revision = step.after_rev;
+            this.undo_stack.push(step);
+            this.redo_stack = [];
             return true;
         }
 
@@ -958,6 +992,7 @@ export class EditorUndoHistory {
             return;
         }
         if (map.width !== this.current.width || map.height !== this.current.height) {
+            restoreFullSnapshot(map, this.current);
             return;
         }
 
@@ -1034,6 +1069,13 @@ export class EditorUndoHistory {
     // entity of the step and the lists the step holds; the history's own snapshot follows.
     // The light planes are not touched.
     applyStep(map, step, isRedo) {
+        if (step.full_before !== undefined) {
+            const target = isRedo ? step.full_after : step.full_before;
+            restoreFullSnapshot(map, target);
+            this.current = copySnapshot(target);
+            this.current_revision = isRedo ? step.after_rev : step.before_rev;
+            return;
+        }
         for (const change of step.tile_changes) {
             const val = isRedo ? change.after : change.before;
             map.tiles[change.index] = val;

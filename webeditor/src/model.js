@@ -3,8 +3,34 @@
 import { copyText, textFrom, idiv } from './bytes.js';
 import { g, isInn, isPointer, isShop, structureSize, unitTileSize } from './globals.js';
 import { rand } from './random.js';
+import { fieldString } from './text.js';
 import { TILE_SPECIAL_TABLE, TILE_ROAD_MASK1, TILE_ROAD_MASK2, TILE_VARIANT_GROUPS, TILE_TRANSITIONS,
     TILE_TRANSITIONS_COLS } from './tile_tables.js';
+
+// Playable map limits supported by the Allods 2 engine (1..240 playable + 16-tile border).
+export const MIN_MAP_DIM = 17;
+export const MAX_MAP_DIM = 256;
+
+// Whether an object at shifted world coordinates (wx, wy) fits inside the playable area of a
+// (width x height) map (matching addBridge, addStructureFromLoad, unitInPlayable, tileInPlayable).
+function objectFitsInPlayable(obj, wx, wy, width, height) {
+    const tx = idiv(wx - 128, 256);
+    const ty = idiv(wy - 128, 256);
+    if (obj instanceof Bridge) {
+        const bw = obj.getTileWidth();
+        const bh = obj.getTileHeight();
+        return tx >= 8 && ty >= 8 && tx + bw < width - 8 && ty + bh < height - 8;
+    }
+    if (obj instanceof Structure) {
+        const info = structureSize(obj.type_id);
+        return tx >= 8 && ty >= 8 && tx + info[0] < width - 8 && ty + info[1] < height - 8;
+    }
+    if (obj instanceof Unit) {
+        const size = unitTileSize(obj.type_id);
+        return tx >= 8 && ty >= 8 && tx + size <= width - 8 && ty + size <= height - 8;
+    }
+    return tx >= 8 && ty >= 8 && tx < width - 8 && ty < height - 8;
+}
 
 // EditorItem (editor: 4054d0, copy at 4054f0). Fixed size 0x1A, the padding is always zero.
 export class EditorItem {
@@ -1488,6 +1514,251 @@ export class MapData {
 
         this.objects_by_id.delete(key);
         this.updateOccupancyFlags(1);
+    }
+
+    // Count entities, tile effects, and music regions that would fall outside the playable area
+    // after resizing by (deltaTop, deltaBottom, deltaLeft, deltaRight).
+    countCroppedAfterResize(deltaTop, deltaBottom, deltaLeft, deltaRight) {
+        const top = Math.trunc(deltaTop);
+        const bottom = Math.trunc(deltaBottom);
+        const left = Math.trunc(deltaLeft);
+        const right = Math.trunc(deltaRight);
+        const newW = this.width + left + right;
+        const newH = this.height + top + bottom;
+        const dxWorld = left * 256;
+        const dyWorld = top * 256;
+        let units = 0;
+        let structures = 0;
+        let backpacks = 0;
+        let effects = 0;
+        let music = 0;
+
+        for (const obj of this.objects_by_id.values()) {
+            if (!objectFitsInPlayable(obj, obj.x + dxWorld, obj.y + dyWorld, newW, newH)) {
+                if (obj instanceof Unit) {
+                    units++;
+                } else if (obj instanceof Backpack) {
+                    backpacks++;
+                } else if (obj instanceof Structure) {
+                    structures++;
+                }
+            }
+        }
+        for (const eff of this.effects) {
+            if (eff.sack_ptr === null && eff.type <= 3 && (eff.x !== 0 || eff.y !== 0)) {
+                const nx = eff.x + left;
+                const ny = eff.y + top;
+                if (nx < 8 || nx >= newW - 8 || ny < 8 || ny >= newH - 8) {
+                    effects++;
+                }
+            }
+        }
+        for (const entry of this.music) {
+            const nx = entry.data[0] + left;
+            const ny = entry.data[1] + top;
+            if (nx < 8 || nx >= newW - 8 || ny < 8 || ny >= newH - 8) {
+                music++;
+            }
+        }
+        return { units, structures, backpacks, effects, music,
+            total: units + structures + backpacks + effects + music };
+    }
+
+    // Resize the map by adding (positive) or cropping (negative) rows/columns on any side.
+    // Existing cells shift by (deltaLeft, deltaTop); newly added cells copy the nearest edge
+    // cell (or fillTile / fillHeight when given). Entities, effects, and music regions that
+    // remain inside the playable area shift with the terrain; those cropped out are removed.
+    resize(deltaTop, deltaBottom, deltaLeft, deltaRight, fillTile = null, fillHeight = null) {
+        const top = Math.trunc(deltaTop);
+        const bottom = Math.trunc(deltaBottom);
+        const left = Math.trunc(deltaLeft);
+        const right = Math.trunc(deltaRight);
+        if (top === 0 && bottom === 0 && left === 0 && right === 0) {
+            return false;
+        }
+        const oldW = this.width;
+        const oldH = this.height;
+        const newW = oldW + left + right;
+        const newH = oldH + top + bottom;
+        if (newW < MIN_MAP_DIM || newH < MIN_MAP_DIM) {
+            throw new RangeError('playable map size must be at least 1 x 1');
+        }
+        if (newW > MAX_MAP_DIM || newH > MAX_MAP_DIM) {
+            throw new RangeError('map size cannot exceed ' + (MAX_MAP_DIM - 16) + ' x ' + (MAX_MAP_DIM - 16) +
+                ' playable tiles');
+        }
+
+        const oldTiles = this.tiles;
+        const oldHeights = this.heights;
+        const oldObjects = this.objects;
+        const count = newW * newH;
+        const newTiles = new Uint16Array(count);
+        const newHeights = new Int8Array(count);
+        const newObjects = new Uint8Array(count);
+
+        for (let ny = 0; ny < newH; ny++) {
+            const oy = ny - top;
+            const cy = Math.max(0, Math.min(oldH - 1, oy));
+            const dstRow = ny * newW;
+            const srcRow = cy * oldW;
+            const insideY = oy >= 0 && oy < oldH;
+            for (let nx = 0; nx < newW; nx++) {
+                const ox = nx - left;
+                if (insideY && ox >= 0 && ox < oldW) {
+                    const srcIdx = srcRow + ox;
+                    newTiles[dstRow + nx] = oldTiles[srcIdx] & 0xbfff;
+                    newHeights[dstRow + nx] = oldHeights[srcIdx];
+                    newObjects[dstRow + nx] = oldObjects[srcIdx];
+                } else {
+                    const cx = Math.max(0, Math.min(oldW - 1, ox));
+                    const srcIdx = srcRow + cx;
+                    newTiles[dstRow + nx] = fillTile === null ? (oldTiles[srcIdx] & 0x0fff) : (fillTile & 0x0fff);
+                    newHeights[dstRow + nx] = fillHeight === null ? oldHeights[srcIdx] : fillHeight;
+                    newObjects[dstRow + nx] = 0;
+                }
+            }
+        }
+
+        this.width = newW;
+        this.height = newH;
+        this.tiles = newTiles;
+        this.heights = newHeights;
+        this.objects = newObjects;
+        this.light_map = new Uint8Array(count);
+        this.dyn_light_map = new Uint8Array(count);
+
+        const dxWorld = left * 256;
+        const dyWorld = top * 256;
+
+        // Shift entities and drop any that fall outside the new playable area.
+        const toRemove = [];
+        for (const [key, obj] of this.objects_by_id) {
+            const nx = obj.x + dxWorld;
+            const ny = obj.y + dyWorld;
+            if (!objectFitsInPlayable(obj, nx, ny, newW, newH)) {
+                toRemove.push([key, obj]);
+            } else if (dxWorld !== 0 || dyWorld !== 0) {
+                obj.x = nx;
+                obj.y = ny;
+                obj.draw_x += dxWorld;
+                obj.draw_y += dyWorld;
+                obj.dirty = 1;
+            }
+        }
+
+        for (const [key, obj] of toRemove) {
+            if (obj instanceof Structure) {
+                for (let i = 0; i < this.effects.length; i++) {
+                    const effect = this.effects[i];
+                    if (effect.sack_ptr === null && effect.type === 4 && effect.target_id === obj.id) {
+                        removeEffectAt(this.effects, i);
+                        i--;
+                    }
+                }
+                if (isInn(obj.type_id)) {
+                    this.dropSettings(this.inns, key);
+                }
+                if (isShop(obj.type_id)) {
+                    this.dropSettings(this.shops, key);
+                }
+                if (isPointer(obj.type_id)) {
+                    this.dropSettings(this.pointers, key);
+                }
+                this.objects_by_id.delete(key);
+            } else if (obj instanceof Unit || obj instanceof Backpack) {
+                if (obj.sack_idx !== -1 && obj.sack_idx < this.sacks.length &&
+                    this.sacks[obj.sack_idx].owner_id === obj.id) {
+                    const sack = this.sacks[obj.sack_idx];
+                    for (let j = 0; j < sack.effect_indices.length; j++) {
+                        const effectIndex = sack.effect_indices[j];
+                        if (effectIndex !== 0) {
+                            removeEffectAt(this.effects, effectIndex - 1);
+                        }
+                    }
+                    this.sacks.splice(obj.sack_idx, 1);
+                    for (let i = 0; i < this.sacks.length; i++) {
+                        const owner = this.findObjectById(this.sacks[i].owner_id);
+                        if (owner !== null) {
+                            owner.sack_idx = i;
+                        }
+                    }
+                }
+                if (obj instanceof Unit) {
+                    for (let i = 0; i < this.effects.length; i++) {
+                        const effect = this.effects[i];
+                        if (effect.sack_ptr === null && effect.type === 8 && effect.target_id === obj.id) {
+                            removeEffectAt(this.effects, i);
+                            i--;
+                        }
+                    }
+                }
+                this.objects_by_id.delete(key);
+            }
+        }
+
+        if (dxWorld !== 0 || dyWorld !== 0) {
+            for (const sack of this.sacks) {
+                if (sack.x !== 0 || sack.y !== 0) {
+                    sack.x += dxWorld;
+                    sack.y += dyWorld;
+                }
+            }
+        }
+
+        for (let i = 0; i < this.effects.length; i++) {
+            const eff = this.effects[i];
+            if (eff.sack_ptr !== null) {
+                continue;
+            }
+            if (eff.x !== 0 || eff.y !== 0) {
+                eff.x += left;
+                eff.y += top;
+            }
+            if (eff.type <= 3) {
+                if (eff.x < 8 || eff.x >= newW - 8 || eff.y < 8 || eff.y >= newH - 8) {
+                    removeEffectAt(this.effects, i);
+                    i--;
+                    continue;
+                }
+                for (let s = 0; s < 2 && s < eff.sub_items.length; s++) {
+                    const sx = Math.max(0, Math.min(newW - 1, subW0(eff.sub_items[s]) + left));
+                    const sy = Math.max(0, Math.min(newH - 1, subW1(eff.sub_items[s]) + top));
+                    setSubW0(eff.sub_items[s], sx);
+                    setSubW1(eff.sub_items[s], sy);
+                }
+            }
+        }
+
+        for (let i = 0; i < this.music.length; i++) {
+            const entry = this.music[i];
+            entry.data[0] += left;
+            entry.data[1] += top;
+            if (entry.data[0] < 8 || entry.data[0] >= newW - 8 || entry.data[1] < 8 || entry.data[1] >= newH - 8) {
+                this.music.splice(i, 1);
+                i--;
+            }
+        }
+
+        if (left !== 0 || top !== 0 || newW < oldW || newH < oldH) {
+            for (const list of [this.checks, this.instances]) {
+                for (const item of list) {
+                    for (let p = 0; p < 10; p++) {
+                        const name = fieldString(item.param_names[p]);
+                        if (name === 'Const' || name === '<None>' || name === '') {
+                            continue;
+                        }
+                        if (item.param_types[p] === 5) {
+                            item.values[p] = Math.max(0, Math.min(newW - 1, item.values[p] + left));
+                        } else if (item.param_types[p] === 6) {
+                            item.values[p] = Math.max(0, Math.min(newH - 1, item.values[p] + top));
+                        }
+                    }
+                }
+            }
+        }
+
+        this.updateOccupancyFlags(1);
+        return true;
     }
 
     // MapDataBase::RemoveBackpackAt (editor: 426730)

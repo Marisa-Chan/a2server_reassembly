@@ -94,8 +94,8 @@ export class MiniMap {
             // Half size: the mean of four pixels, from the bottom row up.
             const quarter = makeRgb16(0x3f, 0x3f, 0x3f);
             for (let y = 0; y < outH; y++) {
-                const row0 = (outH * 2 - 2 - 2 * y) * (outW * 2);
-                const row1 = row0 + outW * 2;
+                const row0 = (visH - 2 - 2 * y) * visW;
+                const row1 = row0 + visW;
                 for (let x = 0; x < outW; x++) {
                     out[y * outW + x] = (((tmp[row1 + 2 * x + 1] >> 2) & quarter) + ((tmp[row0 + 2 * x + 1] >> 2) & quarter) +
                         ((tmp[row0 + 2 * x] >> 2) & quarter) + ((tmp[row1 + 2 * x] >> 2) & quarter)) & 0xffff;

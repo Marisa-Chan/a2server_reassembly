@@ -5,6 +5,7 @@
 // its dialog and resolves with what OK gives; what that writes into the map is elsewhere (the
 // handlers of tools.js). The texts are the dialogs' own, from rom2me.rc.
 import { DiplomacyDialog, fieldString } from './tools.js';
+import { MIN_MAP_DIM, MAX_MAP_DIM } from './model.js';
 
 const element = (id) => document.getElementById(id);
 
@@ -125,6 +126,150 @@ export async function mapSettingsDialog(map) {
         author: element('map-author').value,
         recPlayers: Number(element('map-rec-players').value),
     };
+}
+
+// Change map size dialog: add (positive) or crop (negative) rows/columns on any side of the
+// map within MIN_MAP_DIM..MAX_MAP_DIM total (1..240 playable + 16-tile border). Null on cancel.
+export async function resizeMapDialog(map) {
+    const topEl = element('resize-top');
+    const bottomEl = element('resize-bottom');
+    const leftEl = element('resize-left');
+    const rightEl = element('resize-right');
+    const terrainEl = element('resize-terrain');
+    const edgeHeightEl = element('resize-edge-height');
+    const heightEl = element('resize-height');
+    const nowEl = element('resize-size-now');
+    const nextEl = element('resize-size-next');
+    const summaryEl = element('resize-summary');
+    const warningEl = element('resize-warning');
+    const okBtn = element('resize-ok');
+
+    const playW = Math.max(0, map.width - 16);
+    const playH = Math.max(0, map.height - 16);
+
+    const parseSide = (input) => {
+        const trimmed = input.value.trim();
+        if (trimmed === '' || trimmed === '-') {
+            return NaN;
+        }
+        const n = Number(trimmed);
+        return Number.isInteger(n) ? n : NaN;
+    };
+
+    const formatCropped = (cropped) => {
+        const parts = [];
+        const push = (n, singular, plural) => {
+            if (n > 0) {
+                parts.push(n + ' ' + (n === 1 ? singular : plural));
+            }
+        };
+        push(cropped.units, 'unit', 'units');
+        push(cropped.structures, 'structure', 'structures');
+        push(cropped.backpacks, 'backpack', 'backpacks');
+        push(cropped.effects, 'tile effect', 'tile effects');
+        push(cropped.music, 'music region', 'music regions');
+        return 'Will remove ' + parts.join(', ') + ' outside the new playable area (undoable with Ctrl+Z).';
+    };
+
+    const update = () => {
+        const top = parseSide(topEl);
+        const bottom = parseSide(bottomEl);
+        const left = parseSide(leftEl);
+        const right = parseSide(rightEl);
+        nowEl.textContent = playW + ' \u00d7 ' + playH;
+
+        if (Number.isNaN(top) || Number.isNaN(bottom) || Number.isNaN(left) || Number.isNaN(right)) {
+            nextEl.textContent = '\u2014';
+            summaryEl.textContent = 'Enter whole tile counts (positive to add, negative to crop).';
+            summaryEl.classList.add('error');
+            warningEl.hidden = true;
+            terrainEl.disabled = true;
+            edgeHeightEl.disabled = true;
+            heightEl.disabled = true;
+            okBtn.disabled = true;
+            return;
+        }
+
+        const hasAdded = top > 0 || bottom > 0 || left > 0 || right > 0;
+        terrainEl.disabled = !hasAdded;
+        edgeHeightEl.disabled = !hasAdded;
+        heightEl.disabled = !hasAdded || edgeHeightEl.checked;
+
+        const newW = map.width + left + right;
+        const newH = map.height + top + bottom;
+        const newPlayW = newW - 16;
+        const newPlayH = newH - 16;
+        const anyDelta = top !== 0 || bottom !== 0 || left !== 0 || right !== 0;
+        nextEl.textContent = '\u2192 ' + Math.max(0, newPlayW) + ' \u00d7 ' + Math.max(0, newPlayH);
+
+        if (newW < MIN_MAP_DIM || newH < MIN_MAP_DIM) {
+            summaryEl.textContent = 'Playable size must be at least 1 \u00d7 1.';
+            summaryEl.classList.add('error');
+            warningEl.hidden = true;
+            okBtn.disabled = true;
+        } else if (newW > MAX_MAP_DIM || newH > MAX_MAP_DIM) {
+            summaryEl.textContent = 'Exceeds maximum playable size (240 \u00d7 240).';
+            summaryEl.classList.add('error');
+            warningEl.hidden = true;
+            okBtn.disabled = true;
+        } else if (!anyDelta) {
+            summaryEl.textContent = 'Enter positive numbers to add or negative numbers to crop.';
+            summaryEl.classList.remove('error');
+            warningEl.hidden = true;
+            okBtn.disabled = true;
+        } else {
+            summaryEl.textContent = 'Total with border: ' + newW + ' \u00d7 ' + newH + ' (' + MIN_MAP_DIM + '\u2013' +
+                MAX_MAP_DIM + ').';
+            summaryEl.classList.remove('error');
+            const cropped = map.countCroppedAfterResize(top, bottom, left, right);
+            if (cropped.total > 0) {
+                warningEl.textContent = formatCropped(cropped);
+                warningEl.hidden = false;
+            } else {
+                warningEl.hidden = true;
+            }
+            okBtn.disabled = false;
+        }
+    };
+
+    const inputs = [topEl, bottomEl, leftEl, rightEl, edgeHeightEl, heightEl];
+    for (const input of inputs) {
+        input.addEventListener('input', update);
+        input.addEventListener('change', update);
+    }
+
+    const result = await runDialog(element('dlg-resize'), () => {
+        topEl.value = '0';
+        bottomEl.value = '0';
+        leftEl.value = '0';
+        rightEl.value = '0';
+        terrainEl.value = 'edge';
+        edgeHeightEl.checked = true;
+        heightEl.value = '64';
+        update();
+    });
+
+    for (const input of inputs) {
+        input.removeEventListener('input', update);
+        input.removeEventListener('change', update);
+    }
+
+    if (result !== 'ok') {
+        return null;
+    }
+    const deltaTop = parseSide(topEl);
+    const deltaBottom = parseSide(bottomEl);
+    const deltaLeft = parseSide(leftEl);
+    const deltaRight = parseSide(rightEl);
+    if (Number.isNaN(deltaTop) || Number.isNaN(deltaBottom) || Number.isNaN(deltaLeft) || Number.isNaN(deltaRight) ||
+        (deltaTop === 0 && deltaBottom === 0 && deltaLeft === 0 && deltaRight === 0) ||
+        map.width + deltaLeft + deltaRight < MIN_MAP_DIM || map.width + deltaLeft + deltaRight > MAX_MAP_DIM ||
+        map.height + deltaTop + deltaBottom < MIN_MAP_DIM || map.height + deltaTop + deltaBottom > MAX_MAP_DIM) {
+        return null;
+    }
+    const fillTile = terrainEl.value === 'edge' ? null : NEW_MAP_TERRAINS[Number(terrainEl.value)][1];
+    const fillHeight = edgeHeightEl.checked ? null : Math.max(0, Math.min(126, Math.trunc(Number(heightEl.value))));
+    return { deltaTop, deltaBottom, deltaLeft, deltaRight, fillTile, fillHeight };
 }
 
 // CPlayersDlg: the fields of the active player, the list, and the buttons, on the dialog
