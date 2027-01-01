@@ -168,6 +168,7 @@ Item* __cdecl RollItemInPriceRange(std::string category, int32_t min_price, int3
 void __cdecl RollItemDataId(std::vector<WorldEquip>* table, int32_t* shape_id, int32_t* material_id, int32_t* item_data_id, int32_t min_id); // 5498b8 (client: 52dcaf)
 
 void __stdcall ShowRoleKeyDialog(const char* str); // 41d723 (client: 41efa5)
+bool ExtractCampaignEventDialog(uint32_t event_id, std::string& out_title, std::vector<std::string>& out_chat_lines, bool* out_is_npc = nullptr);
 
 struct ScenarioLocation;
 

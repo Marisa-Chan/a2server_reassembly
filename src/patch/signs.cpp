@@ -220,6 +220,10 @@ void FreeSigns() {
     s_active_body.clear();
 }
 
+bool IsSignEvent(int32_t event_id) {
+    return s_signs.find(event_id) != s_signs.end();
+}
+
 bool ShowSignDialog(MainWindow* wnd, int32_t event_id) {
     auto it = s_signs.find(event_id);
     if (it == s_signs.end()) {

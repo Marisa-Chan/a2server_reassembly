@@ -30,6 +30,9 @@ void LoadSigns();
 // Release loaded sign entries at shutdown.
 void FreeSigns();
 
+// Check whether event_id exists in signs.txt.
+bool IsSignEvent(int32_t event_id);
+
 // If event_id exists in signs.txt, show it in a scrollable VisMessageBoxWithList
 // popup and return true. Otherwise return false so the caller can fall back.
 bool ShowSignDialog(MainWindow* wnd, int32_t event_id);

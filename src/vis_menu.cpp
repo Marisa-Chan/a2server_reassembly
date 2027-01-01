@@ -494,8 +494,138 @@ void QuestObjectivesHeaderDialogVisualObject::OnCreate() {
     int32_t rh = this->rect.Height();
     int32_t rw = this->rect.Width();
 
-    Rect cr(rw / 2 - 48, rh - 60, rw / 2 + 48, rh - 36);
-    this->AddChild(new VisButton(4, cr, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "")); //accept
+    const bool has_campaign_dialogs = ActiveCampaign().client_synced &&
+        !ActiveCampaign().client_is_city &&
+        !ActiveCampaign().client_mission_dialogs.empty();
+    if (has_campaign_dialogs) {
+        const char* dlg_label = tangar_locale::GetSettingsString("mission_dialogs", "Mission dialogs");
+        Rect dr(rw / 2 - 180, rh - 60, rw / 2 - 10, rh - 36);
+        this->AddChild(new VisButton(10, dr, dlg_label, g_font1, nullptr, 0x448, 0, ""));
+        Rect cr(rw / 2 + 10, rh - 60, rw / 2 + 130, rh - 36);
+        this->AddChild(new VisButton(4, cr, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "")); //accept
+    } else {
+        Rect cr(rw / 2 - 48, rh - 60, rw / 2 + 48, rh - 36);
+        this->AddChild(new VisButton(4, cr, txt_dialogs.GetLine(0), g_font1, nullptr, 0x445, 0, "")); //accept
+    }
+}
+
+int32_t QuestObjectivesHeaderDialogVisualObject::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
+    if (msg == 0x448) {
+        VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
+        GetMainWindow()->PostMessage(MAIN_MSG_SHOW_MISSION_DIALOGS, 0, 0);
+        return 1;
+    }
+    return VisMessageBoxWithList::MsgProc(msg, wparam, lparam);
+}
+
+VisMissionDialogs::VisMissionDialogs(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b)
+: VisWindow(_id, l, t, r, b, nullptr) {
+    this->page = 0;
+}
+
+VisMissionDialogs::~VisMissionDialogs() {
+}
+
+void VisMissionDialogs::OnCreate() {
+    VisWindow::UpdateWinRect();
+    this->RebuildPage();
+}
+
+void VisMissionDialogs::RebuildPage() {
+    this->RemoveAllChilds();
+    this->cursor_over_obj_last = nullptr;
+    this->cursor_over_obj = nullptr;
+    this->last_focus_obj = nullptr;
+    this->focus_obj = nullptr;
+
+    const auto& dialogs = ActiveCampaign().client_mission_dialogs;
+    const int32_t per_page = 8;
+    int32_t total = IntSize(dialogs);
+    int32_t total_pages = (total > 0) ? ((total + per_page - 1) / per_page) : 1;
+    if (this->page < 0) {
+        this->page = 0;
+    }
+    if (this->page >= total_pages) {
+        this->page = total_pages - 1;
+    }
+
+    int32_t rw = this->rect.Width();
+    int32_t rh = this->rect.Height();
+
+    const char* title = tangar_locale::GetSettingsString("mission_dialogs", "Mission dialogs");
+    this->AddChild(new VisLabel(1, 32, 22, rw - 32, 46, title, g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER));
+
+    int32_t start = this->page * per_page;
+    int32_t end = (std::min)(start + per_page, total);
+    int32_t y = 56;
+    for (int32_t i = start; i < end; i++) {
+        const CampaignMissionDialogEntry& entry = dialogs[i];
+        std::string caption = entry.unread ? ("(!) " + entry.title) : entry.title;
+        uint16_t* clr = entry.unread ? p_clrsh_Gold : nullptr;
+        Rect br(36, y, rw - 36, y + 26);
+        this->AddChild(new VisButton(100 + i, br, caption.c_str(), g_font1, clr, 0x5000 + i, 0, ""));
+        y += 30;
+    }
+
+    int32_t btn_y = rh - 54;
+    if (total_pages > 1) {
+        VisButton* prev_btn = new VisButton(2, Rect(36, btn_y, 84, btn_y + 24), "<", g_font1, nullptr, 0x4F01, 0, "");
+        if (this->page <= 0) {
+            prev_btn->ChangeFlags(FLAG_ENABLED, false);
+        }
+        this->AddChild(prev_btn);
+
+        VisButton* next_btn = new VisButton(3, Rect(rw - 84, btn_y, rw - 36, btn_y + 24), ">", g_font1, nullptr, 0x4F02, 0, "");
+        if (this->page >= total_pages - 1) {
+            next_btn->ChangeFlags(FLAG_ENABLED, false);
+        }
+        this->AddChild(next_btn);
+    }
+
+    Rect close_rc(rw / 2 - 56, btn_y, rw / 2 + 56, btn_y + 24);
+    VisButton* close_btn = new VisButton(4, close_rc, txt_dialogs.GetLine(0), g_font1, nullptr, 0x4F00, 0, "");
+    close_btn->ChangeFlags(FLAG_DEFAULT_BUTTON, true);
+    this->AddChild(close_btn);
+    this->Redraw();
+}
+
+int32_t VisMissionDialogs::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
+    if (msg == 0x4F00) {
+        VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
+        return 1;
+    }
+    if (msg == 0x4F01) {
+        if (this->page > 0) {
+            this->page--;
+            this->RebuildPage();
+        }
+        return 1;
+    }
+    if (msg == 0x4F02) {
+        this->page++;
+        this->RebuildPage();
+        return 1;
+    }
+    if (msg >= 0x5000 && msg < 0x5800) {
+        int32_t idx = static_cast<int32_t>(msg - 0x5000);
+        auto& dialogs = ActiveCampaign().client_mission_dialogs;
+        if (idx >= 0 && idx < IntSize(dialogs)) {
+            uint32_t ev_id = dialogs[idx].event_id;
+            dialogs[idx].unread = false;
+            VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
+            GetMainWindow()->PostMessage(MAIN_MSG_OPEN_MISSION_DIALOG, ev_id, 0);
+            return 1;
+        }
+        return 1;
+    }
+    return VisWindow::MsgProc(msg, wparam, lparam);
+}
+
+int32_t VisMissionDialogs::OnKeyDown(uint32_t wparam) {
+    if (wparam == VK_ESCAPE) {
+        return VisScreen::MsgProc(VIS_MSG_CLOSE_SCREEN, 0, 0);
+    }
+    return VisWindow::OnKeyDown(wparam);
 }
 
 

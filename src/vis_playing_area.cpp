@@ -5070,7 +5070,10 @@ void VisPlayingArea::UpdateMapCursor() {
             cursor = g_Cursors[CURSOR_ARROW0];
         } else if (g_mousept.GetY() < g_ScreenSize.bottom - 2) {
             if (screen_rect.PtInRect(mouse_pt)) {
-                if (this->order_mode != ORDER_MODE_NONE) {
+                Rect dlg_icon_rc = this->GetCampaignDialogIconRect();
+                if (!dlg_icon_rc.IsRectEmpty() && dlg_icon_rc.PtInRect(mouse_pt)) {
+                    cursor = g_Cursors[CURSOR_DEFAULT];
+                } else if (this->order_mode != ORDER_MODE_NONE) {
                     switch (this->order_mode) {
                     case ORDER_MODE_ATTACK:
                         cursor = g_Cursors[CURSOR_ATTACK];
@@ -6162,6 +6165,51 @@ void VisPlayingArea::RenderWorldFrame() {
                 g_font1->DrawTextWithShadow(local_rect.right - 86, info_top, time_buf, CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
             }
             info_top += 16;
+        }
+        Rect dlg_icon_rc = this->GetCampaignDialogIconRect();
+        if (!dlg_icon_rc.IsRectEmpty()) {
+            const auto& dialogs = ActiveCampaign().client_mission_dialogs;
+            int32_t unread_count = 0;
+            for (const CampaignMissionDialogEntry& entry : dialogs) {
+                if (entry.unread) {
+                    unread_count++;
+                }
+            }
+            Point mouse_pt(g_mousept.GetX(), g_mousept.GetY());
+            const bool hovered = dlg_icon_rc.PtInRect(mouse_pt) != 0;
+            const uint32_t since_notify = GetTicksMs() - ActiveCampaign().client_last_dialog_notify_ms;
+            const bool pulse = (unread_count > 0 && since_notify < 4000u && ((since_notify / 250u) & 1u) == 0);
+
+            uint32_t bg_clr = hovered ? GetColorRGB(48, 38, 22) : GetColorRGB(24, 20, 14);
+            uint32_t border_clr = (unread_count > 0 || hovered)
+                ? (pulse ? GetColorRGB(255, 240, 128) : GetColorRGB(224, 184, 72))
+                : GetColorRGB(128, 108, 68);
+            info_fill(dlg_icon_rc.left, dlg_icon_rc.top, dlg_icon_rc.right, dlg_icon_rc.bottom, border_clr);
+            info_fill(dlg_icon_rc.left + 2, dlg_icon_rc.top + 2, dlg_icon_rc.right - 2, dlg_icon_rc.bottom - 2, bg_clr);
+
+            if (this->campaign_dialog_icon_sprite == nullptr) {
+                this->campaign_dialog_icon_sprite = new CSprite256("graphics\\interface\\subobj.256");
+                this->campaign_dialog_icon_sprite->ResetPalette(1, 1, 0);
+            }
+            if (this->campaign_dialog_icon_sprite != nullptr) {
+                int32_t frame = (unread_count > 0) ? 0 : 1;
+                int32_t sw = this->campaign_dialog_icon_sprite->GetWidth(frame);
+                int32_t sh = this->campaign_dialog_icon_sprite->GetHeight(frame);
+                if (sw <= 0) {
+                    sw = 24;
+                }
+                if (sh <= 0) {
+                    sh = 24;
+                }
+                int32_t ix = dlg_icon_rc.left + (dlg_icon_rc.Width() - sw) / 2;
+                int32_t iy = dlg_icon_rc.top + (dlg_icon_rc.Height() - sh) / 2;
+                this->campaign_dialog_icon_sprite->Draw(ix, iy, frame, 0, 0);
+            }
+            if (unread_count > 0) {
+                char badge[16];
+                snprintf(badge, sizeof(badge), "%d", unread_count);
+                g_font1->DrawTextWithShadow(dlg_icon_rc.right - 4, dlg_icon_rc.bottom - 14, badge, CGameFont::ALIGN_RIGHT, clrsh_GoldenFizz, 1);
+            }
         }
     }
     if (wnd->sessionMode == SESSION_SINGLEPLAYER && g_ShowNetStats != 0) {
@@ -7584,11 +7632,41 @@ void VisPlayingArea::SendRequestFileChunk(int32_t val) {
     g_Director->net_local.QueuePacketSend(pkt);
 }
 
+Rect VisPlayingArea::GetCampaignDialogIconRect() {
+    MainWindow* wnd = GetMainWindow();
+    if (wnd == nullptr || wnd->dialogsMask != DIALOG_MASK_INGAME) {
+        return Rect(0, 0, 0, 0);
+    }
+    if (!ActiveCampaign().client_synced || ActiveCampaign().client_is_city) {
+        return Rect(0, 0, 0, 0);
+    }
+    if (!tangar_cfg::mission_dialogs || ActiveCampaign().client_mission_dialogs.empty()) {
+        return Rect(0, 0, 0, 0);
+    }
+    Rect local_rect;
+    this->ClientRectToScreen(&local_rect, this->rect);
+    int32_t info_top = local_rect.top + 16;
+    if (tangar_cfg::r_fps) {
+        info_top += 16;
+    }
+    if (tangar_cfg::r_time) {
+        info_top += 16;
+    }
+    int32_t top = info_top + 6;
+    int32_t right = local_rect.right - 12;
+    return Rect(right - 36, top, right, top + 36);
+}
+
 // 40c510 (client: 40c597)
 int32_t VisPlayingArea::OnLButtonDown(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
         return 0;
+    }
+    Rect dlg_icon_rc = this->GetCampaignDialogIconRect();
+    if (!dlg_icon_rc.IsRectEmpty() && dlg_icon_rc.PtInRect(pos)) {
+        this->campaign_dialog_icon_pressed = 1;
+        return 1;
     }
     if (g_mousept.GetSelectState() == 0 && this->scenario != nullptr) {
         wnd->UpdateMapRect();
@@ -8433,7 +8511,29 @@ int32_t VisPlayingArea::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam
 int32_t VisPlayingArea::OnLButtonUp(uint32_t wparam, Point pos) {
     MainWindow* wnd = GetMainWindow();
     if (wnd->dialogsMask != DIALOG_MASK_INGAME) {
+        this->campaign_dialog_icon_pressed = 0;
         return 0;
+    }
+    if (this->campaign_dialog_icon_pressed != 0) {
+        this->campaign_dialog_icon_pressed = 0;
+        Rect dlg_icon_rc = this->GetCampaignDialogIconRect();
+        if (!dlg_icon_rc.IsRectEmpty() && dlg_icon_rc.PtInRect(pos)) {
+            const auto& dialogs = ActiveCampaign().client_mission_dialogs;
+            int32_t unread_count = 0;
+            uint32_t single_unread_id = 0;
+            for (const CampaignMissionDialogEntry& entry : dialogs) {
+                if (entry.unread) {
+                    unread_count++;
+                    single_unread_id = entry.event_id;
+                }
+            }
+            if (unread_count == 1) {
+                wnd->PostMessage(MAIN_MSG_OPEN_MISSION_DIALOG, single_unread_id, 0);
+            } else {
+                wnd->PostMessage(MAIN_MSG_SHOW_MISSION_DIALOGS, 0, 0);
+            }
+        }
+        return 1;
     }
     if (g_mousept.GetSelectState() != 0) {
         g_mousept.ResetStates();
@@ -8522,6 +8622,8 @@ void VisPlayingArea::LoadScenario(const char* name) {
 
 // 403395 (client: 403418)
 VisPlayingArea::~VisPlayingArea() {
+    delete this->campaign_dialog_icon_sprite;
+    this->campaign_dialog_icon_sprite = nullptr;
     delete this->scratch_tile;
     this->FreeTileGrids();
     delete this->scenario;

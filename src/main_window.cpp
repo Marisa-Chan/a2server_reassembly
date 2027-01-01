@@ -3158,6 +3158,26 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
         }
         break;
 
+    case MAIN_MSG_SHOW_MISSION_DIALOGS:
+        if (this->dialogsMask == DIALOG_MASK_INGAME && ActiveCampaign().client_synced && !ActiveCampaign().client_is_city && !ActiveCampaign().client_mission_dialogs.empty()) {
+            this->PopUpScreen(new VisMissionDialogs(1, 0, 0, 488, 424));
+        }
+        break;
+
+    case MAIN_MSG_OPEN_MISSION_DIALOG:
+        if (this->dialogsMask == DIALOG_MASK_INGAME) {
+            uint32_t ev_id = static_cast<uint32_t>(wParam);
+            for (CampaignMissionDialogEntry& entry : ActiveCampaign().client_mission_dialogs) {
+                if (entry.event_id == ev_id) {
+                    entry.unread = false;
+                    break;
+                }
+            }
+            std::string key = StrFormat("event%u", ev_id);
+            ShowRoleKeyDialog(key.c_str());
+        }
+        break;
+
     case MAIN_MSG_SHOW_GAME_OPTIONS: {
         int32_t win_h = (g_ScreenSize.bottom >= 488) ? 488 : 424;
         if (this->dialogsMask == DIALOG_MASK_INGAME) {
@@ -3431,6 +3451,71 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 g_SfxArray[sfx_id::victory]->Play(g_SoundSettings.sfx_pos, 0, 0, 220);
             }
             this->vis_map_context->msglog.Add(txt_patch.GetLine(97), clr_log_sblack, 30000);
+        } else if (ActiveCampaign().client_synced && !ActiveCampaign().client_is_city) {
+            // Sign posts always keep their original immediate popup behavior.
+            if (this->sessionMode != SESSION_LOCAL_BATTLE && (this->dialogsMask & DIALOG_MASK_POPUP) == 0 &&
+                tangar_signs::ShowSignDialog(this, this->last_event_id)) {
+                break;
+            }
+            if (this->sessionMode != SESSION_LOCAL_BATTLE && (this->dialogsMask & DIALOG_MASK_POPUP) != 0 &&
+                tangar_signs::IsSignEvent(this->last_event_id)) {
+                g_DeferredEventIds.push_back(this->last_event_id);
+                break;
+            }
+
+            // Co-op campaign mission dialogs are non-blocking: record in the inbox,
+            // echo lines to text chat the first time, and notify via the HUD icon.
+            // Campaign road signs (events without `npc=` in mission*.txt) keep their immediate popup.
+            this->SyncCampaignMissionText();
+            std::string dlg_title;
+            std::vector<std::string> chat_lines;
+            bool is_npc_dialog = false;
+            if (ExtractCampaignEventDialog(this->last_event_id, dlg_title, chat_lines, &is_npc_dialog)) {
+                if (!is_npc_dialog) {
+                    if ((this->dialogsMask & DIALOG_MASK_POPUP) == 0) {
+                        std::string local_850 = StrFormat("event%d", this->last_event_id);
+                        ShowRoleKeyDialog(local_850.c_str());
+                    } else {
+                        g_DeferredEventIds.push_back(this->last_event_id);
+                    }
+                    break;
+                }
+
+                CampaignRuntime& rt = ActiveCampaign();
+                int32_t existing_idx = -1;
+                for (int32_t i = 0; i < IntSize(rt.client_mission_dialogs); i++) {
+                    if (rt.client_mission_dialogs[i].event_id == this->last_event_id) {
+                        existing_idx = i;
+                        break;
+                    }
+                }
+
+                const bool is_first_time = (existing_idx < 0);
+                if (is_first_time) {
+                    CampaignMissionDialogEntry entry;
+                    entry.event_id = this->last_event_id;
+                    entry.title = dlg_title;
+                    entry.unread = true;
+                    rt.client_mission_dialogs.insert(rt.client_mission_dialogs.begin(), std::move(entry));
+                } else {
+                    CampaignMissionDialogEntry entry = std::move(rt.client_mission_dialogs[existing_idx]);
+                    rt.client_mission_dialogs.erase(rt.client_mission_dialogs.begin() + existing_idx);
+                    entry.title = dlg_title;
+                    entry.unread = true;
+                    rt.client_mission_dialogs.insert(rt.client_mission_dialogs.begin(), std::move(entry));
+                }
+
+                rt.client_last_dialog_notify_ms = GetTicksMs();
+
+                if (tangar_cfg::mission_dialogs) {
+                    if (is_first_time && this->vis_map_context != nullptr) {
+                        for (const std::string& line : chat_lines) {
+                            this->vis_map_context->msglog.Add(line.c_str(), clrsh_GoldenFizz, 15000);
+                        }
+                    }
+                    g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);
+                }
+            }
         } else if ((this->dialogsMask & DIALOG_MASK_POPUP) == 0) {
             if (this->sessionMode != SESSION_LOCAL_BATTLE && tangar_signs::ShowSignDialog(this, this->last_event_id)) {
                 break;
@@ -5228,11 +5313,21 @@ void MainWindow::SyncCampaignMissionText() {
             ReadFileToString(tangar_locale::town, &g_MissionText);
             rt.client_loaded_mission_text_id = -1;
         }
+        if (rt.client_dialogs_mission_id != 0) {
+            rt.client_mission_dialogs.clear();
+            rt.client_last_dialog_notify_ms = 0;
+            rt.client_dialogs_mission_id = 0;
+        }
         return;
     }
 
     if (rt.client_current_kind == 1 && rt.client_current_id > 0 &&
         rt.client_loaded_mission_text_id != rt.client_current_id) {
+        if (rt.client_dialogs_mission_id != rt.client_current_id) {
+            rt.client_mission_dialogs.clear();
+            rt.client_last_dialog_notify_ms = 0;
+            rt.client_dialogs_mission_id = rt.client_current_id;
+        }
         char buf[128];
         snprintf(buf, sizeof(buf), tangar_locale::mission_fmt, rt.client_current_id);
         ReadFileToString(buf, &g_MissionText);

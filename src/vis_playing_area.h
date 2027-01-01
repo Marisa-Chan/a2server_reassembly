@@ -384,10 +384,13 @@ public:
     std::vector<int32_t> hat_score_list; // client 0x4a24 — parallel scores (signed), sorted descending
 
     void CloseHatOverlays(); // split from server: none (client: 40dac9) - client-only helper wrapping Allods2.exe + 417902: closes shop/tavern/popup/1200 overlays
+    Rect GetCampaignDialogIconRect();
     int32_t ambient_view_x; //unk type
     int32_t ambient_view_y; //unk type
     int32_t ambient_sound_deadline; //unk type
     int32_t gap_0x49c4; //unk type
+    CSprite256* campaign_dialog_icon_sprite = nullptr;
+    int32_t campaign_dialog_icon_pressed = 0;
 
 };
 

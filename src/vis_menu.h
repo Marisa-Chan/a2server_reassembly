@@ -19,6 +19,21 @@ public:
     QuestObjectivesHeaderDialogVisualObject(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b); // 445173 (client: 447841)
 
     virtual void OnCreate() override; // 4451e1 (client: 4478af)
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override;
+};
+
+class VisMissionDialogs : public VisWindow {
+public:
+    VisMissionDialogs(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b);
+    virtual ~VisMissionDialogs();
+
+    virtual void OnCreate() override;
+    virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override;
+    virtual int32_t OnKeyDown(uint32_t wparam) override;
+
+private:
+    void RebuildPage();
+    int32_t page = 0;
 };
 
 // VTable at 609b88

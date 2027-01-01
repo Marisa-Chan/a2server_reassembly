@@ -178,6 +178,8 @@ enum MainMsg : uint32_t {
     MAIN_MSG_SHOW_MISSION_END        = 0x48e, // mission end message (wParam = result line)
     MAIN_MSG_CAMPAIGN_VICTORY        = 0x48f, // request campaign mission victory from ESC menu
     MAIN_MSG_CAMPAIGN_OPEN_GLOBAL_MAP = 0x490, // open campaign global map from town ESC menu
+    MAIN_MSG_SHOW_MISSION_DIALOGS    = 0x491, // open campaign mission dialogs list popup
+    MAIN_MSG_OPEN_MISSION_DIALOG     = 0x492, // open a single campaign mission dialog (wParam = event_id)
     MAIN_MSG_MUSIC_POSITION          = 0x467, // sound thread: track id + seconds (no WindowProc case in tree)
     MAIN_MSG_HAT_BROWSER_RESULT      = 0x48a, // posted by the hat browser flow (no WindowProc case in tree)
 };

@@ -3942,6 +3942,225 @@ void VisRoleKeyScreen::LoadText() {
     this->is_npc = StrFind(body, "npc") >= 0;
 }
 
+bool ExtractCampaignEventDialog(uint32_t event_id, std::string& out_title, std::vector<std::string>& out_chat_lines, bool* out_is_npc) {
+    out_title.clear();
+    out_chat_lines.clear();
+    if (out_is_npc != nullptr) {
+        *out_is_npc = false;
+    }
+
+    if (g_MissionText.empty()) {
+        return false;
+    }
+
+    std::string lower_text = g_MissionText;
+    StrMakeLower(lower_text);
+    std::string key = StrFormat("#event%u", event_id);
+
+    size_t found = std::string::npos;
+    size_t search_from = 0;
+    while ((found = lower_text.find(key, search_from)) != std::string::npos) {
+        size_t after = found + key.size();
+        bool valid_start = (found == 0 || lower_text[found - 1] == '\n' || lower_text[found - 1] == '\r');
+        bool valid_end = (after >= lower_text.size() || lower_text[after] == '\r' || lower_text[after] == '\n' || lower_text[after] == ' ' || lower_text[after] == '\t');
+        if (valid_start && valid_end) {
+            break;
+        }
+        search_from = found + 1;
+    }
+    if (found == std::string::npos) {
+        return false;
+    }
+
+    size_t body_start = found + key.size();
+    while (body_start < g_MissionText.size() && g_MissionText[body_start] != '\n') {
+        body_start++;
+    }
+    if (body_start < g_MissionText.size() && g_MissionText[body_start] == '\n') {
+        body_start++;
+    }
+    size_t body_end = g_MissionText.find('#', body_start);
+    if (body_end == std::string::npos) {
+        body_end = g_MissionText.size();
+    }
+    std::string body = g_MissionText.substr(body_start, body_end - body_start);
+    if (body.empty()) {
+        return false;
+    }
+    if (out_is_npc != nullptr) {
+        std::string lower_body = body;
+        StrMakeLower(lower_body);
+        *out_is_npc = (StrFind(lower_body, "npc") >= 0);
+    }
+
+    MainWindow* main_wnd = GetMainWindow();
+    uint32_t unit_flags = 0;
+    if (main_wnd != nullptr && main_wnd->vis_map_context != nullptr && main_wnd->vis_map_context->my_unit != nullptr) {
+        unit_flags = main_wnd->vis_map_context->my_unit->unitFlags;
+    }
+
+    auto clean_phrase = [](const std::string& raw) -> std::string {
+        std::string res;
+        res.reserve(raw.size());
+        bool prev_space = true;
+        for (char c : raw) {
+            if (c == '\r' || c == '\n' || c == '\t' || c == ' ') {
+                if (!prev_space) {
+                    res.push_back(' ');
+                    prev_space = true;
+                }
+            } else {
+                res.push_back(c);
+                prev_space = false;
+            }
+        }
+        while (!res.empty() && res.back() == ' ') {
+            res.pop_back();
+        }
+        return res;
+    };
+
+    for (int32_t part_no = 1; part_no <= 64; part_no++) {
+        std::string part_token = StrFormat("part=%d", part_no);
+        bool matched_part = false;
+        size_t p = 0;
+
+        while (p < body.size()) {
+            size_t lt = body.find('<', p);
+            if (lt == std::string::npos) {
+                break;
+            }
+            size_t gt = body.find('>', lt + 1);
+            if (gt == std::string::npos) {
+                break;
+            }
+
+            std::string tag = body.substr(lt + 1, gt - lt - 1);
+            StrMakeLower(tag);
+            p = gt + 1;
+
+            // Exact part=N check (avoid part=1 matching part=10).
+            size_t pt_pos = tag.find(part_token);
+            if (pt_pos == std::string::npos) {
+                continue;
+            }
+            size_t pt_after = pt_pos + part_token.size();
+            if (pt_after < tag.size() && tag[pt_after] >= '0' && tag[pt_after] <= '9') {
+                continue;
+            }
+
+            if ((StrFind(tag, "iamfemale") >= 0 && (unit_flags & 4) == 0) ||
+                (StrFind(tag, "iammale") >= 0 && (unit_flags & 4) != 0) ||
+                (StrFind(tag, "iammage") >= 0 && (unit_flags & 2) == 0) ||
+                (StrFind(tag, "iamfighter") >= 0 && (unit_flags & 2) != 0)) {
+                continue;
+            }
+
+            bool condition_failed = false;
+            if (main_wnd != nullptr && main_wnd->vis_map_context != nullptr) {
+                int32_t scan_pos = 0;
+                while (true) {
+                    std::string tail = StrMid(tag, scan_pos);
+                    int32_t rel = StrFind(tail, "npcalive=");
+                    if (rel == -1) {
+                        break;
+                    }
+                    int32_t unit_id = 0;
+                    std::string num = StrMid(tail, rel + 9, 5);
+                    sscanf(num.c_str(), "%d", &unit_id);
+                    if (main_wnd->vis_map_context->FindUnitByServerId(unit_id) == nullptr) {
+                        condition_failed = true;
+                        break;
+                    }
+                    scan_pos += rel + 9;
+                }
+                if (!condition_failed) {
+                    scan_pos = 0;
+                    while (true) {
+                        std::string tail = StrMid(tag, scan_pos);
+                        int32_t rel = StrFind(tail, "npcdead=");
+                        if (rel == -1) {
+                            break;
+                        }
+                        int32_t unit_id = 0;
+                        std::string num = StrMid(tail, rel + 8, 5);
+                        sscanf(num.c_str(), "%d", &unit_id);
+                        if (main_wnd->vis_map_context->FindUnitByServerId(unit_id) != nullptr) {
+                            condition_failed = true;
+                            break;
+                        }
+                        scan_pos += rel + 8;
+                    }
+                }
+            }
+            if (condition_failed) {
+                continue;
+            }
+
+            size_t line_start = body.find('\n', p);
+            if (line_start == std::string::npos) {
+                break;
+            }
+            line_start++;
+            size_t next_lt = body.find('<', line_start);
+            size_t line_end = (next_lt == std::string::npos) ? body.size() : next_lt;
+            std::string phrase = clean_phrase(body.substr(line_start, line_end - line_start));
+
+            if (!phrase.empty()) {
+                if (out_title.empty()) {
+                    if (phrase.size() > 26) {
+                        out_title = phrase.substr(0, 26) + "...";
+                    } else {
+                        out_title = phrase;
+                    }
+                }
+
+                std::string speaker;
+                int32_t npc_id = 0;
+                int32_t npc_pos = StrFind(tag, "npc=");
+                if (npc_pos >= 0) {
+                    std::string num = StrMid(tag, npc_pos + 4, 5);
+                    sscanf(num.c_str(), "%d", &npc_id);
+                }
+                bool spoken_by_player = (StrFind(tag, "iamfemale") >= 0 || StrFind(tag, "iammale") >= 0 ||
+                                         StrFind(tag, "iammage") >= 0 || StrFind(tag, "iamfighter") >= 0);
+                if (spoken_by_player || (npc_id >= 21 && npc_id <= 23)) {
+                    if (main_wnd != nullptr && main_wnd->vis_map_context != nullptr) {
+                        CUnit* spk_unit = (npc_id >= 21 && npc_id <= 23)
+                            ? main_wnd->vis_map_context->FindOrCreateUnitByServerId(npc_id)
+                            : main_wnd->vis_map_context->my_unit;
+                        if (spk_unit != nullptr && spk_unit->map_player != nullptr && spk_unit->map_player->name[0] != '\0') {
+                            speaker = spk_unit->map_player->name;
+                        } else if (main_wnd->vis_map_context->my_main_unit != nullptr && main_wnd->vis_map_context->my_main_unit->name[0] != '\0') {
+                            speaker = main_wnd->vis_map_context->my_main_unit->name;
+                        }
+                    }
+                } else if (npc_id >= 1 && npc_id <= txt_npcnames.GetCount()) {
+                    const char* npc_name = txt_npcnames.GetLineOrDefault(npc_id - 1, "");
+                    if (npc_name[0] != '\0' && strcmp(npc_name, "-") != 0 && _strnicmp(npc_name, "NPC", 3) != 0) {
+                        speaker = npc_name;
+                    }
+                }
+
+                if (!speaker.empty()) {
+                    out_chat_lines.push_back(speaker + ": " + phrase);
+                } else {
+                    out_chat_lines.push_back(phrase);
+                }
+            }
+
+            matched_part = true;
+            break;
+        }
+
+        if (!matched_part) {
+            break;
+        }
+    }
+
+    return !out_title.empty();
+}
+
 
 // 4e3f60 (client: 4e9340)
 VisRoleKeyScreen::~VisRoleKeyScreen() {

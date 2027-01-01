@@ -56,6 +56,12 @@ struct MissionPlayerSnapshot {
 };
 
 // Per-Director (per-tenant) campaign state and multiplayer mission runtime.
+struct CampaignMissionDialogEntry {
+    uint32_t event_id = 0;
+    std::string title;
+    bool unread = true;
+};
+
 struct CampaignRuntime {
     // Core scenario.dll state (formerly process globals).
     ScenarioState state = {};
@@ -106,6 +112,9 @@ struct CampaignRuntime {
     int32_t client_current_kind = 0;
     int32_t client_current_id = 0;
     int32_t client_loaded_mission_text_id = 0;
+    int32_t client_dialogs_mission_id = 0;
+    std::vector<CampaignMissionDialogEntry> client_mission_dialogs;
+    uint32_t client_last_dialog_notify_ms = 0;
 
     static uint64_t MakeCharKey(uint32_t id1, uint32_t id2) {
         return (static_cast<uint64_t>(id1) << 32) | static_cast<uint64_t>(id2);
@@ -126,6 +135,9 @@ struct CampaignRuntime {
         this->client_current_kind = 0;
         this->client_current_id = 0;
         this->client_loaded_mission_text_id = 0;
+        this->client_dialogs_mission_id = 0;
+        this->client_mission_dialogs.clear();
+        this->client_last_dialog_notify_ms = 0;
     }
 
     void ResetMissionRuntime() {
