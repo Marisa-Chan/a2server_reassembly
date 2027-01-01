@@ -1529,6 +1529,22 @@ void ScanPresenceGrid::DetectWatchedUnit(Unit* unit) {
         this->num_detected++;
         this->unwatched_active_detections++;
     }
+#ifndef A2CLIENT
+    // A2SERVER_PATCH deviation: keep guard/defend groups awake while a member is still
+    // walking back to its anchor. In vanilla, monsters lured away from home (e.g. to a
+    // shop or inn, where the player is phased out) freeze as soon as they leave the
+    // watched 5x5 sector block around the player and wait there for the next visitor.
+    else if (unit->pOwner != nullptr && unit->pOwner->is_ai && unit->ai_state != nullptr &&
+             unit->hp > 0 && unit->exec_state != Unit::EXEC_DEAD) {
+        uint8_t order = unit->group->order_state->order;
+        PosYX anchor = unit->ai_state->anchor_pos;
+        if ((order == GroupOrderState::ORDER_DEFEND || order == GroupOrderState::ORDER_GUARD) &&
+                anchor.val != 0 && unit->position->GetYX() != anchor) {
+            unit->group->order_state->presence_detected = 1;
+            this->num_detected++;
+        }
+    }
+#endif
 }
 
 // 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
