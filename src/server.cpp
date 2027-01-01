@@ -10251,6 +10251,26 @@ void Server::HandleCampaignVictory(Player* requester) {
     }
 
 #ifndef A2CLIENT
+    if (rt.owner_login.empty()) {
+        Player* owner_candidate = nullptr;
+        if (requester != nullptr && requester->is_ai == 0 && !requester->login.empty() &&
+            (requester->flags & 0xFF000000u) != GMF_ANY) {
+            owner_candidate = requester;
+        } else if (g_Director->players != nullptr) {
+            for (Player* p : g_Director->players->list) {
+                if (p != nullptr && p->is_ai == 0 && !p->login.empty() &&
+                    (p->flags & 0xFF000000u) != GMF_ANY) {
+                    owner_candidate = p;
+                    break;
+                }
+            }
+        }
+        if (owner_candidate != nullptr) {
+            rt.owner_login = owner_candidate->login;
+            tangar_hat::NetCmdCampaignClaimOwner(rt.campaign_id, rt.owner_login);
+            LogMessage("[campaign] Campaign owner claimed on mission victory by: " + owner_candidate->name);
+        }
+    }
     tangar_hat::NetCmdCampaignSetInMission(false);
     tangar_hat::NetCmdCampaignSave(campaign_status, true);
 #endif
@@ -10300,17 +10320,31 @@ void Server::HandleCampaignStartNew(Player* requester) {
         }
     };
 
-    bool is_allowed = (requester == nullptr) || this->IsCampaignMainPlayer(requester);
+    bool is_admin = (requester == nullptr);
 #ifndef A2CLIENT
-    if (!is_allowed && requester != nullptr && requester->is_ai == 0) {
+    if (!is_admin && requester != nullptr && requester->is_ai == 0) {
         if ((requester->flags & 0xFF000000u) == GMF_ANY || tangar_ctl::IsFullRightsOverride()) {
-            is_allowed = true;
+            is_admin = true;
         }
     }
 #endif
-    if (!is_allowed) {
-        reply("Only the main player or an admin can start a new campaign.");
-        return;
+
+    // Protect active in-progress campaigns (at least 1 completed mission, not yet finished,
+    // and last mission completed within the last 7 days): only the original creator or an admin can reset.
+    if (!is_admin && requester != nullptr) {
+        constexpr int64_t kCampaignProtectionWindowSec = 7LL * 24 * 60 * 60;
+        uint32_t completed_missions = rt.CountCompletedMissions();
+        bool is_finished = (rt.state.completedLocationFlags[110] != 0);
+        int64_t now_sec = static_cast<int64_t>(std::time(nullptr));
+        bool recently_active = (rt.last_activity_at > 0 && now_sec >= rt.last_activity_at &&
+                                (now_sec - rt.last_activity_at) < kCampaignProtectionWindowSec);
+        if (completed_missions > 0 && !is_finished && recently_active) {
+            bool is_owner = (!rt.owner_login.empty() && StrCompareNoCase(requester->login, rt.owner_login) == 0);
+            if (!is_owner) {
+                reply("This campaign is in progress, it can only be reset by the player who started it (or after a week of inactivity).");
+                return;
+            }
+        }
     }
 
     // Require a 2nd confirmation within 30 seconds for in-game callers to prevent accidental wipes.

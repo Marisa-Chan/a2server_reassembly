@@ -1181,8 +1181,10 @@ bool CLCMD_SendServerList(Client* conn)
                 CampaignRecord rec;
                 if (Campaign_LoadOrCreateActive(srv->Number, rec)) {
                     srv->ActiveCampaignId = rec.id;
+                    srv->ActiveCampaignCompletedMissions = Campaign_CountCompletedMissions(rec.scenario_blob);
                 }
             }
+            srv_name = Format("%s [%u]", srv_name.c_str(), srv->ActiveCampaignCompletedMissions);
             const bool eligible = (selected_campaign_id == 0 ||
                                    (srv->ActiveCampaignId != 0 && srv->ActiveCampaignId == selected_campaign_id));
             list += Format("|%s|1.02|%s|%ux%u|%u|%u|%s:%u|%u\n", srv_name.c_str(),
@@ -1758,6 +1760,7 @@ bool CL_EnterServer(Client* conn, ByteStream& pack)
                 CampaignRecord rec;
                 if (Campaign_LoadOrCreateActive(srv->Number, rec)) {
                     srv->ActiveCampaignId = rec.id;
+                    srv->ActiveCampaignCompletedMissions = Campaign_CountCompletedMissions(rec.scenario_blob);
                 }
             }
 

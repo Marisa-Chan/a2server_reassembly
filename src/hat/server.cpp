@@ -639,7 +639,8 @@ bool SV_Control(ServerConnection* conn, ByteStream& pack)
             CampaignRecord rec;
             if (Campaign_LoadOrCreateActive(conn->Parent->Number, rec)) {
                 conn->Parent->ActiveCampaignId = rec.id;
-                SLCMD_CampaignState(conn->Parent, rec.id, rec.current_town_id, rec.scenario_blob);
+                conn->Parent->ActiveCampaignCompletedMissions = Campaign_CountCompletedMissions(rec.scenario_blob);
+                SLCMD_CampaignState(conn->Parent, rec);
             }
             return true;
         }
@@ -660,10 +661,16 @@ bool SV_Control(ServerConnection* conn, ByteStream& pack)
                 inner.GetData(rec.scenario_blob.data(), blob_len);
             }
             Campaign_SaveState(rec);
+            if (conn->Parent->ActiveCampaignId == campaign_id) {
+                conn->Parent->ActiveCampaignCompletedMissions = Campaign_CountCompletedMissions(rec.scenario_blob);
+            }
 
             uint32_t char_count = 0;
             inner >> char_count;
             if (inner && char_count <= 32) {
+                const uint32_t camp_hat_id = (conn->Parent->HatId >= 0)
+                    ? static_cast<uint32_t>(conn->Parent->HatId)
+                    : Config::HatIDCampaign;
                 for (uint32_t i = 0; i < char_count; i++) {
                     std::string ch_login;
                     uint32_t ch_id1 = 0, ch_id2 = 0, ch_len = 0;
@@ -671,9 +678,31 @@ bool SV_Control(ServerConnection* conn, ByteStream& pack)
                     if (!inner || ch_len == 0 || ch_len > 0x10000) {
                         break;
                     }
-                    std::vector<char> ch_buf(ch_len);
-                    inner.GetData(reinterpret_cast<uint8_t*>(ch_buf.data()), ch_len);
-                    Login_SetCharacter(ch_login, ch_id1, ch_id2, ch_len, ch_buf.data(), "", conn->Parent->Number);
+                    std::vector<uint8_t> ch_buf(ch_len);
+                    inner.GetData(ch_buf.data(), ch_len);
+                    if (Campaign_IsCharacterArchivedOrDeleted(ch_login, ch_id1, ch_id2, campaign_id)) {
+                        continue;
+                    }
+
+                    ByteStream ibs;
+                    ibs.SetAllData(ch_buf.data(), ch_len);
+                    CCharacter chr;
+                    if (!chr.LoadFromStream(ibs)) {
+                        Printf(LOG_Error, "[campaign] Failed to parse batch-saved character for login \"%s\" (%u,%u).\n",
+                               ch_login.c_str(), ch_id1, ch_id2);
+                        continue;
+                    }
+                    chr.HatId = camp_hat_id;
+
+                    ByteStream obs;
+                    if (!chr.SaveToStream(obs)) {
+                        Printf(LOG_Error, "[campaign] Failed to serialize batch-saved character \"%s\" for login \"%s\".\n",
+                               chr.Nick.c_str(), ch_login.c_str());
+                        continue;
+                    }
+                    std::vector<uint8_t>& obsb = obs.GetBuffer();
+                    Login_SetCharacter(ch_login, ch_id1, ch_id2, static_cast<uint32_t>(obsb.size()),
+                                       reinterpret_cast<char*>(obsb.data()), chr.Nick, conn->Parent->Number);
                 }
             }
             return true;
@@ -691,8 +720,19 @@ bool SV_Control(ServerConnection* conn, ByteStream& pack)
             CampaignRecord rec;
             if (Campaign_ResetActive(conn->Parent->Number, archive_status, rec)) {
                 conn->Parent->ActiveCampaignId = rec.id;
+                conn->Parent->ActiveCampaignCompletedMissions = Campaign_CountCompletedMissions(rec.scenario_blob);
                 conn->Parent->CampaignInMission = false;
-                SLCMD_CampaignState(conn->Parent, rec.id, rec.current_town_id, rec.scenario_blob);
+                SLCMD_CampaignState(conn->Parent, rec);
+            }
+            return true;
+        }
+        case 0x24: { // campaign_claim_owner
+            uint8_t cmd = 0;
+            uint32_t campaign_id = 0;
+            std::string owner_login;
+            inner >> cmd >> campaign_id >> owner_login;
+            if (inner && campaign_id != 0 && !owner_login.empty()) {
+                Campaign_ClaimOwnerIfEmpty(campaign_id, owner_login);
             }
             return true;
         }
@@ -967,15 +1007,17 @@ bool SLCMD_MutePlayer(HatServer* srv, std::string login, uint32_t unmutedate)
     return SV_SendControl(srv, msgP);
 }
 
-bool SLCMD_CampaignState(HatServer* srv, uint32_t campaign_id, int32_t current_town_id, const std::vector<uint8_t>& scenario_blob)
+bool SLCMD_CampaignState(HatServer* srv, const CampaignRecord& rec)
 {
     ByteStream msgP;
     msgP << static_cast<uint8_t>(0x70);
-    msgP << campaign_id;
-    msgP << static_cast<uint32_t>(current_town_id);
-    msgP << static_cast<uint32_t>(scenario_blob.size());
-    if (!scenario_blob.empty()) {
-        msgP.AppendData(scenario_blob.data(), static_cast<uint32_t>(scenario_blob.size()));
+    msgP << rec.id;
+    msgP << static_cast<uint32_t>(rec.current_town_id);
+    msgP << static_cast<uint32_t>(rec.scenario_blob.size());
+    if (!rec.scenario_blob.empty()) {
+        msgP.AppendData(rec.scenario_blob.data(), static_cast<uint32_t>(rec.scenario_blob.size()));
     }
+    msgP << rec.owner_login;
+    msgP << static_cast<uint64_t>(rec.last_activity_at > 0 ? rec.last_activity_at : 0);
     return SV_SendControl(srv, msgP);
 }

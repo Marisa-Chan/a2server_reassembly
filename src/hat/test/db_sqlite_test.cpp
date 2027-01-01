@@ -641,12 +641,15 @@ TEST(Sqlite_CampaignPersistenceAndCharacterIsolation) {
     CHECK_EQUAL(rec.id, Campaign_GetCharacterCampaignId("p1", 102, 202));
     CHECK_EQUAL(0u, Campaign_GetCharacterCampaignId("p1", 101, 201));
 
-    // Verify CCharacter::CampaignId is loaded via Login_GetCharacter.
+    // Verify CCharacter::CampaignId is loaded via Login_GetCharacter, and saving a raw .chr
+    // with HatId=0 (e.g. mid-mission disconnect batch save) preserves Config::HatIDCampaign.
+    CHECK(save_full_char("p1", "CampHero1", 102, 202, 0));
     CCharacter ch_mp, ch_c1;
     CHECK(Login_GetCharacter("p1", 101, 201, ch_mp));
     CHECK_EQUAL(0u, ch_mp.CampaignId);
     CHECK(Login_GetCharacter("p1", 102, 202, ch_c1));
     CHECK_EQUAL(rec.id, ch_c1.CampaignId);
+    CHECK_EQUAL(Config::HatIDCampaign, ch_c1.HatId);
 
     // Verify Login_GetCharacterList isolates regular MP vs Campaign.
     std::vector<CharacterInfo> list_mp;
@@ -682,6 +685,29 @@ TEST(Sqlite_CampaignPersistenceAndCharacterIsolation) {
     CHECK(Campaign_IsCharacterArchivedOrDeleted("p1", 102, 202, rec_new.id));
     CHECK(Campaign_IsCharacterArchivedOrDeleted("p2", 103, 203, rec_new.id));
     CHECK(!Campaign_IsCharacterArchivedOrDeleted("p1", 101, 201, rec_new.id));
+
+    // 5. Verify owner claim (first non-empty wins), last_activity_at, and completed mission count from blob.
+    CHECK(rec_new.owner_login.empty());
+    CHECK_EQUAL(0, rec_new.last_activity_at);
+    CHECK_EQUAL(0u, Campaign_CountCompletedMissions(rec_new.scenario_blob));
+
+    CHECK(Campaign_ClaimOwnerIfEmpty(rec_new.id, "p1"));
+    CHECK(Campaign_ClaimOwnerIfEmpty(rec_new.id, "p2")); // Must not overwrite existing owner.
+
+    std::vector<uint8_t> progress_blob(0x1000, 0);
+    int32_t one = 1;
+    std::memcpy(progress_blob.data() + 0xE00 + 10 * sizeof(int32_t), &one, sizeof(int32_t));
+    std::memcpy(progress_blob.data() + 0xE00 + 20 * sizeof(int32_t), &one, sizeof(int32_t));
+    std::memcpy(progress_blob.data() + 0xE00 + 30 * sizeof(int32_t), &one, sizeof(int32_t));
+    rec_new.scenario_blob = progress_blob;
+    rec_new.last_activity_at = 1700000123;
+    CHECK(Campaign_SaveState(rec_new));
+
+    CampaignRecord reloaded;
+    CHECK(Campaign_LoadById(rec_new.id, reloaded));
+    CHECK_EQUAL("p1", reloaded.owner_login);
+    CHECK_EQUAL(1700000123, reloaded.last_activity_at);
+    CHECK_EQUAL(3u, Campaign_CountCompletedMissions(reloaded.scenario_blob));
 }
 
 } // namespace

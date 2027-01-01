@@ -799,6 +799,9 @@ bool Login_SetCharacter(std::string login, uint32_t id1, uint32_t id2, uint32_t 
                 if (db_campaign_id == 0) {
                     update_result = UpdateCharacter(chr, srvid, shelf::StoreOnShelf, true, discord_role);
                     update_character::SaveTreasurePoints(chr.ID, srvid, update_result.points);
+                } else if ((id2 & 0x3F000000) != 0x3F000000) {
+                    // Campaign characters always keep the campaign HatID regardless of the raw .chr header.
+                    chr.HatId = Config::HatIDCampaign;
                 }
 
                 // Query to update character with new attributes

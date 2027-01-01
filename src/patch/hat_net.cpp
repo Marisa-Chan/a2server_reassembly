@@ -204,11 +204,23 @@ bool NetCmdCampaignReset(int32_t archive_status) {
     return SendControlPacket(pack);
 }
 
+bool NetCmdCampaignClaimOwner(uint32_t campaign_id, const std::string& owner_login) {
+    if (campaign_id == 0 || owner_login.empty()) {
+        return false;
+    }
+    ByteStream pack;
+    pack.WriteUInt8(hat_ctrl_cmd::campaign_claim_owner);
+    pack.WriteUInt32(campaign_id);
+    pack.WriteString(owner_login);
+    return SendControlPacket(pack);
+}
+
 bool NetCmdCampaignSave(int32_t status, bool include_live_snapshots) {
     CampaignRuntime& rt = g_Director->campaign;
     if (rt.campaign_id == 0) {
         return false;
     }
+    rt.last_activity_at = static_cast<int64_t>(std::time(nullptr));
 
     std::vector<uint8_t> blob;
     ScenarioSaveToBuffer(blob);
@@ -377,15 +389,29 @@ void NetHatHandleControlPacket(const uint8_t* data, uint32_t size) {
                 blob.resize(blob_len);
                 pack.GetData(blob.data(), blob_len);
             }
+            std::string owner_login;
+            uint64_t last_activity_u64 = 0;
+            if (pack.GetPosition() < pack.GetLength()) {
+                owner_login = pack.ReadString();
+            }
+            if (pack.GetPosition() + 8 <= pack.GetLength()) {
+                pack >> last_activity_u64;
+            }
 
             bool is_reset = rt.reset_in_progress ||
                 (rt.loaded_from_hat && cid != 0 && rt.campaign_id != 0 && cid != rt.campaign_id);
             if (rt.loaded_from_hat && !is_reset) {
                 // Already loaded in this server process (e.g. reconnected to HAT after rotating
                 // between city and mission). Keep authoritative in-memory ScenarioState; only
-                // backfill missing campaign_id.
+                // backfill missing metadata.
                 if (rt.campaign_id == 0) {
                     rt.campaign_id = cid;
+                }
+                if (rt.owner_login.empty() && !owner_login.empty()) {
+                    rt.owner_login = owner_login;
+                }
+                if (rt.last_activity_at == 0 && last_activity_u64 > 0) {
+                    rt.last_activity_at = static_cast<int64_t>(last_activity_u64);
                 }
                 Printf("[campaign] HAT reconnected for campaign #%u (keeping live state: in_mission=%d, town=%d).",
                        rt.campaign_id, rt.in_mission ? 1 : 0, rt.current_town_id);
@@ -398,6 +424,8 @@ void NetHatHandleControlPacket(const uint8_t* data, uint32_t size) {
                 rt.campaign_id = cid;
                 rt.current_town_id = saved_town_id;
             }
+            rt.owner_login = owner_login;
+            rt.last_activity_at = static_cast<int64_t>(last_activity_u64);
             if (!blob.empty() && ScenarioLoadFromBuffer(blob.data(), blob.size())) {
                 Printf("[campaign] Loaded campaign #%u from HAT (chapter=%d, town=%d).",
                        rt.campaign_id, rt.state.scenarioChapter, rt.current_town_id);

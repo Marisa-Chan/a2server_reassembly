@@ -23,6 +23,7 @@ enum : uint8_t {
     campaign_save_req    = 0x21,
     campaign_set_mission = 0x22,
     campaign_reset_req   = 0x23,
+    campaign_claim_owner = 0x24,
     recv_broadcast       = 0x63,
     recv_screenshot      = 0x64,
     recv_mute            = 0x65,
@@ -70,6 +71,7 @@ bool NetCmdCampaignLoad();
 bool NetCmdCampaignSave(int32_t status, bool include_live_snapshots);
 bool NetCmdCampaignSetInMission(bool in_mission);
 bool NetCmdCampaignReset(int32_t archive_status);
+bool NetCmdCampaignClaimOwner(uint32_t campaign_id, const std::string& owner_login);
 
 // Lobby-info update hook equivalent (imp_UpdateInfo): snapshot then send.
 void NetHatUpdateInfo(uint8_t player_count, const char* name, uint8_t level, uint8_t type, uint8_t size);

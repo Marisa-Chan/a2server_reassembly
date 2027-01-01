@@ -504,6 +504,8 @@ bool MySqlDatabase::UpdateCampaign() {
             `server_id` INT NOT NULL,
             `status` INT NOT NULL DEFAULT 0,
             `current_town_id` INT NOT NULL DEFAULT 1,
+            `owner_login` VARCHAR(64) NOT NULL DEFAULT '',
+            `last_activity_at` BIGINT NOT NULL DEFAULT 0,
             `scenario_blob` MEDIUMBLOB NOT NULL,
             `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP NULL DEFAULT NULL,
@@ -514,6 +516,18 @@ bool MySqlDatabase::UpdateCampaign() {
     if (!this->Execute(sql)) {
         Printf(LOG_Warning, "[DB] Warning: failed to create `campaigns` table: %s\n", this->LastError().c_str());
         ok = false;
+    }
+    if (!this->HasColumn("campaigns", "owner_login")) {
+        if (!this->Execute("ALTER TABLE `campaigns` ADD COLUMN `owner_login` VARCHAR(64) NOT NULL DEFAULT '';")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `owner_login` column to `campaigns`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
+    }
+    if (!this->HasColumn("campaigns", "last_activity_at")) {
+        if (!this->Execute("ALTER TABLE `campaigns` ADD COLUMN `last_activity_at` BIGINT NOT NULL DEFAULT 0;")) {
+            Printf(LOG_Warning, "[DB] Warning: failed to add `last_activity_at` column to `campaigns`: %s\n", this->LastError().c_str());
+            ok = false;
+        }
     }
     return ok;
 }

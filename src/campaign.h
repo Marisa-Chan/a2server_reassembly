@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <list>
 #include <string>
@@ -37,6 +38,7 @@ struct ScenarioState {
 };
 
 static_assert(sizeof(ScenarioState) == 0x1000, "ScenarioState must be 0x1000 bytes");
+static_assert(offsetof(ScenarioState, completedLocationFlags) == 0xE00, "completedLocationFlags must be at offset 0xE00");
 
 enum CampaignActionKind : uint32_t {
     CAMPAIGN_ACTION_TALK_INN        = 1,
@@ -73,6 +75,8 @@ struct CampaignRuntime {
     // Multiplayer campaign metadata.
     uint32_t campaign_id = 0;
     int32_t current_town_id = 1;
+    std::string owner_login;
+    int64_t last_activity_at = 0;
     std::string town_map_name = "maps\\campaign_a2_town.alm";
 
     bool active = false;
@@ -154,9 +158,21 @@ struct CampaignRuntime {
         }
     }
 
+    uint32_t CountCompletedMissions() const {
+        uint32_t count = 0;
+        for (int32_t i = 10; i < 128; i++) {
+            if (this->state.completedLocationFlags[i] != 0) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     void ResetForNewCampaign(uint32_t new_campaign_id, int32_t town_id) {
         this->campaign_id = new_campaign_id;
         this->current_town_id = (town_id >= 1 && town_id <= 3) ? town_id : 1;
+        this->owner_login.clear();
+        this->last_activity_at = 0;
         this->is_city = true;
         this->in_mission = false;
         this->main_player_id = 0;

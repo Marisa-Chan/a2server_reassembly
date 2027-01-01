@@ -1,5 +1,9 @@
 #include "campaign_db.h"
 
+#include <cstring>
+#include <ctime>
+
+#include "config.h"
 #include "sql.h"
 #include "utils.h"
 
@@ -16,6 +20,8 @@ bool ParseCampaignRow(db::Result* res, CampaignRecord& out) {
     if (out.current_town_id < 1 || out.current_town_id > 3) {
         out.current_town_id = 1;
     }
+    out.owner_login = res->GetString("owner_login");
+    out.last_activity_at = res->GetInt64("last_activity_at");
     std::string blob = res->GetString("scenario_blob");
     out.scenario_blob.assign(blob.begin(), blob.end());
     return true;
@@ -33,16 +39,46 @@ void MarkArchivedCampaignCharactersDeleted(int32_t server_id) {
         Printf(LOG_Error, "[campaign] Failed to mark archived campaign characters deleted for server %d: %s\n",
                server_id, SQL_Error().c_str());
     }
+
+    // Repair any active campaign characters whose hat_id was clobbered by a pre-fix batch save.
+    std::string fix_hat_q = Format(
+        "UPDATE `characters` SET `hat_id`='%u' "
+        "WHERE `campaign_id` IN (SELECT `id` FROM `campaigns` WHERE `server_id`='%d' AND `status`='0') "
+        "AND `deleted`='0' AND (`id2`&0x3F000000)!=0x3F000000 AND `hat_id`!='%u'",
+        Config::HatIDCampaign, server_id, Config::HatIDCampaign);
+    if (SQL_Query(fix_hat_q) != 0) {
+        Printf(LOG_Error, "[campaign] Failed to repair campaign character hat_id for server %d: %s\n",
+               server_id, SQL_Error().c_str());
+    }
 }
 
 } // namespace
+
+uint32_t Campaign_CountCompletedMissions(const std::vector<uint8_t>& scenario_blob) {
+    // ScenarioState is 0x1000 bytes at offset 0 of scenario_blob, and
+    // completedLocationFlags[128] sits at the final 0x200 bytes (offset 0xE00).
+    constexpr size_t kScenarioStateSize = 0x1000;
+    constexpr size_t kCompletedOffset = 0xE00;
+    if (scenario_blob.size() < kScenarioStateSize) {
+        return 0;
+    }
+    uint32_t count = 0;
+    for (size_t i = 10; i < 128; i++) {
+        int32_t flag = 0;
+        std::memcpy(&flag, scenario_blob.data() + kCompletedOffset + i * sizeof(int32_t), sizeof(int32_t));
+        if (flag != 0) {
+            count++;
+        }
+    }
+    return count;
+}
 
 bool Campaign_LoadById(uint32_t campaign_id, CampaignRecord& out) {
     if (!SQL_CheckConnected() || campaign_id == 0) {
         return false;
     }
     std::string query = Format(
-        "SELECT `id`, `server_id`, `status`, `current_town_id`, `scenario_blob` "
+        "SELECT `id`, `server_id`, `status`, `current_town_id`, `owner_login`, `last_activity_at`, `scenario_blob` "
         "FROM `campaigns` WHERE `id`='%u' LIMIT 1",
         campaign_id);
     auto res = SQL_Select(query);
@@ -61,7 +97,7 @@ bool Campaign_LoadOrCreateActive(int32_t server_id, CampaignRecord& out) {
     MarkArchivedCampaignCharactersDeleted(server_id);
 
     std::string select_q = Format(
-        "SELECT `id`, `server_id`, `status`, `current_town_id`, `scenario_blob` "
+        "SELECT `id`, `server_id`, `status`, `current_town_id`, `owner_login`, `last_activity_at`, `scenario_blob` "
         "FROM `campaigns` WHERE `server_id`='%d' AND `status`='0' ORDER BY `id` DESC LIMIT 1",
         server_id);
     auto res = SQL_Select(select_q);
@@ -71,8 +107,8 @@ bool Campaign_LoadOrCreateActive(int32_t server_id, CampaignRecord& out) {
     }
 
     std::string insert_q = Format(
-        "INSERT INTO `campaigns` (`server_id`, `status`, `current_town_id`, `scenario_blob`) "
-        "VALUES ('%d', '0', '1', X'')",
+        "INSERT INTO `campaigns` (`server_id`, `status`, `current_town_id`, `owner_login`, `last_activity_at`, `scenario_blob`) "
+        "VALUES ('%d', '0', '1', '', '0', X'')",
         server_id);
     if (SQL_Query(insert_q) != 0) {
         Printf(LOG_Error, "[campaign] Failed to create active campaign for server %d: %s\n",
@@ -93,19 +129,38 @@ bool Campaign_SaveState(const CampaignRecord& rec) {
         return false;
     }
 
+    int64_t activity_ts = (rec.last_activity_at > 0) ? rec.last_activity_at : static_cast<int64_t>(std::time(nullptr));
     std::string q = Format(
         "UPDATE `campaigns` SET "
-        "`status`='%d', `current_town_id`='%d', `scenario_blob`=%s, "
+        "`status`='%d', `current_town_id`='%d', `last_activity_at`='%lld', `scenario_blob`=%s, "
         "`updated_at`=CURRENT_TIMESTAMP "
         "WHERE `id`='%u'",
         rec.status,
         rec.current_town_id,
+        static_cast<long long>(activity_ts),
         SQL_FormatBlob(rec.scenario_blob).c_str(),
         rec.id);
 
     if (SQL_Query(q) != 0) {
         Printf(LOG_Error, "[campaign] Failed to save campaign %u: %s\n",
                rec.id, SQL_Error().c_str());
+        return false;
+    }
+    return true;
+}
+
+bool Campaign_ClaimOwnerIfEmpty(uint32_t campaign_id, const std::string& owner_login) {
+    if (!SQL_CheckConnected() || campaign_id == 0 || owner_login.empty()) {
+        return false;
+    }
+    std::string esc_login = SQL_Escape(owner_login);
+    std::string q = Format(
+        "UPDATE `campaigns` SET `owner_login`='%s' "
+        "WHERE `id`='%u' AND `owner_login`=''",
+        esc_login.c_str(), campaign_id);
+    if (SQL_Query(q) != 0) {
+        Printf(LOG_Error, "[campaign] Failed to claim owner for campaign %u: %s\n",
+               campaign_id, SQL_Error().c_str());
         return false;
     }
     return true;
