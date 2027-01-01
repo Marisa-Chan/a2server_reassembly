@@ -21,6 +21,20 @@ bool ParseCampaignRow(db::Result* res, CampaignRecord& out) {
     return true;
 }
 
+void MarkArchivedCampaignCharactersDeleted(int32_t server_id) {
+    // Soft-delete non-GM characters belonging to archived campaigns on this server
+    // so their nicknames can be reused in a fresh campaign.
+    std::string del_chars_q = Format(
+        "UPDATE `characters` SET `deleted`='1' "
+        "WHERE `campaign_id` IN (SELECT `id` FROM `campaigns` WHERE `server_id`='%d' AND `status`!='0') "
+        "AND `deleted`='0' AND (`id2`&0x3F000000)!=0x3F000000",
+        server_id);
+    if (SQL_Query(del_chars_q) != 0) {
+        Printf(LOG_Error, "[campaign] Failed to mark archived campaign characters deleted for server %d: %s\n",
+               server_id, SQL_Error().c_str());
+    }
+}
+
 } // namespace
 
 bool Campaign_LoadById(uint32_t campaign_id, CampaignRecord& out) {
@@ -43,6 +57,8 @@ bool Campaign_LoadOrCreateActive(int32_t server_id, CampaignRecord& out) {
     if (!SQL_CheckConnected()) {
         return false;
     }
+
+    MarkArchivedCampaignCharactersDeleted(server_id);
 
     std::string select_q = Format(
         "SELECT `id`, `server_id`, `status`, `current_town_id`, `scenario_blob` "
@@ -111,6 +127,7 @@ bool Campaign_ResetActive(int32_t server_id, int32_t archive_status, CampaignRec
                server_id, SQL_Error().c_str());
         return false;
     }
+    MarkArchivedCampaignCharactersDeleted(server_id);
     return Campaign_LoadOrCreateActive(server_id, out_new);
 }
 
@@ -178,4 +195,38 @@ uint32_t Campaign_GetCharacterCampaignId(const std::string& login, uint32_t id1,
     cres->NextRow();
     int32_t camp_id = cres->GetInt("campaign_id");
     return camp_id > 0 ? static_cast<uint32_t>(camp_id) : 0;
+}
+
+bool Campaign_IsCharacterArchivedOrDeleted(const std::string& login, uint32_t id1, uint32_t id2, uint32_t active_campaign_id) {
+    if (!SQL_CheckConnected()) {
+        return false;
+    }
+    std::string esc_login = SQL_Escape(login);
+    auto lres = SQL_Select(Format("SELECT `id` FROM `logins` WHERE LOWER(`name`)=LOWER('%s')", esc_login.c_str()));
+    if (!lres || lres->NumRows() == 0) {
+        return false;
+    }
+    lres->NextRow();
+    int32_t login_id = lres->GetInt("id");
+    lres.reset();
+    if (login_id < 0) {
+        return false;
+    }
+
+    auto cres = SQL_Select(Format(
+        "SELECT `campaign_id`, `deleted` FROM `characters` "
+        "WHERE `login_id`='%d' AND `id1`='%u' AND `id2`='%u' LIMIT 1",
+        login_id, id1, id2));
+    if (!cres || cres->NumRows() == 0) {
+        return false;
+    }
+    cres->NextRow();
+    if (cres->GetInt("deleted") != 0) {
+        return true;
+    }
+    int32_t camp_id = cres->GetInt("campaign_id");
+    if (camp_id > 0 && active_campaign_id != 0 && static_cast<uint32_t>(camp_id) != active_campaign_id) {
+        return true;
+    }
+    return false;
 }

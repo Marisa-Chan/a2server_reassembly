@@ -19,5 +19,6 @@ bool Campaign_SaveState(const CampaignRecord& rec);
 bool Campaign_ResetActive(int32_t server_id, int32_t archive_status, CampaignRecord& out_new);
 bool Campaign_SetCharacterCampaignId(const std::string& login, uint32_t id1, uint32_t id2, uint32_t campaign_id, uint32_t hat_id, uint32_t* out_char_id = nullptr);
 uint32_t Campaign_GetCharacterCampaignId(const std::string& login, uint32_t id1, uint32_t id2);
+bool Campaign_IsCharacterArchivedOrDeleted(const std::string& login, uint32_t id1, uint32_t id2, uint32_t active_campaign_id);
 
 #endif // CAMPAIGN_DB_H_INCLUDED

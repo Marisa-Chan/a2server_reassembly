@@ -333,6 +333,12 @@ bool SV_ReturnCharacter(ServerConnection* conn, ByteStream& pack)
             should_save = false;
             Printf(LOG_Trivial, "[SV] Not saving login \"%s\" (Arena).\n", p_logname.c_str());
         }
+        else if(conn->Parent->Info.GameMode == GAMEMODE_Campaign &&
+                Campaign_IsCharacterArchivedOrDeleted(p_logname, p_id1, p_id2, conn->Parent->ActiveCampaignId))
+        {
+            should_save = false;
+            Printf(LOG_Trivial, "[SV] Not saving login \"%s\" (Campaign character archived/deleted).\n", p_logname.c_str());
+        }
         else if(conn->Parent->Info.GameMode == GAMEMODE_Campaign && conn->Parent->CampaignInMission)
         {
             if (Login_CharExists(p_logname, p_id1, p_id2, true)) {

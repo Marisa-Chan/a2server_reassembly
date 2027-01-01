@@ -662,7 +662,12 @@ TEST(Sqlite_CampaignPersistenceAndCharacterIsolation) {
         CHECK_EQUAL(102u, list_camp[0].ID1);
     }
 
-    // 4. Resetting the campaign archives the old campaign so old campaign heroes no longer appear in active list.
+    // 4. Resetting the campaign archives the old campaign, marks its characters deleted,
+    // frees their nicknames for reuse, and blocks late saves from un-deleting them.
+    CHECK(Login_NickExists("CampHero1", static_cast<int>(Config::HatIDCampaign)));
+    CHECK(Login_NickExists("CampHero2", static_cast<int>(Config::HatIDCampaign)));
+    CHECK(!Campaign_IsCharacterArchivedOrDeleted("p1", 102, 202, rec.id));
+
     CampaignRecord rec_new;
     CHECK(Campaign_ResetActive(7, 1, rec_new));
     CHECK(rec_new.id > rec.id);
@@ -671,6 +676,12 @@ TEST(Sqlite_CampaignPersistenceAndCharacterIsolation) {
     list_camp.clear();
     CHECK(Login_GetCharacterList("p1", list_camp, static_cast<int>(Config::HatIDCampaign)));
     CHECK_EQUAL(0u, list_camp.size());
+    CHECK(!Login_NickExists("CampHero1", static_cast<int>(Config::HatIDCampaign)));
+    CHECK(!Login_NickExists("CampHero2", static_cast<int>(Config::HatIDCampaign)));
+    CHECK(Login_NickExists("RegularHero", static_cast<int>(Config::HatID)));
+    CHECK(Campaign_IsCharacterArchivedOrDeleted("p1", 102, 202, rec_new.id));
+    CHECK(Campaign_IsCharacterArchivedOrDeleted("p2", 103, 203, rec_new.id));
+    CHECK(!Campaign_IsCharacterArchivedOrDeleted("p1", 101, 201, rec_new.id));
 }
 
 } // namespace
