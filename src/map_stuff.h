@@ -19,6 +19,7 @@
 class AreaEffect;
 class Building;
 class Human;
+class Player;
 struct MapAlm;
 struct NetMapInfo;
 class Sack;
@@ -106,27 +107,35 @@ struct LandscapeTile {
 };
 
 // Player presence scan grid, embedded in TerrainMap at offset 0x92ecc.
-// Tracks which player side bitmasks have units in each 8x8-tile sector.
-// On unit add, the unit's owner bitmask (unit->pOwner->vision_sharing_mask) is OR'd
-// into a 5x5 block of sectors centered on the unit (unit_x>>3, unit_y>>3).
-// Used by the server to quickly detect which players can see each unit.
+// Tracks which player side bitmasks have visibility over map cells.
+// cell_mask[yx] is OR'd with the observer's vision_sharing_mask for every cell
+// visible to an observer (line-of-sight scan) plus a 2 tile Chebyshev pad.
 struct ScanPresenceGrid {
     uint8_t  control[0x400];      // header/control, zeroed on construct
-    uint32_t sector_grid[34][34]; // [x_sector+1][y_sector], accumulates player side bitmasks
     UnitList* unit_list;
     int32_t  num_detected;        // count of server units flagged as detected this scan
     int32_t  scan_delta;
     uint8_t  gap_0x161c[8];
     int32_t  unwatched_active_detections;        // count of units detected via active group while in an unwatched sector
+    uint16_t cell_mask[65536]; // [yx] combined visible mask (already expanded by 2 tiles)
 
 public:
     ScanPresenceGrid(); // 5955b5 (client: 564a65)
     void RegisterAreaEffect(AreaEffect* ae); // 596047 (client: 5654f7) - Register area effect into the scan grid (RegisterAreaEffect)
     void RebuildPresenceGrid(); // 596131 (client: 5655e1) - Rebuild presence grid from all active units/players
-    void MarkWatchedSector(Unit* unit); // 5957e2 (client: 564c92) - OR the unit owner's vision mask into the 5x5 sector block around the unit
-    void DetectWatchedUnit(Unit* unit); // 595f46 (client: 5653f6) - Mark unit detected when its sector is watched
-    void ClearPresenceGrid(); // 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
+    void RebuildCellMask(); // compute cell_mask from observer line-of-sight visibility (visible cells + 2 tile pad)
+    void MarkWatchedSector(Unit* unit); // 5957e2 (client: 564c92) - Mark unit detected when its owner is not AI
+    void ClearPresenceGrid(); // 5963b9 (client: 565869) - Clear the visibility mask and reset per-unit/per-group detection state
+    uint16_t GetCellVisibilityMask(int32_t x, int32_t y) const; // mask of cells visible to this exact cell (0 outside map)
+    uint16_t GetAreaVisibilityMask(int32_t x, int32_t y, int32_t width, int32_t height) const; // OR of masks over [x,x+width) x [y,y+height)
+    bool IsAreaVisibleTo(int32_t x, int32_t y, int32_t width, int32_t height, uint16_t player_id_bit) const; // true if any cell of the area has the player's bit
 };
+
+// Footprint-aware visibility helpers (server use). These OR the player mask
+// over every map cell occupied by the token's footprint, not just its anchor.
+uint16_t TokenVisibilityMask(Token* token);
+bool TokenIsVisibleTo(Token* token, Player* player);
+uint16_t AreaEffectVisibilityMask(AreaEffect* ae);
 
 // Sub-field of TerrainMap. Purpose not fully reversed; kept opaque.
 struct MapScratchBlock1K {

@@ -521,7 +521,9 @@ int MapLoader::LoadMap(std::string map_name) {
         return 1;
     }
 
-    g_Director->server->multiplayer = (alm->recommended_player_count > 1) ? 1 : 0;
+    // Online sessions stay multiplayer even if the map recommends a single player:
+    // visibility filtering and human player slots (16..31) depend on it.
+    g_Director->server->multiplayer = (g_Director->server->online_session != 0 || alm->recommended_player_count > 1) ? 1 : 0;
     g_Director->server->is_singleplayer = (g_Director->server->multiplayer == 0) ? 1 : 0;
     g_Director->server->current_map_title = alm->map_name;
     g_Director->server->MapLevel = alm->map_level;
@@ -7053,6 +7055,7 @@ int Server::Start(int mode) {
 #endif
 
     this->multiplayer = mode < 2;
+    this->online_session = this->multiplayer;
     this->send_full_state = mode > 0;
 
     if (this->multiplayer == 0) {
@@ -7619,6 +7622,7 @@ Server::Server()
     this->has_world_state = 0;
     this->send_full_state = 0;
     this->multiplayer = 0;
+    this->online_session = 0;
 
     this->current_map_name = "1.alm";
 
@@ -8691,6 +8695,16 @@ void ServerObjectLists::ProcessTick() {
     }
     this->effects_list->ProcessTick();
     this->units_list->SendVisibilityUpdates();
+
+    // Main units live in Player::unit_list (not server_units), so process their
+    // visibility transitions (UNIT_SHOWN/UNIT_HIDDEN + pending state) here too.
+    auto player_it = g_Director->players->list.begin();
+    while (player_it != g_Director->players->list.end()) {
+        Player* player = *player_it++;
+        if (player != nullptr && !player->is_ai && player->unit_list != nullptr) {
+            player->unit_list->SendVisibilityUpdates();
+        }
+    }
 }
 
 // 4fa89c (client: 4f91a3)
@@ -8855,24 +8869,34 @@ void SackList::UpdateSackVisibility() {
             break;
         }
         
-        // Update sack's seen_by_mask based on map region
+        // Update sack's seen_by_mask based on the exact visibility zone.
         uint8_t x = sack->position->GetX();
         uint8_t y = sack->position->GetY();
-        sack->seen_by_mask = g_Director->map->scan_presence_grid.sector_grid[1 + (x >> 3)][1 + (y >> 3)];
+        sack->seen_by_mask = g_Director->map->scan_presence_grid.GetCellVisibilityMask(x, y);
         
-        // If seen_by_mask changed and fog of war is enabled, broadcast to newly visible players
-        if (sack->seen_by_mask != sack->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
-            for (int32_t i = 0; i < 16; i++) {
-                // Check if bit i is set in new mask but not in old mask
-                if ((sack->seen_by_mask & (1 << i)) && !(sack->seen_by_mask_prev & (1 << i))) {
-                    Player* player = g_Director->players->FindById(i + 0x10);
-                    if (player) {
-                        // Check if player can see this sack (not masked) or it's marked for visibility
-                        bool player_cannot_see = !(sack->sent_to_mask & player->vision_sharing_id);
-                        bool marked_visible = (sack->resend_mask & player->vision_sharing_id) != 0;
-                        if (player_cannot_see || marked_visible) {
-                            g_Director->net_main.BroadcastTokenState(sack, player, 0);
-                        }
+        // If seen_by_mask changed and visibility limiting is enabled, broadcast to newly visible players
+        if (sack->seen_by_mask != sack->seen_by_mask_prev && g_Director->server->online_session != 0) {
+            for (Player* player : g_Director->players->list) {
+                if (player == nullptr || player->vision_sharing_id == 0) {
+                    continue;
+                }
+                uint16_t bit = player->vision_sharing_id;
+                // Check if player's bit is set in new mask but not in old mask
+                if ((sack->seen_by_mask & bit) && !(sack->seen_by_mask_prev & bit)) {
+                    // Check if player can see this sack (not masked) or it's marked for visibility
+                    bool player_cannot_see = !(sack->sent_to_mask & player->vision_sharing_id);
+                    bool marked_visible = (sack->resend_mask & player->vision_sharing_id) != 0;
+                    if (player_cannot_see || marked_visible) {
+                        g_Director->net_main.BroadcastTokenState(sack, player, 0);
+                    }
+                } else if (!(sack->seen_by_mask & bit) && (sack->seen_by_mask_prev & bit)) {
+                    // Sack left this player's vision: remove the client-side copy so
+                    // it does not remain as a phantom. It is recreated with absolute
+                    // coordinates if it becomes visible again.
+                    if ((sack->sent_to_mask & bit) != 0) {
+                        g_Director->net_main.SendTokenRemove(sack, player);
+                        sack->sent_to_mask &= ~bit;
+                        sack->resend_mask &= ~bit;
                     }
                 }
             }
@@ -8961,13 +8985,14 @@ void SpellEffectList::ProcessTick() {
             effect->caster = nullptr;
         }
 
-        if (effect->seen_by_mask != effect->seen_by_mask_prev && dynamic_cast<const AreaEffect*>(effect) != nullptr && g_Director->server->multiplayer != 0) {
-            for (int32_t i = 0; i < 16; i++) {
-                if ((effect->seen_by_mask & (1 << i)) != 0 && (effect->seen_by_mask_prev & (1 << i)) == 0) {
-                    Player* player = g_Director->players->FindById(i + 16);
-                    if (player != nullptr) {
-                        g_Director->net_main.SendAreaEffect((AreaEffect*)effect, 1, player);
-                    }
+        if (effect->seen_by_mask != effect->seen_by_mask_prev && dynamic_cast<const AreaEffect*>(effect) != nullptr && g_Director->server->online_session != 0) {
+            for (Player* player : g_Director->players->list) {
+                if (player == nullptr || player->vision_sharing_id == 0) {
+                    continue;
+                }
+                uint16_t bit = player->vision_sharing_id;
+                if ((effect->seen_by_mask & bit) != 0 && (effect->seen_by_mask_prev & bit) == 0) {
+                    g_Director->net_main.SendAreaEffect((AreaEffect*)effect, 1, player);
                 }
             }
             effect->seen_by_mask_prev = effect->seen_by_mask;

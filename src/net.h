@@ -465,6 +465,8 @@ public:
     void SendKillStats(uint16_t player_id, Player* player); // 51d1a8 (client: 50e1b7) - Send kill stats (pass 0,nullptr for all)
     void BroadcastUnitState(Unit* unit); // 51b870 (client: 50cc7f) - Broadcast unit to all players.
     void SendUnitVisibility(Unit* unit, int flag, Player* player); // 51cf5c (client: 50dfdd) - Send unit visibility packet (retn 0Ch)
+    void SendUnitHiddenPosition(Unit* unit, Player* player); // park a hidden unit off the playable map area
+    void SendTokenRemove(Token* token, Player* player); // send TOKEN_REMOVE to one player
     void SendAreaEffect(AreaEffect* obj, int32_t flag, Player* target_player = nullptr); // 51be8f (client: 50d21d) - Send area-effect packet
     void BroadcastEffectMove(Effect* effect, uint8_t type); // 51be0e (client: 50d19c) - Broadcast move packet for an effect token
     void SendPlayerQuests(QuestMap* quest_map, Player* player, int flag); // 51d4f6 (client: 50e326) - Send player or inn quest list packet
@@ -492,7 +494,7 @@ public:
     void SendSpellCastFromUnitPos(Unit* caster, Spell* spell, Unit* target, int16_t delay);
     void SendSpellCastAtPos(Unit* caster, Spell* spell, TokenPos* pos, int16_t delay); // 51bb94 (client: 50cf32) - Send point/area spell packet
     void SendSpellCastMulti(Unit* caster, Spell* spell, std::list<Unit*>* units, int32_t flag); // 51bc6b (client: 50d009) - Send multi-target spell packet
-    void BroadcastMovePacket(PacketMoveBroadcast* pkt, TokenPos* pos); // 51b370 (client: 50c867) - Broadcast move packet to all players in visibility
+    void BroadcastMovePacket(PacketMoveBroadcast* pkt, TokenPos* pos); // 51b370 (client: 50c65a) - Broadcast move packet to all players in visibility
     void BroadcastAoeZone(PacketAoeZone* pkt, AreaEffect* area_effect); // 51b638 (client: 50cab9) - Broadcast AoE-zone packet to all players in visibility.
     void SendUnitAction(Packet* pkt, Unit* unit); // 51b0f0 (client: 50c65a) - send unit action packet to relevant players
 

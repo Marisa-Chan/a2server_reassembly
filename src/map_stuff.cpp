@@ -1484,56 +1484,276 @@ ScanPresenceGrid::ScanPresenceGrid() {
     memset(this->control, 0, sizeof(this->control));
 }
 
-// 596047 (client: 5654f7) - Register area effect into the scan grid (RegisterAreaEffect)
-void ScanPresenceGrid::RegisterAreaEffect(AreaEffect* ae) {
-    int32_t x_sec = (ae->position->GetX() >> 3) + 1;
-    int32_t y_sec = (ae->position->GetY() >> 3) + 1;
-    ae->seen_by_mask = (uint16_t)this->sector_grid[x_sec + 1][y_sec + 1];
-    ae->seen_by_mask |= (uint16_t)this->sector_grid[x_sec + 1][y_sec - 1];
-    ae->seen_by_mask |= (uint16_t)this->sector_grid[x_sec - 1][y_sec + 1];
-    ae->seen_by_mask |= (uint16_t)this->sector_grid[x_sec - 1][y_sec - 1];
-}
+namespace {
+// Server-only helper: run the ray visibility scan for one observer unit into
+// the ScanPresenceGrid cell mask, marking each visible cell plus a 2 tile
+// Chebyshev pad (already included in cell_mask). Does not touch the global
+// Visibility scratch (vis_stamp/vis_boxes/vis_budget_compact).
+void ScanUnitVisibilityIntoCellMask(ScanPresenceGrid* grid, Unit* unit, TerrainMap* map) {
+    const int32_t center = Visibility::CENTER;
+    const int32_t base_x = static_cast<int32_t>(unit->position->GetX()) - center;
+    const int32_t base_y = static_cast<int32_t>(unit->position->GetY()) - center;
+    const int32_t base_yx = base_y * 0x100 + base_x;
+    const uint16_t unit_yx = unit->position->CompatGetYX();
+    const int32_t base_height = map->height_map[unit_yx];
+    const Visibility* vis = &map->visibility;
+    const int32_t initial_budget = ((unit->EffectiveScanRange() >> 8) << vis->scan_shift) + (1 << (vis->scan_shift - 1));
+    int32_t budget[41][41] = {};
+    budget[center][center] = initial_budget;
 
-// 5957e2 (client: 564c92) - OR the unit owner's vision mask into the 5x5 sector block around the unit
-void ScanPresenceGrid::MarkWatchedSector(Unit* unit) {
-    if (!unit->pOwner->is_ai) {
-        int32_t x_sec = (unit->position->GetX() >> 3) + 1;
-        int32_t y_sec = (unit->position->GetY() >> 3) + 1;
-        for (int32_t dx = -2; dx <= 2; dx++) {
-            int32_t sx = x_sec + dx;
-            if (sx < 0 || sx >= 34) {
-                continue;
-            }
-            for (int32_t dy = -2; dy <= 2; dy++) {
-                int32_t sy = y_sec + dy;
-                if (sy < 0 || sy >= 34) {
-                    continue;
-                }
-                this->sector_grid[sx][sy] |= unit->pOwner->vision_sharing_mask;
+    const uint16_t observer_mask = unit->pOwner->vision_sharing_mask;
+
+    auto clamp_coord = [](int32_t v, int32_t lo, int32_t hi) -> int32_t {
+        if (v < lo) {
+            return lo;
+        }
+        if (v > hi) {
+            return hi;
+        }
+        return v;
+    };
+
+    // Mark the +/-2 tile Chebyshev pad around each visible cell.
+    auto mark_cell = [&](int32_t wx, int32_t wy) {
+        if (wx < map->map_min_x || wx > map->map_max_x || wy < map->map_min_y || wy > map->map_max_y) {
+            return;
+        }
+        int32_t x0 = clamp_coord(wx - 2, map->map_min_x, map->map_max_x);
+        int32_t x1 = clamp_coord(wx + 2, map->map_min_x, map->map_max_x);
+        int32_t y0 = clamp_coord(wy - 2, map->map_min_y, map->map_max_y);
+        int32_t y1 = clamp_coord(wy + 2, map->map_min_y, map->map_max_y);
+        for (int32_t yy = y0; yy <= y1; yy++) {
+            for (int32_t xx = x0; xx <= x1; xx++) {
+                grid->cell_mask[(yy << 8) | xx] |= observer_mask;
             }
         }
-    } else if (unit->hp < unit->hp_max) {
+    };
+
+    // The observer's own cell is always visible, and so is its whole footprint.
+    int32_t unit_size = unit->GetTokenSize();
+    if (unit_size < 1) {
+        unit_size = 1;
+    }
+    int32_t fx = unit->position->GetX();
+    int32_t fy = unit->position->GetY();
+    for (int32_t yy = fy; yy < fy + unit_size; yy++) {
+        for (int32_t xx = fx; xx < fx + unit_size; xx++) {
+            mark_cell(xx, yy);
+        }
+    }
+
+    auto step_or_zero = [&](int32_t x1, int32_t y1) -> bool {
+        int32_t wx = base_x + x1;
+        int32_t wy = base_y + y1;
+        if (wx >= map->map_min_x && wx <= map->map_max_x && wy >= map->map_min_y && wy <= map->map_max_y) {
+            PosYX direction(vis->ray_dir_table[x1][y1]);
+            uint16_t world_yx = static_cast<uint16_t>(base_yx + (y1 << 8) + x1);
+            int32_t height = map->height_map[world_yx];
+            uint8_t px = static_cast<uint8_t>(x1 + direction.x);
+            uint8_t py = static_cast<uint8_t>(y1 + direction.y);
+            int32_t value = budget[px][py] - (vis->dist_scale_table[x1][y1] + height - base_height);
+            budget[x1][y1] = value;
+            if (value >= 1) {
+                mark_cell(wx, wy);
+                return true;
+            }
+            return false;
+        }
+        budget[x1][y1] = 0;
+        return false;
+    };
+
+    bool keep_going = true;
+    for (int32_t radius = 1; radius < center && keep_going; radius++) {
+        keep_going = false;
+        int32_t top_y = center - radius;
+        int32_t bot_y = center + radius;
+        for (int32_t offset = -radius; offset <= radius; offset++) {
+            int32_t x1 = center + offset;
+            if (step_or_zero(x1, top_y)) {
+                keep_going = true;
+            }
+            if (step_or_zero(x1, bot_y)) {
+                keep_going = true;
+            }
+        }
+        int32_t left_x = center - radius;
+        int32_t right_x = center + radius;
+        for (int32_t offset = -radius + 1; offset <= radius - 1; offset++) {
+            int32_t y1 = center + offset;
+            if (step_or_zero(left_x, y1)) {
+                keep_going = true;
+            }
+            if (step_or_zero(right_x, y1)) {
+                keep_going = true;
+            }
+        }
+    }
+}
+
+} // namespace
+
+void ScanPresenceGrid::RebuildCellMask() {
+    memset(this->cell_mask, 0, sizeof(this->cell_mask));
+    TerrainMap* map = g_Director->map;
+    if (map == nullptr) {
+        return;
+    }
+
+    // Observers: every unit whose owner is not AI, plus the main unit of every
+    // non-AI player. Mirrors the MarkWatchedSector observers.
+    auto scan_unit_if_observer = [&](Unit* unit) {
+        if (unit == nullptr || unit->position == nullptr) {
+            return;
+        }
+        if (unit->pOwner == nullptr || unit->pOwner->is_ai) {
+            return;
+        }
+        ScanUnitVisibilityIntoCellMask(this, unit, map);
+    };
+
+    auto unit_it = this->unit_list->unit_list.begin();
+    while (unit_it != this->unit_list->unit_list.end()) {
+        scan_unit_if_observer(*unit_it++);
+    }
+
+    if (g_Director->server != nullptr && g_Director->server->object_lists != nullptr) {
+        auto server_unit_it = g_Director->server->object_lists->units_list->unit_list.begin();
+        while (server_unit_it != g_Director->server->object_lists->units_list->unit_list.end()) {
+            scan_unit_if_observer(*server_unit_it++);
+        }
+    }
+
+    auto player_it = g_Director->players->list.begin();
+    while (player_it != g_Director->players->list.end()) {
+        Player* player = *player_it++;
+        if (player->is_ai || player->main_unit == nullptr) {
+            continue;
+        }
+        scan_unit_if_observer(player->main_unit);
+    }
+}
+
+uint16_t ScanPresenceGrid::GetCellVisibilityMask(int32_t x, int32_t y) const {
+    if (x < 0 || x > 255 || y < 0 || y > 255) {
+        return 0;
+    }
+    return this->cell_mask[(y << 8) | x];
+}
+
+uint16_t ScanPresenceGrid::GetAreaVisibilityMask(int32_t x, int32_t y, int32_t width, int32_t height) const {
+    if (width <= 0 || height <= 0) {
+        return 0;
+    }
+    uint16_t mask = 0;
+    for (int32_t yy = y; yy < y + height; yy++) {
+        for (int32_t xx = x; xx < x + width; xx++) {
+            mask |= this->GetCellVisibilityMask(xx, yy);
+        }
+    }
+    return mask;
+}
+
+bool ScanPresenceGrid::IsAreaVisibleTo(int32_t x, int32_t y, int32_t width, int32_t height, uint16_t player_id_bit) const {
+    if ((this->GetAreaVisibilityMask(x, y, width, height) & player_id_bit) != 0) {
+        return true;
+    }
+    return false;
+}
+
+uint16_t TokenVisibilityMask(Token* token) {
+    if (token == nullptr || token->position == nullptr) {
+        return 0;
+    }
+    int32_t x = token->position->GetX();
+    int32_t y = token->position->GetY();
+    int32_t width = 1;
+    int32_t height = 1;
+    if (token->IsUnit() != 0) {
+        Unit* unit = static_cast<Unit*>(token);
+        int32_t size = unit->GetTokenSize();
+        if (size < 1) {
+            size = 1;
+        }
+        width = height = size;
+    } else if (token->IsBuilding() != 0) {
+        Building* building = static_cast<Building*>(token);
+        if (building->width < 1) {
+            width = 1;
+        } else {
+            width = building->width;
+        }
+        if (building->height < 1) {
+            height = 1;
+        } else {
+            height = building->height;
+        }
+    }
+    TerrainMap* map = g_Director->map;
+    if (map == nullptr) {
+        return 0;
+    }
+    return map->scan_presence_grid.GetAreaVisibilityMask(x, y, width, height);
+}
+
+bool TokenIsVisibleTo(Token* token, Player* player) {
+    if (player == nullptr) {
+        return true;
+    }
+    if (g_Director->map == nullptr) {
+        return true;
+    }
+    if (g_Director->server == nullptr || g_Director->server->online_session == 0) {
+        return true;
+    }
+    if (token == nullptr || token->position == nullptr) {
+        return false;
+    }
+    uint16_t mask;
+    if (dynamic_cast<AreaEffect*>(token) != nullptr) {
+        mask = AreaEffectVisibilityMask(static_cast<AreaEffect*>(token));
+    } else {
+        mask = TokenVisibilityMask(token);
+    }
+    return (mask & player->vision_sharing_id) != 0;
+}
+
+uint16_t AreaEffectVisibilityMask(AreaEffect* ae) {
+    if (ae == nullptr || ae->position == nullptr) {
+        return 0;
+    }
+    int32_t x = ae->position->GetX();
+    int32_t y = ae->position->GetY();
+    int32_t radius = static_cast<int32_t>(ae->radius);
+    int32_t width = (radius > 0) ? (2 * radius + 1) : 1;
+    int32_t height = width;
+    int32_t x0 = x - ((radius > 0) ? radius : 0);
+    int32_t y0 = y - ((radius > 0) ? radius : 0);
+    TerrainMap* map = g_Director->map;
+    if (map == nullptr) {
+        return 0;
+    }
+    return map->scan_presence_grid.GetAreaVisibilityMask(x0, y0, width, height);
+}
+
+// 596047 (client: 5654f7) - Register area effect into the scan grid (RegisterAreaEffect)
+void ScanPresenceGrid::RegisterAreaEffect(AreaEffect* ae) {
+    if (ae == nullptr) {
+        return;
+    }
+    ae->seen_by_mask = AreaEffectVisibilityMask(ae);
+}
+
+// 5957e2 (client: 564c92) - AI units with hp < hp_max are flagged as detected.
+void ScanPresenceGrid::MarkWatchedSector(Unit* unit) {
+    if (unit->pOwner->is_ai && unit->hp < unit->hp_max) {
         unit->group->order_state->presence_detected = 1;
     }
 }
 
-// 595f46 (client: 5653f6) - Mark unit detected when its sector is watched
-void ScanPresenceGrid::DetectWatchedUnit(Unit* unit) {
-    uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
-    if (sector != 0) {
-        unit->group->order_state->presence_detected = 1;
-        this->num_detected++;
-        unit->seen_by_mask = (uint16_t)sector;
-    } else if (unit->group->order_state->active != 0) {
-        unit->group->order_state->presence_detected = 1;
-        this->num_detected++;
-        this->unwatched_active_detections++;
-    }
-}
-
-// 5963b9 (client: 565869) - Clear the sector grid and reset per-unit/per-group detection state
+// 5963b9 (client: 565869) - Clear the visibility mask and reset per-unit/per-group detection state
 void ScanPresenceGrid::ClearPresenceGrid() {
-    memset(this->sector_grid, 0, sizeof(this->sector_grid));
+    memset(this->cell_mask, 0, sizeof(this->cell_mask));
     auto player_it = g_Director->players->list.begin();
     while (player_it != g_Director->players->list.end()) {
         Player* player = *player_it++;
@@ -1548,6 +1768,21 @@ void ScanPresenceGrid::ClearPresenceGrid() {
     if (g_Director->server_units != nullptr) {
         auto it = g_Director->server_units->unit_list.begin();
         while (it != g_Director->server_units->unit_list.end()) {
+            Unit* unit = *it++;
+            unit->seen_by_mask = 0;
+        }
+    }
+    // Player main units are kept in Player::unit_list but not in server_units,
+    // so they need to be cleared/recomputed separately (otherwise their
+    // seen_by_mask stays forever at whatever it was when they joined).
+    auto unit_list_it = g_Director->players->list.begin();
+    while (unit_list_it != g_Director->players->list.end()) {
+        Player* player = *unit_list_it++;
+        if (player == nullptr || player->is_ai || player->unit_list == nullptr) {
+            continue;
+        }
+        auto it = player->unit_list->unit_list.begin();
+        while (it != player->unit_list->unit_list.end()) {
             Unit* unit = *it++;
             unit->seen_by_mask = 0;
         }
@@ -1574,24 +1809,61 @@ void ScanPresenceGrid::RebuildPresenceGrid() {
         }
     }
 
+    // Recompute the exact visibility zone (line-of-sight based, visible cells plus
+    // a 2 tile pad) from the observer units and main units.
+    this->RebuildCellMask();
+
     unit_it = this->unit_list->unit_list.begin();
     while (unit_it != this->unit_list->unit_list.end()) {
         Unit* unit = *unit_it++;
-        this->DetectWatchedUnit(unit);
+        uint16_t mask = TokenVisibilityMask(unit);
+        unit->seen_by_mask = mask;
+        if (mask != 0) {
+            unit->group->order_state->presence_detected = 1;
+            this->num_detected++;
+        } else if (unit->group->order_state->active != 0) {
+            unit->group->order_state->presence_detected = 1;
+            this->num_detected++;
+            this->unwatched_active_detections++;
+        }
     }
 
     auto server_unit_it = g_Director->server->object_lists->units_list->unit_list.begin();
     while (server_unit_it != g_Director->server->object_lists->units_list->unit_list.end()) {
         Unit* unit = *server_unit_it++;
-        uint32_t sector = this->sector_grid[(unit->position->GetX() >> 3) + 1][(unit->position->GetY() >> 3) + 1];
-        if (sector != 0) {
-            unit->seen_by_mask = (uint16_t)sector;
-        }
+        uint16_t mask = TokenVisibilityMask(unit);
+        unit->seen_by_mask = mask;
         // Keep the owner (and vision-sharing allies who already know about this unit)
         // subscribed to decay updates so their clients always receive DECAY_BONES and
         // stop granting vision, even if another player's sector overwrote seen_by_mask.
         if (unit->pOwner != nullptr && !unit->pOwner->is_ai && unit->decay < Unit::DECAY_REMOVED) {
             unit->seen_by_mask |= unit->sent_to_mask & unit->pOwner->vision_sharing_mask;
+        }
+    }
+
+    // Player main units and other per-player units that are not in server_units
+    // (main units are removed from it in JoinPlayer) must still receive a fresh
+    // per-player visibility mask; otherwise their seen_by_mask goes stale and
+    // movement updates keep being sent to players who cannot see them.
+    auto player_unit_list_it = g_Director->players->list.begin();
+    while (player_unit_list_it != g_Director->players->list.end()) {
+        Player* player = *player_unit_list_it++;
+        if (player == nullptr || player->is_ai || player->unit_list == nullptr) {
+            continue;
+        }
+        auto unit_list_it = player->unit_list->unit_list.begin();
+        while (unit_list_it != player->unit_list->unit_list.end()) {
+            Unit* unit = *unit_list_it++;
+            if (unit == nullptr || unit->exec_state == Unit::EXEC_DEAD) {
+                continue;
+            }
+            uint16_t mask = TokenVisibilityMask(unit);
+            if (unit->pOwner == player) {
+                // The owner always sees its own units even if it is currently
+                // phased out (e.g. inside a building) and does not scan.
+                mask |= player->vision_sharing_id;
+            }
+            unit->seen_by_mask = mask;
         }
     }
 
@@ -4447,6 +4719,12 @@ Scenario::Scenario() {
 Scenario::Scenario(const char* fname) {
     MainWindow* mwnd = GetMainWindow();
 
+    // Remote network clients (HAT/frontend connection, no local server) must
+    // not show map-file units at their authored positions before the server
+    // sends visibility updates. Park them at (0,0); the server will send the
+    // real position when a unit becomes visible.
+    const bool park_hidden_units = (mwnd->sessionMode == SESSION_SINGLEPLAYER && g_Director->server == nullptr);
+
     MapAlm* alm = new MapAlm(fname);
 
     this->width = alm->map_width;
@@ -4636,9 +4914,14 @@ Scenario::Scenario(const char* fname) {
             temp_unit->face &= 0x3F;
         }
         unit->CopyFromUnit(*temp_unit);
-        unit->x_pos = unit_data->x;
+        if (park_hidden_units) {
+            unit->x_pos = 0;
+            unit->y_pos = 0;
+        } else {
+            unit->x_pos = unit_data->x;
+            unit->y_pos = unit_data->y;
+        }
         unit->render_x = unit->x_pos;
-        unit->y_pos = unit_data->y;
         unit->render_y = unit->y_pos;
 #ifdef A2CLIENT
         unit->tileX = unit->render_x >> 8;

@@ -209,6 +209,18 @@ void CHlDriver::SendExistingPlayers(Player* player) {
     }
 }
 
+// Send TOKEN_REMOVE to a single player (used when a sack leaves their vision).
+void CHlDriver::SendTokenRemove(Token* token, Player* player) {
+    if (token == nullptr || player == nullptr) {
+        return;
+    }
+    PacketWord& packet = g_Director->packets.packet_word;
+    packet.id = TOKEN_REMOVE;
+    packet.value = token->building_id;
+    packet.to_player_id = player->player_id;
+    this->QueuePacketSend(&packet);
+}
+
 // 51c61e (client: 50d7b2) - Remove unit/sack from network tracking
 void CHlDriver::UntrackToken(Token* token) {
     if (g_Director->players == nullptr) {
@@ -576,6 +588,25 @@ void CHlDriver::SendVisibilityState(Player* player) {
     this->QueuePacketSend(&packet);
 }
 
+// Park a unit that left a player's vision at (0,0), outside the playable
+// viewport. The movement packets are deltas, so without this the client keeps
+// drawing the unit at its last known position (especially when hidden drawing
+// is bypassed for testing). A real position is sent again before UNIT_SHOWN.
+void CHlDriver::SendUnitHiddenPosition(Unit* unit, Player* player) {
+    if (unit == nullptr || player == nullptr || unit->building_id == 0) {
+        return;
+    }
+    PacketUnitUpdate* pkt = &g_Director->packets.packet_unit_update;
+    pkt->to_player_id = player->player_id;
+    pkt->unit_id = (uint16_t)unit->building_id;
+    pkt->flags_mask = 0;
+    pkt->data_offset = 0;
+    pkt->PutByte(UNIT_UPD_DIR_POS, unit->eye ? unit->eye->GetFacingHalf() : 0);
+    pkt->PutByte(UNIT_UPD_DIR_POS, 0);
+    pkt->PutByte(UNIT_UPD_DIR_POS, 0);
+    this->QueuePacketSend(pkt);
+}
+
 // 51cf5c (client: 50dfdd) - Send unit visibility packet (retn 0Ch)
 void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
     PacketWord& packet = g_Director->packets.packet_word;
@@ -584,11 +615,10 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
 
     if (player != nullptr) {
         packet.to_player_id = player->player_id;
-        if (g_Director->server->multiplayer != 0) {
-            if ((unit->seen_by_mask & player->vision_sharing_id) == 0) {
-                int32_t pid = player->player_id;
-                if (pid >= 0x10 && pid < 0x20) {
-                    unit->pending_update_mask[pid - 0x10] |= 0x40000000;
+        if (g_Director->server->online_session != 0) {
+            if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && unit->pOwner != player) {
+                if (player->vision_sharing_id != 0) {
+                    unit->pending_update_mask[player->player_id & 0x0F] |= 0x40000000;
                 }
                 if (flag == 0) {
                     return;
@@ -606,11 +636,10 @@ void CHlDriver::SendUnitVisibility(Unit* unit, int32_t flag, Player* player) {
             continue;
         }
         packet.to_player_id = p->player_id;
-        if (g_Director->server->multiplayer != 0) {
-            if ((unit->seen_by_mask & p->vision_sharing_id) == 0) {
-                int32_t pid = p->player_id;
-                if (pid >= 0x10 && pid < 0x20) {
-                    unit->pending_update_mask[pid - 0x10] |= 0x40000000;
+        if (g_Director->server->online_session != 0) {
+            if ((unit->seen_by_mask & p->vision_sharing_id) == 0 && unit->pOwner != p) {
+                if (p->vision_sharing_id != 0) {
+                    unit->pending_update_mask[p->player_id & 0x0F] |= 0x40000000;
                 }
                 if (flag != 0) {
                     this->QueuePacketSend(&packet);
@@ -818,16 +847,22 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
         return;
     }
 
+    // A visibility/show update must carry the absolute position first: movement
+    // packets are deltas, so the client cannot reconstruct where a freshly
+    // visible unit currently is from them alone.
+    if ((mask & 0x40000000) != 0) {
+        mask |= UNIT_UPD_DIR_POS;
+    }
+
     // Check unit visibility to this player (unit->seen_by_mask & player->vision_sharing_id).
-    if (!(unit->seen_by_mask & player->vision_sharing_id)) {
-        if (g_Director->server->multiplayer != 0) {
-            int16_t pid = player->player_id;
-            if (pid >= 0x10 && pid < 0x20) {
-                unit->pending_update_mask[pid - 16] |= mask;
+    // The owner must always receive its own unit updates.
+    if (unit->pOwner != player && !(unit->seen_by_mask & player->vision_sharing_id)) {
+        if (g_Director->server->online_session != 0) {
+            if (player->vision_sharing_id != 0) {
+                unit->pending_update_mask[player->player_id & 0x0F] |= mask;
             }
             return;
         }
-        
     }
 
     // Fill in packet header.
@@ -1119,9 +1154,9 @@ void CHlDriver::SendUnitUpdate(Unit* unit, Player* player, uint32_t mask, int32_
     // Mark unit as not needing the refresh in the sent_to_mask bitmask.
     unit->ClearRefreshFor(player);
 
-    // Clear per-player pending bits for players in the 0x10..0x1F range.
-    if (0x10 <= player->player_id && player->player_id < 0x20) {
-        unit->pending_update_mask[player->player_id - 16] = 0;
+    // Clear the per-player pending bits for this player's visibility bit.
+    if (player->vision_sharing_id != 0) {
+        unit->pending_update_mask[player->player_id & 0x0F] = 0;
     }
 }
 
@@ -3507,46 +3542,15 @@ int32_t CLlDriver::GetPacketLoss(uint32_t conn_uid) {
     return ((float)sock->stat_pkts_sent * 100000.0) / (float)sock->stat_pkts_queued;
 }
 
-// Helper: check if a map visibility grid cell is visible to a player.
-// Returns true if player can see the position, or fog is disabled, or map is null.
-// split from 51b370 (client: 50c867)
-bool IsVisibleTo(TokenPos* pos, Player* player) {
-    if (g_Director->map == nullptr || g_Director->server->multiplayer == 0) {
-        return true;
-    }
-
-    uint32_t x = pos->GetX() >> 3;
-    uint32_t y = pos->GetY() >> 3;
-    return g_Director->map->scan_presence_grid.sector_grid[x+1][y+1] & player->vision_sharing_id;
-}
-
-// Helper: handle "unit hidden" case for effect packets (ids 0x88/0x89).
-// split from 51b370 (client: 50c867)
-void MarkUnitHiddenForPlayer(PacketMoveBroadcast* packet, Player* player) {
-    if (packet->id < EFFECT_HANG || packet->id > EFFECT_GONE) {
-        return;
-    }
-
-    Unit* affected_unit = g_Director->server_units->FindById(packet->unit_id);
-    if (affected_unit == nullptr) {
-        return;
-    }
-
-    int32_t pid = player->player_id;
-    if (0x10 <= pid && pid < 0x20) {
-        affected_unit->pending_update_mask[pid - 0x10] |= 0x800000;
-    }
-}
-
 // 51b0f0 (client: 50c65a) - send unit action packet to relevant players
 void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
     if (packet->to_player_id != 0) {
         Player* player = g_Director->players->FindById(packet->to_player_id);
-        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Director->server->multiplayer != 0) {
-            int32_t pid = player->player_id;
-            if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
-                (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
-                unit->pending_update_mask[pid - 0x10] |= 0x40000010;
+        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && unit->pOwner != player && g_Director->server->online_session != 0) {
+            if (player->vision_sharing_id != 0 && packet->id == UNIT_MOVE &&
+                (unit->pending_update_mask[player->player_id & 0x0F] & 0x40000000) == 0) {
+                unit->pending_update_mask[player->player_id & 0x0F] |= 0x40000010;
+                g_Director->net_main.SendUnitHiddenPosition(unit, player);
                 g_Director->net_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
@@ -3561,11 +3565,11 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
         if (!player->is_active) {
             continue;
         }
-        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && g_Director->server->multiplayer != 0) {
-            int32_t pid = player->player_id;
-            if (pid >= 0x10 && pid < 0x20 && packet->id == UNIT_MOVE &&
-                (unit->pending_update_mask[pid - 0x10] & 0x40000000) == 0) {
-                unit->pending_update_mask[pid - 0x10] |= 0x40000010;
+        if ((unit->seen_by_mask & player->vision_sharing_id) == 0 && unit->pOwner != player && g_Director->server->online_session != 0) {
+            if (player->vision_sharing_id != 0 && packet->id == UNIT_MOVE &&
+                (unit->pending_update_mask[player->player_id & 0x0F] & 0x40000000) == 0) {
+                unit->pending_update_mask[player->player_id & 0x0F] |= 0x40000010;
+                g_Director->net_main.SendUnitHiddenPosition(unit, player);
                 g_Director->net_main.SendUnitVisibility(unit, 1, player);
             }
         } else {
@@ -3577,13 +3581,12 @@ void CHlDriver::SendUnitAction(Packet* packet, Unit* unit) {
 
 // 51b370 (client: 50c867) - Broadcast move packet to all players in visibility
 void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) {
+    // Effect/spell move packets carry sound and position data: they are delivered
+    // to every player regardless of the visibility zone (the listener may hear
+    // the sound even if the source is out of sight).
+    (void)pos;
     if (packet->to_player_id != 0) {
-        Player* player = g_Director->players->FindById(packet->to_player_id);
-        if (IsVisibleTo(pos, player)) {
-            this->QueuePacketSend(packet);
-        } else {
-            MarkUnitHiddenForPlayer(packet, player);
-        }
+        this->QueuePacketSend(packet);
         return;
     }
 
@@ -3594,11 +3597,7 @@ void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) 
             continue;
         }
         packet->to_player_id = player->player_id;
-        if (IsVisibleTo(pos, player)) {
-            this->QueuePacketSend(packet);
-        } else {
-            MarkUnitHiddenForPlayer(packet, player);
-        }
+        this->QueuePacketSend(packet);
     }
 }
 
@@ -3606,11 +3605,10 @@ void CHlDriver::BroadcastMovePacket(PacketMoveBroadcast* packet, TokenPos* pos) 
 void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect) {
     if (packet->to_player_id != 0) {
         Player* player = g_Director->players->FindById(packet->to_player_id);
-        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->multiplayer == 0) {
+        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->online_session == 0) {
             this->QueuePacketSend(packet);
         } else {
-            auto pid = player->player_id;
-            if (pid >= 0x10 && pid < 0x20) {
+            if (player->vision_sharing_id != 0) {
                 if (packet->set_flag != 0) {
                     area_effect->notified_mask |= player->vision_sharing_id;
                 } else if ((area_effect->notified_mask & player->vision_sharing_id) == 0) {
@@ -3627,12 +3625,11 @@ void CHlDriver::BroadcastAoeZone(PacketAoeZone* packet, AreaEffect* area_effect)
         if (!player->is_active) {
             continue;
         }
-        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->multiplayer == 0) {
+        if ((area_effect->seen_by_mask & player->vision_sharing_id) != 0 || g_Director->server->online_session == 0) {
             packet->to_player_id = player->player_id;
             this->QueuePacketSend(packet);
         } else {
-            auto pid = player->player_id;
-            if (pid >= 0x10 && pid < 0x20) {
+            if (player->vision_sharing_id != 0) {
                 if (packet->set_flag != 0) {
                     area_effect->notified_mask |= player->vision_sharing_id;
                 } else if ((area_effect->notified_mask & player->vision_sharing_id) == 0) {
@@ -3740,12 +3737,11 @@ void CHlDriver::BroadcastEffect(Effect* effect, Unit* unit, uint8_t packet_id, P
 
     auto send_or_mark = [&](Player* player) {
         packet.to_player_id = player->player_id;
-        if (IsVisibleTo(unit->position, player)) {
+        if (TokenIsVisibleTo(unit, player)) {
             this->QueuePacketSend(&packet);
         } else if (packet.id >= EFFECT_HANG && packet.id <= EFFECT_GONE) {
-            int32_t pid = player->player_id;
-            if (0x10 <= pid && pid < 0x20) {
-                unit->pending_update_mask[pid - 0x10] |= 0x800000;
+            if (player->vision_sharing_id != 0) {
+                unit->pending_update_mask[player->player_id & 0x0F] |= 0x800000;
             }
         }
     };
@@ -3945,6 +3941,10 @@ void CHlDriver::SendMonsterInventory(Unit* unit, Player* player, int32_t start_i
         packet.to_player_id = unit->pOwner->player_id;
     }
 
+    if (player != nullptr && unit->pOwner != player && !TokenIsVisibleTo(unit, player)) {
+        return;
+    }
+
     int32_t index = 0;
     auto pos = unit->inventory->items.begin();
     while (pos != unit->inventory->items.end()) {
@@ -3982,6 +3982,9 @@ void CHlDriver::SendHumanoidProps(Unit* unit, Player* player, int32_t flags) {
 
     if (unit->typeId < unit_type::hero_fighter_male || unit->typeId >= unit_type::monster_first) {
         if (unit->sent_to_mask & player->vision_sharing_id) {
+            return;
+        }
+        if (unit->pOwner != player && !TokenIsVisibleTo(unit, player)) {
             return;
         }
 
@@ -4158,7 +4161,7 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
         };
 
         auto send_sack_to = [&](Player* p, bool& type_ready, SackVisualType& cached_type) {
-            if (g_Director->server->multiplayer != 0 && !IsVisibleTo(sack->position, p)) {
+            if (g_Director->server->online_session != 0 && !TokenIsVisibleTo(sack, p)) {
                 return;
             }
             if (!type_ready) {
@@ -4207,10 +4210,9 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
     if (token->IsUnit()) {
         Unit* unit = static_cast<Unit*>(token);
         if (flag == UNIT_DAMAGED) {
-            if (!(unit->seen_by_mask & player->vision_sharing_id) && g_Director->server->multiplayer != 0) {
-                int32_t pid = player->player_id;
-                if (0x10 <= pid && pid < 0x20) {
-                    unit->pending_update_mask[pid - 0x10] |= 1;
+            if (g_Director->server->online_session != 0 && !TokenIsVisibleTo(unit, player)) {
+                if (player->vision_sharing_id != 0) {
+                    unit->pending_update_mask[player->player_id & 0x0F] |= 1;
                 }
                 return;
             }
@@ -4226,6 +4228,9 @@ void CHlDriver::BroadcastTokenState(Token* token, Player* player, uint8_t flag) 
 
     if (token->IsBuilding()) {
         Building* building = static_cast<Building*>(token);
+        if (g_Director->server->online_session != 0 && !TokenIsVisibleTo(token, player)) {
+            return;
+        }
         building->sent_to_mask |= (player ? player->vision_sharing_id : 0xFFFF);
         if (building->typeId != 0 && building->hp_max != 0) {
             PacketBuildingHp& packet = g_Director->packets.packet_building_hp;

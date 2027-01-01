@@ -253,6 +253,7 @@ public:
     CowardActivation coward_activation;
     int32_t send_full_state;
     int32_t multiplayer; // Is server flag?
+    int32_t online_session; // Nonzero for network/online sessions (Start mode < 2); not overwritten by map properties.
     std::string base_dir;
     ServerObjectLists* object_lists;
     uint8_t gap_0x80[8];

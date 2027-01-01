@@ -116,12 +116,28 @@ void UnitList::ProcessTick() {
         }
 
         // Send knowledge flag updates to players when visibility tracking diverges
-        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
+        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->online_session != 0) {
             for (int i = 0; i < 16; i++) {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_Director->players->FindById(i + 16);
                     if (player != NULL) {
-                        g_Director->net_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
+                        uint32_t update_mask = unit->pending_update_mask[i];
+                        // On appearing in vision always send the real current position before
+                        // any subsequent delta UNIT_MOVE packets.
+                        update_mask |= 0x40000000 | UNIT_UPD_DIR_POS; // ensure UNIT_SHOWN + absolute position
+                        g_Director->net_main.SendUnitUpdate(unit, player, update_mask, EQUIP_SLOTS_ALL, 0, 0);
+                    }
+                }
+            }
+            for (int i = 0; i < 16; i++) {
+                if ((unit->seen_by_mask & (1 << i)) == 0 && (unit->seen_by_mask_prev & (1 << i)) != 0) {
+                    Player* player = g_Director->players->FindById(i + 16);
+                    if (player != NULL && player != unit->pOwner) {
+                        // Unit left this player's visibility zone: park the client-side
+                        // phantom off-map, then hide it for that player.
+                        // The owner always keeps seeing its own units.
+                        g_Director->net_main.SendUnitHiddenPosition(unit, player);
+                        g_Director->net_main.SendUnitVisibility(unit, 1, player);
                     }
                 }
             }
@@ -360,12 +376,28 @@ void UnitList::SendVisibilityUpdates() {
         Unit* unit = *it++;
 
         // Update the unit for a player if visibility tracking diverges
-        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->multiplayer != 0) {
+        if (unit->seen_by_mask != unit->seen_by_mask_prev && g_Director->server->online_session != 0) {
             for (int32_t i = 0; i < 16; i++) {
                 if ((unit->seen_by_mask & (1 << i)) != 0 && (unit->seen_by_mask_prev & (1 << i)) == 0) {
                     Player* player = g_Director->players->FindById(i + 16);
                     if (player != NULL) {
-                        g_Director->net_main.SendUnitUpdate(unit, player, unit->pending_update_mask[i], EQUIP_SLOTS_ALL, 0, 0);
+                        uint32_t update_mask = unit->pending_update_mask[i];
+                        // On appearing in vision always send the real current position before
+                        // any subsequent delta UNIT_MOVE packets.
+                        update_mask |= 0x40000000 | UNIT_UPD_DIR_POS; // ensure UNIT_SHOWN + absolute position
+                        g_Director->net_main.SendUnitUpdate(unit, player, update_mask, EQUIP_SLOTS_ALL, 0, 0);
+                    }
+                }
+            }
+            for (int32_t i = 0; i < 16; i++) {
+                if ((unit->seen_by_mask & (1 << i)) == 0 && (unit->seen_by_mask_prev & (1 << i)) != 0) {
+                    Player* player = g_Director->players->FindById(i + 16);
+                    if (player != NULL && player != unit->pOwner) {
+                        // Unit left this player's visibility zone: park the client-side
+                        // phantom off-map, then hide it for that player.
+                        // The owner always keeps seeing its own units.
+                        g_Director->net_main.SendUnitHiddenPosition(unit, player);
+                        g_Director->net_main.SendUnitVisibility(unit, 1, player);
                     }
                 }
             }
