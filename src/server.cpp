@@ -8574,6 +8574,8 @@ void Server::ProcessHatPacket(Packet* pkt) {
                         joined->main_unit->decay = Unit::DECAY_CORPSE;
                         joined->mission_result = mission_result::hero_died;
                         g_Director->campaign.player_respawn_ready_ms[joined->player_id] = GetTicksMs() + restored_respawn_ms;
+                    } else {
+                        g_Director->campaign.player_respawn_ready_ms.erase(joined->player_id);
                     }
                 }
                 LogMessage("New player " + name + " has logged in as " + login);
@@ -9356,8 +9358,19 @@ void Server::UpdateMissionResult(Player* player) {
         return;
     }
 
+    if (this->IsCampaignMode() && player->main_unit != nullptr &&
+        player->main_unit->decay == Unit::DECAY_ALIVE && player->main_unit->hp > 0) {
+        if (player->mission_result >= mission_result::hero_died) {
+            player->mission_result = mission_result::in_progress;
+        }
+        g_Director->campaign.player_respawn_ready_ms.erase(player->player_id);
+    }
+
     if (player->mission_result < mission_result::hero_died) {
-        if (player->main_unit == nullptr || player->main_unit->decay != Unit::DECAY_ALIVE) {
+        const bool is_dead = this->IsCampaignMode()
+            ? (player->main_unit == nullptr || player->main_unit->hp <= -40)
+            : (player->main_unit == nullptr || player->main_unit->decay != Unit::DECAY_ALIVE);
+        if (is_dead) {
             player->mission_result = mission_result::hero_died;
             if (this->IsCampaignMode()) {
                 if (!g_Director->campaign.handling_mission_end) {
@@ -9387,14 +9400,12 @@ void Server::UpdateMissionResult(Player* player) {
         bool campaign_respawn_ready = false;
         if (this->IsCampaignMode() && !g_Director->campaign.handling_mission_end &&
             player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40) {
-            uint32_t ready_ms = 0;
             auto it = g_Director->campaign.player_respawn_ready_ms.find(player->player_id);
-            if (it != g_Director->campaign.player_respawn_ready_ms.end()) {
-                ready_ms = it->second;
-            }
-            if (static_cast<int32_t>(GetTicksMs() - ready_ms) >= 0) {
+            if (it == g_Director->campaign.player_respawn_ready_ms.end()) {
+                g_Director->campaign.player_respawn_ready_ms[player->player_id] = GetTicksMs() + 30000;
+            } else if (static_cast<int32_t>(GetTicksMs() - it->second) >= 0) {
                 campaign_respawn_ready = true;
-                g_Director->campaign.player_respawn_ready_ms.erase(player->player_id);
+                g_Director->campaign.player_respawn_ready_ms.erase(it);
             }
         }
         if (this->multiplayer != 0 && player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40 &&
@@ -10161,6 +10172,8 @@ void Server::SnapshotCampaignPlayer(Player* player) {
         if (it != g_Director->campaign.player_respawn_ready_ms.end()) {
             int32_t rem = static_cast<int32_t>(it->second - GetTicksMs());
             snap.respawn_remaining_ms = (rem > 0) ? static_cast<uint32_t>(rem) : 0;
+        } else {
+            snap.respawn_remaining_ms = 30000;
         }
     }
     uint64_t key = CampaignRuntime::MakeCharKey(snap.id, snap.flags);
