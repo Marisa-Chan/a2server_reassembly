@@ -6,6 +6,7 @@
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
 #include "patch/hotkeys.h"
+#include "patch/key_bindings.h"
 #include "patch/settings_window.h"
 #include "patch/locale.h"
 #include "patch/signs.h"
@@ -445,6 +446,9 @@ intptr_t MainWindow::DispatchStandardMessage(uint32_t message, uintptr_t wParam,
 void MainWindow::OnSysKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
         if (key == VK_F10) {
+            if (this->DispatchBoundKey(key)) {
+                return;
+            }
             this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
             return;
         }
@@ -927,35 +931,94 @@ int32_t MainWindow::ConnectToServerAddress() {
     return 0;
 }
 
-// 4863f6 client 48a097
+// Handle "top-level" key actions (the retail F1/F2/F3, Num +/-, Pause case bodies); in-game actions go to the standard in-game handler (VisPlayingArea::OnKeyDown).
+// Returns true when the key was consumed.
+bool MainWindow::DispatchBoundKey(uint32_t key) {
+    if (tangar_keys::RouteCapture(key)) {
+        return true;
+    }
+    if (tangar_hotkeys::ShouldHandleHotkey((int32_t)key)) {
+        this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
+        return true;
+    }
+
+    tangar_keys::KeyAction action = tangar_keys::LookupPressed(key);
+    if (action == tangar_keys::KeyAction::NONE) {
+        return false;
+    }
+    if (this->console_active != 0 && !tangar_keys::AllowedWhileTyping(key)) {
+        return false; // the chat line gets the key
+    }
+    if (action == tangar_keys::KeyAction::DIPLOMACY && dynamic_cast<VisDiplomacy*>(this->vis_msgbox) != nullptr) {
+        // The diplomacy key toggles: pressing it again closes the dialog like OK.
+        this->vis_msgbox->MsgProc(VIS_MSG_HIDE_SCREEN, 0, 0);
+        return true;
+    }
+    if (tangar_keys::GetActionScope(action) == tangar_keys::ActionScope::TOP_LEVEL && !tangar_keys::AllowedWhileTyping(key) && this->dialogsMask != DIALOG_MASK_INGAME) {
+        // Top-level actions on typeable keys (letters, Space, Num +, ...) only
+        // fire on the map, so they don't trigger while typing in menus and dialogs.
+        return false;
+    }
+
+    switch (action) {
+    case tangar_keys::KeyAction::HELP:
+        this->PostMessage(MAIN_MSG_SHOW_HELP, 0, 0);
+        return true;
+
+    case tangar_keys::KeyAction::SAVE_GAME:
+        if ((this->dialogsMask == DIALOG_MASK_INGAME || this->dialogsMask == 0) && this->sessionMode == SESSION_LOCAL_BATTLE) {
+            this->PostMessage(MAIN_MSG_SHOW_SAVE_GAME, 0, 0);
+        }
+        if (this->dialogsMask == DIALOG_MASK_INGAME && this->net_session.internet_game != 0 && this->hat_settings.ishat != 0 && this->hat_settings.deathmatch == 3) {
+            this->PostMessage(MAIN_MSG_SHOW_QUEST_OBJECTIVES, 0, 0);
+        }
+        return true;
+
+    case tangar_keys::KeyAction::DIPLOMACY:
+        if (this->sessionMode == SESSION_LOCAL_BATTLE) {
+            if (this->dialogsMask == DIALOG_MASK_INGAME || this->dialogsMask == 0) {
+                this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
+            }
+        } else if (this->dialogsMask == DIALOG_MASK_INGAME && (this->net_session.internet_game == 0 || this->hat_settings.ishat == 0 || this->hat_settings.deathmatch == 0 || this->hat_settings.deathmatch == 3 || this->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)) {
+            this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
+        }
+        return true;
+
+    case tangar_keys::KeyAction::SPEED_UP:
+    case tangar_keys::KeyAction::SPEED_DOWN:
+        if (this->sessionMode != SESSION_SINGLEPLAYER && this->dialogsMask == DIALOG_MASK_INGAME) {
+            int32_t delta = (action == tangar_keys::KeyAction::SPEED_UP) ? 1 : -1;
+            if (this->SetSpeed(this->game_speed + delta) == 0) {
+                this->vis_map_context->msglog.AddWithCheck(TxtFile::AllLines[this->game_speed + 0x6c], clr_log_sblack, 5000);
+            } else {
+                g_Director->net_main.AnnouncePlayerName(TxtFile::AllLines[this->game_speed + 0x6c], nullptr);
+            }
+        }
+        return true;
+
+    case tangar_keys::KeyAction::PAUSE:
+        if (this->sessionMode == SESSION_LOCAL_BATTLE && this->dialogsMask == DIALOG_MASK_INGAME) {
+            VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x20, 0x30, 0x260, 0x1b0, TxtFile::AllLines[0x77], nullptr, 0);
+            this->PopUpScreen(mbox);
+        }
+        return true;
+
+    default:
+        break;
+    }
+
+    if ((this->dialogsMask & DIALOG_MASK_INGAME) != 0) {
+        this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
+        return true;
+    }
+    return false;
+}
+
 // 4863f6 (client: 48a097)
 void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
     if (this->input_locked == 0) {
-        // Tangar top_level_key (48a0de): custom hotkeys and non-top-level
-        // aliases go to the standard in-game handler; top-level aliases
-        // (help/diplomacy) dispatch straight into the F1/F3 case bodies.
-        {
-            int32_t dispatch = tangar_hotkeys::TopLevelKeyDispatch((int32_t)key);
-            if (dispatch == -1) {
-                this->vis_root->MsgProc(WM_KEYDOWN, key, 0);
-                return;
-            }
-            if (dispatch == VK_F1) {
-                this->PostMessage(MAIN_MSG_SHOW_HELP, 0, 0);
-                return;
-            }
-            if (dispatch == VK_F3) {
-                if (this->sessionMode == SESSION_LOCAL_BATTLE) {
-                    if (this->dialogsMask == DIALOG_MASK_INGAME || this->dialogsMask == 0) {
-                        this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
-                    }
-                } else if (this->dialogsMask == DIALOG_MASK_INGAME
-                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3 || hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)
-                          ) {
-                    this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
-                }
-                return;
-            }
+        if (this->DispatchBoundKey(key)) {
+            return;
         }
         switch (key) {
         case VK_BACK:
@@ -1002,13 +1065,6 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
             g_kbControlState = 1;
             break;
 
-        case VK_PAUSE:
-            if (this->sessionMode == SESSION_LOCAL_BATTLE && this->dialogsMask == DIALOG_MASK_INGAME) {
-                VisMessageBoxWithList* mbox = new VisMessageBoxWithList(1, 0x20, 0x30, 0x260, 0x1b0, TxtFile::AllLines[0x77], nullptr, 0);
-                this->PopUpScreen(mbox);
-            }
-            break;
-
         case VK_ESCAPE:
             // CHAT_fixEscape (client 48A0F7): close active chat console instead of opening menu.
             if (this->console_active != 0 && this->vis_1200 != nullptr) {
@@ -1044,62 +1100,20 @@ void MainWindow::OnKeyDown(uint32_t key, uint32_t repeat, uint32_t flags) {
             this->vis_root->MsgProc(WM_KEYDOWN, key - (VK_NUMPAD0 - '0'), 0);
             break;
 
+        // The plain Num +/- (game speed), F1-F3 and Pause case bodies moved to
+        // DispatchBoundKey as configurable actions; the Ctrl variants stay here.
         case VK_ADD:
-            if (g_kbControlState == 0) {
-                if (this->sessionMode != SESSION_SINGLEPLAYER && this->dialogsMask == DIALOG_MASK_INGAME) {
-                    if (this->SetSpeed(this->game_speed + 1) == 0) {
-                        this->vis_map_context->msglog.AddWithCheck(TxtFile::AllLines[this->game_speed + 0x6c], clr_log_sblack, 5000);
-                    } else {
-                        g_Director->net_main.AnnouncePlayerName(TxtFile::AllLines[this->game_speed + 0x6c], nullptr);
-                    }
-                }
-            } else {
+            if (g_kbControlState != 0) {
                 this->unlimited_speed = 1;
             }
             break;
 
         case VK_SUBTRACT:
-            if (g_kbControlState == 0) {
-                if (this->sessionMode != SESSION_SINGLEPLAYER && this->dialogsMask == DIALOG_MASK_INGAME) {
-                    if (this->SetSpeed(this->game_speed - 1) == 0) {
-                        this->vis_map_context->msglog.AddWithCheck(TxtFile::AllLines[this->game_speed + 0x6c], clr_log_sblack, 5000);
-                    } else {
-                        g_Director->net_main.AnnouncePlayerName(TxtFile::AllLines[this->game_speed + 0x6c], nullptr);
-                    }
-                }
-            } else {
+            if (g_kbControlState != 0) {
                 this->unlimited_speed = 0;
                 this->tick_anchor_time = GetTicksMs();
                 this->game_tic_counter = 0;
                 this->gap_0x43c = 0;
-            }
-            break;
-
-        case VK_F1:
-            this->PostMessage(MAIN_MSG_SHOW_HELP, 0, 0);
-            break;
-
-        case VK_F2:
-            if ((this->dialogsMask == DIALOG_MASK_INGAME || this->dialogsMask == 0) && this->sessionMode == SESSION_LOCAL_BATTLE) {
-                this->PostMessage(MAIN_MSG_SHOW_SAVE_GAME, 0, 0);
-            }
-
-            if (this->dialogsMask == DIALOG_MASK_INGAME && net_session.internet_game != 0 && hat_settings.ishat != 0 && hat_settings.deathmatch == 3){
-                this->PostMessage(MAIN_MSG_SHOW_QUEST_OBJECTIVES, 0, 0);
-            }
-            break;
-
-        case VK_F3:
-            if (g_kbShiftState == 0 || g_kbControlState == 0) {
-                if (this->sessionMode == SESSION_LOCAL_BATTLE) {
-                    if (this->dialogsMask == DIALOG_MASK_INGAME || this->dialogsMask == 0) {
-                        this->PostMessage(MAIN_MSG_SHOW_LOAD_GAME, 0, 0);
-                    }
-                } else if (this->dialogsMask == DIALOG_MASK_INGAME
-                    && (net_session.internet_game == 0 || hat_settings.ishat == 0 || hat_settings.deathmatch == 0 || hat_settings.deathmatch == 3 || hat_settings.deathmatch == GAME_TYPE_CAMPAIGN)
-                           ) {
-                    this->PostMessage(MAIN_MSG_SHOW_DIPLOMACY, 0, 0);
-                }
             }
             break;
 
@@ -1869,7 +1883,7 @@ int32_t SaveSettings() {
     g_SoundSettings.Save(store);
     g_settings.Save(store);
     tangar_cfg::SaveToStore(store);
-    tangar_hotkeys::SaveAliases(store);
+    tangar_keys::Save(store);
 
     MainWindow* wnd = GetMainWindow();
 

@@ -5,21 +5,28 @@
 #include <vector>
 
 #include "../vis_core.h"
+#include "key_bindings.h"
+
+class KeyBindingListBox;
 
 enum class SettingsTab : int32_t {
     kVideo = 0,
     kGameplay = 1,
-    kAudio = 2,
-    kAllods1 = 3,
-    kSystem = 4,
+    kControls = 2,
+    kAudio = 3,
+    kAllods1 = 4,
+    kSystem = 5,
 };
 
-// Unified tabbed settings dialog covering Video, Gameplay, Audio, Allods 1
-// look-and-feel, and System properties. Persists everything into settings.conf.
+constexpr int32_t kSettingsTabCount = 6;
+
+// Unified tabbed settings dialog covering Video, Gameplay, Controls (key
+// bindings), Audio, Allods 1 look-and-feel, and System properties. Persists
+// everything into settings.conf.
 class SettingsWindow : public VisWindow {
 public:
     SettingsWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, SettingsTab initial_tab, bool return_to_main_menu);
-    virtual ~SettingsWindow() {}
+    virtual ~SettingsWindow();
 
     virtual void OnCreate() override;
     virtual int32_t MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) override;
@@ -88,6 +95,9 @@ private:
         bool z_logsdir = true;
         bool menu_medallions = true;
         bool stats_based_level_selection = true;
+
+        // Controls
+        tangar_keys::KeyBindings key_bindings;
     };
 
     void CaptureInitialState();
@@ -102,6 +112,7 @@ private:
     void BuildAudioTab();
     void BuildAllods1Tab();
     void BuildSystemTab();
+    void BuildControlsTab();
 
     bool NeedsRestart() const;
     bool HasActiveCliOverride() const;
@@ -111,6 +122,17 @@ private:
     void OnCustomResolutionEdited();
     void RefreshVideoDynamicControls();
     void RefreshAllods1DynamicControls();
+
+    // Controls tab
+    tangar_keys::KeyAction SelectedKeyAction() const;
+    void RefreshKeyList();
+    void SetKeysInfo(const std::string& text);
+    void ShowKeysHint();
+    void BeginKeyCapture();
+    void CancelKeyCapture();
+    void OnKeyCaptured(uint32_t vk, uint8_t mods);
+    void UnbindSelectedKey();
+    bool HandleControlsKey(uint32_t vk);
 
     void ApplyAndSave();
     void RevertAudioPreview();
@@ -134,7 +156,14 @@ private:
     int32_t track_index = 0;
 
     std::vector<CVisualObject*> tab_controls;
-    VisButton* tab_buttons[5] = {};
+    VisButton* tab_buttons[kSettingsTabCount] = {};
     VisLabel* status_label = nullptr;
     VisButton* restart_button = nullptr;
+
+    // Controls tab state (the row/slot survive tab switches).
+    KeyBindingListBox* keys_list = nullptr;
+    VisLabel* keys_info = nullptr;
+    int32_t keys_row = 0;
+    int32_t keys_slot = 0;
+    bool keys_capturing = false;
 };

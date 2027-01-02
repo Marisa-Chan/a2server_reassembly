@@ -5,7 +5,7 @@
 #ifdef A2CLIENT
 #include "patch/client_config.h"
 #include "patch/hat_client.h"
-#include "patch/hotkeys.h"
+#include "patch/key_bindings.h"
 #include "patch/itempng.h"
 #include "patch/locale.h"
 #include "patch/menu.h"
@@ -784,7 +784,7 @@ int32_t GameApp::InitInstance() {
     SettingsStore settings_store;
     LoadOrMigrateSettings(settings_store);
     tangar_cfg::LoadFromStore(settings_store);
-    tangar_hotkeys::LoadAliases(settings_store);
+    tangar_keys::Load(settings_store);
     tangar_cfg::InitClientLogFile();
 #ifdef A2TANGAR_HAT
     tangar_client::CleanupOldUpdateFiles();
@@ -799,7 +799,7 @@ int32_t GameApp::InitInstance() {
     if (tangar_cfg::MigrateLegacyConfigIfNeeded(settings_store)) {
         settings_store.SaveFile(kSettingsFileName);
         tangar_cfg::LoadFromStore(settings_store);
-        tangar_hotkeys::LoadAliases(settings_store);
+        tangar_keys::Load(settings_store);
     }
 #endif
     tangar_locale::DecideLanguage();

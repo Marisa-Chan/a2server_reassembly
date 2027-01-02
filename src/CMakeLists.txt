@@ -364,6 +364,7 @@ if(A2_BUILD_CLIENT)
     patch/hotkeys.cpp
     patch/image.cpp
     patch/itempng.cpp
+    patch/key_bindings.cpp
     patch/kick_char.cpp
     patch/locale.cpp
     patch/map_rotation.cpp

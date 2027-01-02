@@ -484,6 +484,7 @@ public:
     void OnSetFocus(HWND old_wnd); // 4863c6 (client: 48a067)
     void OnKeyDown(uint32_t, uint32_t, uint32_t); // 4863f6 (client: 48a097)
     void OnSysKeyDown(uint32_t, uint32_t, uint32_t); // 486a2f (client: 48a72c)
+    bool DispatchBoundKey(uint32_t key);
     void OnKeyUp(uint32_t, uint32_t, uint32_t); // 486bb0 (client: 48a8ad)
     void OnSysKeyUp(uint32_t, uint32_t, uint32_t); // 486c25 (client: 48a922)
     void OnChar(uint32_t, uint32_t, uint32_t); // 48a35f (client: 48e5ec)

@@ -4,6 +4,7 @@
 #include "patch/netlog.h"
 #include "patch/client_config.h"
 #include "patch/hotkeys.h"
+#include "patch/key_bindings.h"
 #include <cmath>
 #include <filesystem>
 #include <typeinfo>
@@ -7916,18 +7917,18 @@ void VisPlayingArea::TangarHandleHotkey(uint32_t key) {
 // 40c902 (client: 40c989)
 int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
     MainWindow* wnd = GetMainWindow();
-    // Tangar hotkey_handler (40c997): route bound keys straight into the F-key
-    // logic, and re-enter the retail switch with aliased action keys.
+    // Tangar hotkey_handler (40c997): route bound item/spell keys straight into
+    // the F-key logic.
     if (tangar_hotkeys::ShouldHandleHotkey(wparam)) {
         this->TangarHandleHotkey(wparam);
         return 1;
     }
-    int alias_key = tangar_hotkeys::HandleAliasKey(wparam);
-    if (alias_key != 0) {
-        wparam = (uint32_t)alias_key;
-    }
+    // The retail action keys (A, C, Ctrl+U, Space, ...) are configurable: the
+    // switch below runs on the bound action instead of the raw key.
+    const bool is_dead = this->my_unit != nullptr && this->my_unit->hp <= -40;
+    tangar_keys::KeyAction action = tangar_keys::LookupPressed(wparam, is_dead);
     if (wnd->dialogsMask == DIALOG_MASK_INGAME && this->scenario != nullptr) {
-        if (wnd->console_active != 0) {
+        if (wnd->console_active != 0 && (action == tangar_keys::KeyAction::NONE || !tangar_keys::AllowedWhileTyping(wparam))) {
             wnd->vis_1200->OnKeyDown(wparam);
             return 0;
         }
@@ -7945,204 +7946,192 @@ int32_t VisPlayingArea::OnKeyDown(uint32_t wparam) {
             }
             return 1;
         }
-        switch (wparam) {
-        case VK_BACK:
+        if (action == tangar_keys::KeyAction::NONE) {
+            if (wparam >= VK_F4 && wparam <= VK_F12) {
+                // Tangar f_key_handler (40caff): the custom-hotkey map replaces the
+                // retail F4-F12 shortcut slots.
+                this->TangarHandleHotkey(wparam);
+            }
+            return 0;
+        }
+        const bool can_order = this->selected_object_count != 0 && (this->selection_flags & SEL_NON_CONTROLLABLE) == 0;
+        switch (action) {
+        // Unit orders: the retail handler required a controllable selection (and
+        // no Ctrl, which the binding's modifiers now express).
+        case tangar_keys::KeyAction::ORDER_ATTACK:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_ATTACK);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_CAST:
+            if (!can_order) {
+                return 0;
+            }
+            if (this->IsBookOpen() == 0) {
+                this->SetOrderMode(ORDER_MODE_CAST);
+            }
+            return 1;
+        case tangar_keys::KeyAction::ORDER_DEFEND:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_DEFEND);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_GUARD:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_GUARD);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_STOP:
+            if (!can_order) {
+                return 0;
+            }
+            this->SendGroupStop();
+            return 1;
+        case tangar_keys::KeyAction::ORDER_MOVE:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_MOVE);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_PICKUP:
+            if (!can_order) {
+                return 0;
+            }
+            this->SendGroupGather();
+            return 1;
+        case tangar_keys::KeyAction::ORDER_RETREAT:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_RETREAT);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_SWARM:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_SWARM);
+            return 1;
+        case tangar_keys::KeyAction::ORDER_STAND:
+            if (!can_order) {
+                return 0;
+            }
+            this->SetOrderMode(ORDER_MODE_AGGRESSIVE);
+            return 1;
+
+        case tangar_keys::KeyAction::CLEAR_MESSAGES:
             this->msglog.Clear();
             break;
-        case VK_RETURN:
+        case tangar_keys::KeyAction::OPEN_CHAT:
             wnd->OpenConsoleInput();
             break;
-        case VK_LEFT:
-            if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                this->ScrollMapX(-1);
+        case tangar_keys::KeyAction::SCROLL_LEFT:
+            this->ScrollMapX(-1);
+            break;
+        case tangar_keys::KeyAction::SCROLL_UP:
+            this->ScrollMapY(-1);
+            break;
+        case tangar_keys::KeyAction::SCROLL_RIGHT:
+            this->ScrollMapX(1);
+            break;
+        case tangar_keys::KeyAction::SCROLL_DOWN:
+            this->ScrollMapY(1);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_PANELS:
+            if (this->IsBagOpen() == 0 && this->IsBookOpen() == 0) {
+                wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+                this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+                wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+                this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+            } else {
+                if (this->IsBagOpen() != 0) {
+                    wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+                    this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+                }
+                if (this->IsBookOpen() != 0) {
+                    wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+                    this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+                }
             }
             break;
-        case VK_UP:
-            if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                this->ScrollMapY(-1);
+        case tangar_keys::KeyAction::RESPAWN:
+            if (is_dead) {
+                this->SendRequestRespawn();
             }
             break;
-        case VK_RIGHT:
-            if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                this->ScrollMapX(1);
+        case tangar_keys::KeyAction::TOGGLE_SPELLBOOK:
+            wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+            this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_MSG_COLORS:
+            SetMessageColors(g_MessageColors == 0);
+            this->msglog.Add(txt_patch.GetLine(g_MessageColors + 0x55), clr_log_sblack, 2000);
+            break;
+        case tangar_keys::KeyAction::SELECT_ALL:
+            this->SelectAllOwnUnits();
+            break;
+        case tangar_keys::KeyAction::CYCLE_FORMATION:
+            this->CycleFormation();
+            this->msglog.Add(TxtFile::AllLines[this->GetFormation() + 0x61], clr_log_sblack, 2000);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_HEALTH:
+            this->ToggleShowHp();
+            this->msglog.Add(TxtFile::AllLines[this->show_hp + 0x64], clr_log_sblack, 2000);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_INVENTORY:
+            wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+            this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_CLAN_NAMES:
+            if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+                g_settings.ClanNames = g_settings.ClanNames == 0;
+                this->msglog.Add(TxtFile::AllLines[g_settings.ClanNames + 0x16F], clr_log_sblack, 2000);
             }
             break;
-        case VK_DOWN:
-            if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                this->ScrollMapY(1);
-            }
+        case tangar_keys::KeyAction::TOGGLE_FLYING_HP:
+            this->ToggleFlyingHp();
+            this->msglog.Add(TxtFile::AllLines[this->flying_hp + 0x66], clr_log_sblack, 2000);
             break;
-        case VK_F4:
-        case VK_F5:
-        case VK_F6:
-        case VK_F7:
-        case VK_F8:
-        case VK_F9:
-        case VK_F10:
-        case VK_F11:
-        case VK_F12: {
-            // Tangar f_key_handler (40caff): the custom-hotkey map replaces the
-            // retail F4-F12 shortcut slots.
-            this->TangarHandleHotkey(wparam);
+        case tangar_keys::KeyAction::TOGGLE_DAY_NIGHT:
+            g_settings.ShowTimeFlow = g_settings.ShowTimeFlow == 0;
+            this->msglog.Add(TxtFile::AllLines[g_settings.ShowTimeFlow + 0x68], clr_log_sblack, 2000);
+            this->UpdateDayNightCycle(1);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_SMOOTHING:
+            g_settings.Smoothing = g_settings.Smoothing == 0;
+            this->msglog.Add(TxtFile::AllLines[g_settings.Smoothing + 0x6A], clr_log_sblack, 2000);
+            break;
+        case tangar_keys::KeyAction::TOGGLE_NET_STATS:
+            g_ShowNetStats = g_ShowNetStats == 0;
+            break;
+        case tangar_keys::KeyAction::HURT_SELF:
+            this->SendHurtSelf();
+            break;
+        case tangar_keys::KeyAction::CYCLE_AUTOCAST: {
+            this->CycleAutoCastGroup();
+            AutoCastSettings acast_cfg(static_cast<uint8_t>(g_settings.AutoCasting));
+            int32_t cast_state = acast_cfg.tier_medium != 0;
+            if (acast_cfg.tier_high != 0) {
+                cast_state = 2;
+            }
+            this->msglog.Add(txt_patch.GetLine(cast_state + 0x73), clr_log_sblack, 2000);
             break;
         }
+        case tangar_keys::KeyAction::QUEST_LOG:
+            if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
+                wnd->PostMessage(MAIN_MSG_TOGGLE_QUEST_STATUS, 0, 0);
+            }
+            break;
+        case tangar_keys::KeyAction::CYCLE_RETREAT:
+            this->CycleWimpyMode();
+            this->msglog.Add(TxtFile::AllLines[this->GetWimpyMode() + 0x5E], clr_log_sblack, 2000);
+            break;
         default:
-            if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                if (g_kbControlState == 0 && this->selected_object_count != 0 && (this->selection_flags & SEL_NON_CONTROLLABLE) == 0) {
-                    switch (wparam) {
-                    case 'A':
-                        this->SetOrderMode(ORDER_MODE_ATTACK);
-                        return 1;
-                    case 'C':
-                        if (this->IsBookOpen() == 0) {
-                            this->SetOrderMode(ORDER_MODE_CAST);
-                        }
-                        return 1;
-                    case 'D':
-                        this->SetOrderMode(ORDER_MODE_DEFEND);
-                        return 1;
-                    case 'G':
-                        this->SetOrderMode(ORDER_MODE_GUARD);
-                        return 1;
-                    case 'L':
-                        this->SendGroupStop();
-                        return 1;
-                    case 'M':
-                        this->SetOrderMode(ORDER_MODE_MOVE);
-                        return 1;
-                    case 'P':
-                        this->SendGroupGather();
-                        return 1;
-                    case 'R':
-                        this->SetOrderMode(ORDER_MODE_RETREAT);
-                        return 1;
-                    case 'S':
-                        this->SetOrderMode(ORDER_MODE_SWARM);
-                        return 1;
-                    case 'T':
-                        this->SetOrderMode(ORDER_MODE_AGGRESSIVE);
-                        return 1;
-                    }
-                }
-                switch (wparam) {
-                case VK_SPACE:
-                    if (wnd->dialogsMask == DIALOG_MASK_INGAME && wnd->console_active == 0) {
-                        if (this->my_unit == nullptr || this->my_unit->hp > -40) {
-                            if (this->IsBagOpen() == 0 && this->IsBookOpen() == 0) {
-                                wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                                this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                                wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                                this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                            } else {
-                                if (this->IsBagOpen() != 0) {
-                                    wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                                    this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                                }
-                                if (this->IsBookOpen() != 0) {
-                                    wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                                    this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                                }
-                            }
-                        } else {
-                            this->SendRequestRespawn();
-                        }
-                    }
-                    break;
-                case 'B':
-                case 'Q':
-                    if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                        wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                        this->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);
-                    }
-                    break;
-                case 'C':
-                    if (g_kbControlState != 0) {
-                        SetMessageColors(g_MessageColors == 0);
-                        this->msglog.Add(txt_patch.GetLine(g_MessageColors + 0x55), clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'E':
-                    this->SelectAllOwnUnits();
-                    break;
-                case 'F':
-                    if (g_kbControlState != 0) {
-                        this->CycleFormation();
-                        this->msglog.Add(TxtFile::AllLines[this->GetFormation() + 0x61], clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'H':
-                    if (g_kbControlState != 0) {
-                        this->ToggleShowHp();
-                        this->msglog.Add(TxtFile::AllLines[this->show_hp + 0x64], clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'I':
-                case VK_OEM_3:
-                    if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                        wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                        this->MsgProc(VIS_MSG_TOGGLE_SELECT_PANEL, 0, 0);
-                    }
-                    break;
-                case 'K':
-                    if (g_kbControlState != 0 && wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-                        g_settings.ClanNames = g_settings.ClanNames == 0;
-                        this->msglog.Add(TxtFile::AllLines[g_settings.ClanNames + 0x16F], clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'L':
-                    if (g_kbControlState != 0) {
-                        this->ToggleFlyingHp();
-                        this->msglog.Add(TxtFile::AllLines[this->flying_hp + 0x66], clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'N':
-                    if (g_kbControlState != 0) {
-                        g_settings.ShowTimeFlow = g_settings.ShowTimeFlow == 0;
-                        this->msglog.Add(TxtFile::AllLines[g_settings.ShowTimeFlow + 0x68], clr_log_sblack, 2000);
-                        this->UpdateDayNightCycle(1);
-                    }
-                    break;
-                case 'O':
-                    if (g_kbControlState != 0) {
-                        g_settings.Smoothing = g_settings.Smoothing == 0;
-                        this->msglog.Add(TxtFile::AllLines[g_settings.Smoothing + 0x6A], clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'T':
-                    if (g_kbControlState != 0) {
-                        g_ShowNetStats = g_ShowNetStats == 0;
-                    }
-                    break;
-                case 'U':
-                    if (g_kbControlState == 0) {
-                        if (wnd->dialogsMask == DIALOG_MASK_INGAME) {
-                            this->SendHurtSelf();
-                        }
-                    } else {
-                        this->CycleAutoCastGroup();
-                        AutoCastSettings acast_cfg(static_cast<uint8_t>(g_settings.AutoCasting));
-                        int32_t cast_state = acast_cfg.tier_medium != 0;
-                        if (acast_cfg.tier_high != 0) {
-                            cast_state = 2;
-                        }
-                        this->msglog.Add(txt_patch.GetLine(cast_state + 0x73), clr_log_sblack, 2000);
-                    }
-                    break;
-                case 'W':
-                    if (g_kbControlState == 0) {
-                        if (wnd->sessionMode != SESSION_LOCAL_BATTLE) {
-                            wnd->PostMessage(MAIN_MSG_TOGGLE_QUEST_STATUS, 0, 0);
-                        }
-                    } else {
-                        this->CycleWimpyMode();
-                        this->msglog.Add(TxtFile::AllLines[this->GetWimpyMode() + 0x5E], clr_log_sblack, 2000);
-                    }
-                    break;
-                }
-            }
             break;
         }
-    } else if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 && (wparam == 'B' || wparam == 'Q')) {
+    } else if ((wnd->dialogsMask & DIALOG_MASK_SHOP) != 0 && action == tangar_keys::KeyAction::TOGGLE_SPELLBOOK) {
         CVisualObject* shop = wnd->vis_root->FindChild(1000);
         if (shop != nullptr) {
             wnd->vis_right_panel->MsgProc(VIS_MSG_TOGGLE_SPELL_PANEL, 0, 0);

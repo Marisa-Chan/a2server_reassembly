@@ -23,7 +23,7 @@ extern const char** a2_argv;
 #include "../sdl_platform.h"
 #include "../vis_playing_area.h"
 #include "config_new.h"
-#include "hotkeys.h"
+#include "key_bindings.h"
 #include "tangar_log.h"
 
 #include <cctype>
@@ -276,15 +276,7 @@ void Parse2x(std::ifstream& f) {
         } else if (cmd[0] == "map_edge") {
             map_edge = (cmd.size() == 2) ? StrToBool(cmd[1]) : true;
         } else if (cmd.size() == 2 && cmd[0].compare(0, 6, "alias:") == 0) {
-            std::string name = cmd[0].substr(6);
-            std::string action = cmd[1];
-            for (char& c : name) {
-                c = (char)tolower((unsigned char)c);
-            }
-            for (char& c : action) {
-                c = (char)tolower((unsigned char)c);
-            }
-            tangar_hotkeys::ParseAlias(name, action);
+            tangar_keys::ApplyLegacyAlias(cmd[0].substr(6), cmd[1]);
         }
     }
 
@@ -671,10 +663,10 @@ bool MigrateLegacyConfigIfNeeded(SettingsStore& store) {
     // Load any existing settings.conf values first, then overlay legacy allods2.cfg / allods2.conf
     // so existing users migrating to single-file settings.conf keep their allods2.cfg customizations.
     LoadFromStore(store);
-    tangar_hotkeys::LoadAliases(store);
+    tangar_keys::Load(store);
     ParseConfig();
     SaveToStore(store);
-    tangar_hotkeys::SaveAliases(store);
+    tangar_keys::Save(store);
     store.SetBool("migrated_allods2_cfg", true);
     return true;
 }

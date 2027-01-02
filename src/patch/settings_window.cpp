@@ -10,6 +10,7 @@
 #include "../core/fs_util.h"
 #include "../game_app.h"
 #include "../gfx.h"
+#include "../gfx_render_pipeline.h"
 #include "../main_window.h"
 #include "../sdl_platform.h"
 #include "../sound.h"
@@ -21,23 +22,26 @@
 namespace {
 
 enum SettingsMsg : uint32_t {
-    MSG_TAB_VIDEO        = 0x520,
-    MSG_TAB_GAMEPLAY     = 0x521,
-    MSG_TAB_AUDIO        = 0x522,
-    MSG_TAB_ALLODS1      = 0x523,
-    MSG_TAB_SYSTEM       = 0x524,
-    MSG_CYCLE_RESOLUTION = 0x525,
-    MSG_CYCLE_PRESENTER  = 0x526,
-    MSG_CYCLE_MAX_FPS    = 0x527,
-    MSG_CYCLE_LANGUAGE   = 0x528,
-    MSG_CYCLE_A1_BASE    = 0x529, // 9 buttons: 0x529..0x531
-    MSG_RESTART_NOW      = 0x532,
+    MSG_TAB_BASE         = 0x520, // one per SettingsTab: 0x520..0x525
+    MSG_CYCLE_RESOLUTION = 0x526,
+    MSG_CYCLE_PRESENTER  = 0x527,
+    MSG_CYCLE_MAX_FPS    = 0x528,
+    MSG_CYCLE_LANGUAGE   = 0x529,
+    MSG_CYCLE_A1_BASE    = 0x52A, // 9 buttons: 0x52A..0x532
+    MSG_RESTART_NOW      = 0x533,
+    MSG_KEYS_CHANGE      = 0x534,
+    MSG_KEYS_UNBIND      = 0x535,
+    MSG_KEYS_DEFAULT     = 0x536,
+    MSG_KEYS_RESET_ALL   = 0x537,
+    MSG_KEYS_CAPTURED    = 0x538, // from tangar_keys capture: wparam = vk, lparam = KeyMod
+    MSG_KEYS_CELL_CLICK  = 0x539, // from KeyBindingListBox: wparam = slot
+    MSG_KEYS_CELL_UNBIND = 0x53A, // from KeyBindingListBox: wparam = slot
 };
 
 enum CtrlId : int32_t {
     // Persistent chrome
     ID_TITLE          = 100,
-    ID_TAB_BASE       = 110, // 110..114
+    ID_TAB_BASE       = 110, // 110..115
     ID_STATUS_LABEL   = 120,
     ID_BTN_OK         = 121,
     ID_BTN_RESTART    = 122,
@@ -99,7 +103,20 @@ enum CtrlId : int32_t {
     ID_SYS_LOGSDIR    = 605,
     ID_SYS_MEDALLIONS = 607,
     ID_SYS_STATS_LVL  = 608,
+
+    // Controls tab
+    ID_KEYS_INFO      = 701,
+    ID_KEYS_LIST      = 702,
+    ID_KEYS_LIST_SCRL = 703,
+    ID_KEYS_CHANGE    = 704,
+    ID_KEYS_UNBIND    = 705,
+    ID_KEYS_DEFAULT   = 706,
+    ID_KEYS_RESET_ALL = 707,
 };
+
+// Controls tab list columns, relative to the list's left edge.
+constexpr int32_t kKeyColSlot0 = 272;
+constexpr int32_t kKeyColSlot1 = 384;
 
 struct ResPreset {
     uint32_t w;
@@ -238,6 +255,148 @@ int8_t CycleMusicMode(int8_t v) {
 
 } // namespace
 
+// VisLabel that wraps text to fit its rect (up to as many lines as fit), used
+// for the Controls tab hint and key-capture status line.
+class WrappedVisLabel : public VisLabel {
+public:
+    WrappedVisLabel(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b,
+        const char* _text, CGameFont* _font, uint16_t* _colorsh)
+        : VisLabel(_id, l, t, r, b, _text, _font, _colorsh, CGameFont::ALIGN_LEFT_TOP) {
+    }
+
+    virtual void Draw() override {
+        if (this->parent == nullptr) {
+            return;
+        }
+        Rect res = this->ClientRectToScreen(this->rect);
+        RenderScope scope(RenderLayer::Gui);
+        this->parent->DrawBackground(&res);
+        if (this->text.empty()) {
+            return;
+        }
+
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        SetClipRect(res);
+
+        std::vector<std::string>& lines = this->font->StringArrayForRect(res, this->text.c_str());
+        int32_t font_h = this->font->GetHeight();
+        int32_t line_h = font_h + 1;
+        int32_t y = res.top;
+        if (lines.size() == 1 && res.Height() > font_h) {
+            y = res.top + (res.Height() - font_h) / 2;
+        }
+        for (size_t i = 0; i < lines.size(); i++) {
+            if (y + font_h > res.bottom + 1) {
+                break;
+            }
+            this->font->DrawTextWithShadow(res.left, y, lines[i].c_str(), CGameFont::ALIGN_LEFT_TOP, this->color_sh, 1);
+            y += line_h;
+        }
+
+        SetClipRect(saved_clip);
+    }
+};
+
+// Controls tab list: one row per tangar_keys::KeyAction, drawn as
+// "<action>  <key 1>  <key 2>". Clicking a key cell asks the owner window to
+// capture a new key for it, right-clicking unbinds it.
+class KeyBindingListBox : public VisListBox {
+public:
+    KeyBindingListBox(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, int32_t scroll_id)
+        : VisListBox(_id, l, t, r, b, g_font1, p_clrsh_Black, p_clrsh_ShockingBlack, scroll_id, "") {
+    }
+
+    virtual void DrawItem(int32_t idx, Point pos, uint16_t* clr) override {
+        if (this->IsValidIndex(idx) == 0 || this->bindings == nullptr || idx >= tangar_keys::kActionCount) {
+            return;
+        }
+
+        Rect saved_clip;
+        GetClipRect(&saved_clip);
+        Rect rt = this->ClientRectToScreen(this->rect);
+        int32_t bottom = pos.y + 2 + this->font->GetHeight();
+
+        SetClipRect(pos.x, pos.y, rt.left + kKeyColSlot0 - 8, bottom);
+        this->font->DrawTextWithShadow(pos.x, pos.y, this->entries[idx].c_str(), CGameFont::ALIGN_LEFT_TOP, clr, 1);
+
+        for (int32_t slot = 0; slot < tangar_keys::kSlotsPerAction; slot++) {
+            int32_t x0 = rt.left + ((slot == 0) ? kKeyColSlot0 : kKeyColSlot1);
+            int32_t x1 = (slot == 0) ? rt.left + kKeyColSlot1 - 4 : rt.right - 4;
+            bool active = idx == this->selected_index && slot == this->selected_slot;
+            tangar_keys::KeyCombo combo = this->bindings->slots[idx][slot];
+            // Keys changed from their defaults (including unbound ones) stand out in yellow.
+            bool rebound = combo != tangar_keys::DefaultCombo(tangar_keys::ActionFromIndex(idx), slot);
+            std::string text;
+            if (active && this->capturing) {
+                text = Str("keys_press_key", "Press a key");
+                rebound = false;
+            } else {
+                text = tangar_keys::ComboLabel(combo);
+                if (text.empty()) {
+                    text = "-"; // the minus key itself is labeled "Minus"
+                }
+            }
+            if (active) {
+                text = "[" + text + "]";
+            }
+            SetClipRect(x0, pos.y, x1, bottom);
+            this->font->DrawTextWithShadow(x0, pos.y, text.c_str(), CGameFont::ALIGN_LEFT_TOP, rebound ? clrsh_GoldenFizz : clr, 1);
+        }
+
+        SetClipRect(saved_clip.left, saved_clip.top, saved_clip.right, saved_clip.bottom);
+    }
+
+    virtual int32_t OnLButtonUp(uint32_t wparam, Point pos) override {
+        int32_t res = VisListBox::OnLButtonUp(wparam, pos);
+        int32_t slot = this->SlotAt(pos.x);
+        if (slot >= 0 && this->RowAt(pos.y) >= 0) {
+            this->parent->MsgProc(MSG_KEYS_CELL_CLICK, slot, this->selected_index);
+        }
+        return res;
+    }
+
+    virtual int32_t OnRButtonDown(uint32_t wparam, Point pos) override {
+        int32_t row = this->RowAt(pos.y);
+        int32_t slot = this->SlotAt(pos.x);
+        if (row < 0 || slot < 0) {
+            return 1;
+        }
+        if (row != this->selected_index) {
+            this->SelectItem(row);
+        }
+        this->parent->MsgProc(MSG_KEYS_CELL_UNBIND, slot, row);
+        return 1;
+    }
+
+    // Key column under a screen x, -1 for the action name column.
+    int32_t SlotAt(int32_t x) {
+        int32_t rel = x - this->ClientPtToScreen(this->rect.TopLeft()).x;
+        if (rel >= kKeyColSlot1) {
+            return 1;
+        }
+        if (rel >= kKeyColSlot0) {
+            return 0;
+        }
+        return -1;
+    }
+
+    // Entry index under a screen y, -1 if none.
+    int32_t RowAt(int32_t y) {
+        int32_t idx = this->YToIndex(y);
+        if (idx < 0 || idx >= this->num_vis_entry) {
+            return -1;
+        }
+        idx += this->vis_start_index;
+        return (idx < IntSize(this->entries)) ? idx : -1;
+    }
+
+public:
+    const tangar_keys::KeyBindings* bindings = nullptr;
+    int32_t selected_slot = 0;
+    bool capturing = false;
+};
+
 SettingsWindow::SettingsWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int32_t b, SettingsTab initial_tab, bool return_to_main_menu)
     : VisWindow(_id, l, t, r, b, nullptr),
       active_tab(initial_tab),
@@ -247,6 +406,10 @@ SettingsWindow::SettingsWindow(int32_t _id, int32_t l, int32_t t, int32_t r, int
     if (mwnd != nullptr && (mwnd->dialogsMask & DIALOG_MASK_INGAME) != 0) {
         this->in_game = true;
     }
+}
+
+SettingsWindow::~SettingsWindow() {
+    tangar_keys::EndCapture(this);
 }
 
 int32_t SettingsWindow::ConvVolumeToSlider(int32_t vol, int32_t max_val) {
@@ -380,6 +543,9 @@ void SettingsWindow::CaptureInitialState() {
     d.menu_medallions = tangar_cfg::menu_medallions;
     d.stats_based_level_selection = tangar_cfg::stats_based_level_selection;
 
+    // Controls
+    d.key_bindings = tangar_keys::Current();
+
     this->initial = d;
     this->draft = d;
 }
@@ -396,23 +562,25 @@ void SettingsWindow::OnCreate() {
         Str("title", "Settings"),
         g_font1, p_clrsh_Black, CGameFont::ALIGN_HCENTER));
 
-    const char* tab_labels[5] = {
+    // Indexed by SettingsTab.
+    const char* tab_labels[kSettingsTabCount] = {
         Str("tab_video", "Video"),
         Str("tab_gameplay", "Gameplay"),
+        Str("tab_controls", "Controls"),
         Str("tab_audio", "Audio"),
         Str("tab_allods1", "Allods 1"),
         Str("tab_system", "System"),
     };
 
-    const int32_t tab_w = 102;
+    const int32_t tab_w = 84;
     const int32_t tab_gap = 4;
-    const int32_t total_tabs_w = 5 * tab_w + 4 * tab_gap;
+    const int32_t total_tabs_w = kSettingsTabCount * tab_w + (kSettingsTabCount - 1) * tab_gap;
     const int32_t tab_x0 = (win_w - total_tabs_w) / 2;
-    for (int32_t i = 0; i < 5; i++) {
+    for (int32_t i = 0; i < kSettingsTabCount; i++) {
         int32_t x = tab_x0 + i * (tab_w + tab_gap);
         VisButton* tb = new VisButton(
             ID_TAB_BASE + i, x, 38, x + tab_w, 62,
-            tab_labels[i], g_font1, nullptr, MSG_TAB_VIDEO + i, 0, "");
+            tab_labels[i], g_font1, nullptr, MSG_TAB_BASE + i, 0, "");
         this->tab_buttons[i] = tb;
         this->AddChild(tb);
     }
@@ -465,6 +633,9 @@ void SettingsWindow::DestroyTabControls() {
     if (this->active_tab == SettingsTab::kAudio && mwnd != nullptr && mwnd->music_player != nullptr) {
         mwnd->music_player->SetPlayNotify(0);
     }
+    this->CancelKeyCapture();
+    this->keys_list = nullptr;
+    this->keys_info = nullptr;
 
     if (this->focus_obj != nullptr) {
         this->focus_obj->ChangeFlags(FLAG_FOCUS, false);
@@ -485,7 +656,7 @@ void SettingsWindow::DestroyTabControls() {
 
 void SettingsWindow::UpdateTabButtonStyles() {
     int32_t cur = static_cast<int32_t>(this->active_tab);
-    for (int32_t i = 0; i < 5; i++) {
+    for (int32_t i = 0; i < kSettingsTabCount; i++) {
         VisButton* tb = this->tab_buttons[i];
         if (tb != nullptr) {
             tb->clr = (i == cur) ? p_clrsh_Gold : nullptr;
@@ -542,6 +713,9 @@ void SettingsWindow::BuildActiveTab() {
         break;
     case SettingsTab::kSystem:
         this->BuildSystemTab();
+        break;
+    case SettingsTab::kControls:
+        this->BuildControlsTab();
         break;
     }
 }
@@ -1024,6 +1198,172 @@ void SettingsWindow::BuildSystemTab() {
 #endif
 }
 
+void SettingsWindow::BuildControlsTab() {
+    const bool compact = (this->rect.Height() < 460);
+    const int32_t x0 = 32;
+    const int32_t x1 = 552;
+    const int32_t y0 = compact ? 68 : 76;
+    const int32_t btn_y = this->rect.Height() - 78 - 30;
+
+    const int32_t hy = y0;
+    this->AddTabControl(new VisLabel(-1, x0 + 4, hy, x0 + kKeyColSlot0 - 8, hy + 16,
+        Str("keys_action", "Action"), g_font1, p_clrsh_Gold, CGameFont::ALIGN_LEFT_TOP));
+    this->AddTabControl(new VisLabel(-1, x0 + kKeyColSlot0, hy, x0 + kKeyColSlot1 - 4, hy + 16,
+        Str("keys_primary", "Key"), g_font1, p_clrsh_Gold, CGameFont::ALIGN_LEFT_TOP));
+    this->AddTabControl(new VisLabel(-1, x0 + kKeyColSlot1, hy, x1 - 24, hy + 16,
+        Str("keys_secondary", "Alternate"), g_font1, p_clrsh_Gold, CGameFont::ALIGN_LEFT_TOP));
+
+    // Leave room for up to 2 wrapped lines of keys_info between the list and buttons.
+    KeyBindingListBox* list = new KeyBindingListBox(ID_KEYS_LIST, x0, hy + 18, x1 - 24, btn_y - 36, ID_KEYS_LIST_SCRL);
+    for (int32_t i = 0; i < tangar_keys::kActionCount; i++) {
+        list->AddItem(tangar_keys::ActionLabel(tangar_keys::ActionFromIndex(i)));
+    }
+    list->bindings = &this->draft.key_bindings;
+    if (this->keys_row < 0 || this->keys_row >= tangar_keys::kActionCount) {
+        this->keys_row = 0;
+    }
+    list->SetSelectedIndex(this->keys_row);
+    if (list->num_vis_entry > 0 && this->keys_row >= list->num_vis_entry) {
+        list->vis_start_index = this->keys_row - list->num_vis_entry + 1;
+    }
+    list->selected_slot = this->keys_slot;
+    this->keys_list = list;
+    this->AddTabControl(list);
+
+    Rect lr = list->GetRect();
+    VisScrollBar* scrl = new VisScrollBar(ID_KEYS_LIST_SCRL, lr.right, lr.top, lr.right + 24, lr.bottom, nullptr);
+    this->AddTabControl(scrl);
+    scrl->SetPos(this->keys_row, tangar_keys::kActionCount);
+
+    this->keys_info = new WrappedVisLabel(ID_KEYS_INFO, x0, lr.bottom + 2, x1, btn_y - 2, "", g_font1, p_clrsh_Black);
+    this->AddTabControl(this->keys_info);
+
+    const int32_t btn_gap = 8;
+    const int32_t btn_w = (x1 - x0 - 3 * btn_gap) / 4;
+    const char* btn_labels[4] = {
+        Str("keys_change", "Change"),
+        Str("keys_unbind", "Unbind"),
+        Str("keys_default", "Default"),
+        Str("keys_reset_all", "Reset all"),
+    };
+    const int32_t btn_ids[4] = { ID_KEYS_CHANGE, ID_KEYS_UNBIND, ID_KEYS_DEFAULT, ID_KEYS_RESET_ALL };
+    const uint32_t btn_msgs[4] = { MSG_KEYS_CHANGE, MSG_KEYS_UNBIND, MSG_KEYS_DEFAULT, MSG_KEYS_RESET_ALL };
+    for (int32_t i = 0; i < 4; i++) {
+        int32_t bx = x0 + i * (btn_w + btn_gap);
+        this->AddTabControl(new VisButton(btn_ids[i], bx, btn_y, bx + btn_w, btn_y + 24,
+            btn_labels[i], g_font1, nullptr, btn_msgs[i], 0, ""));
+    }
+
+    this->ShowKeysHint();
+}
+
+tangar_keys::KeyAction SettingsWindow::SelectedKeyAction() const {
+    return tangar_keys::ActionFromIndex(this->keys_row);
+}
+
+void SettingsWindow::RefreshKeyList() {
+    if (this->keys_list == nullptr) {
+        return;
+    }
+    this->keys_list->selected_slot = this->keys_slot;
+    this->keys_list->capturing = this->keys_capturing;
+    this->keys_list->Redraw();
+}
+
+void SettingsWindow::SetKeysInfo(const std::string& text) {
+    if (this->keys_info == nullptr) {
+        return;
+    }
+    this->keys_info->text = text;
+    Rect rt = this->keys_info->ClientRectToScreen(this->keys_info->GetRect());
+    this->DrawBackground(&rt);
+    this->keys_info->Redraw();
+}
+
+void SettingsWindow::ShowKeysHint() {
+    this->SetKeysInfo(Str("keys_hint", "Click a key to change it, right-click or Del to unbind"));
+}
+
+void SettingsWindow::BeginKeyCapture() {
+    tangar_keys::KeyAction action = this->SelectedKeyAction();
+    if (this->keys_list == nullptr || action == tangar_keys::KeyAction::NONE) {
+        return;
+    }
+    this->keys_capturing = true;
+    tangar_keys::BeginCapture(this, MSG_KEYS_CAPTURED);
+    this->SetKeysInfo(StrFormat(Str("keys_capture", "Press a key for \"%s\" (Esc to cancel)"), tangar_keys::ActionLabel(action)));
+    this->RefreshKeyList();
+}
+
+void SettingsWindow::CancelKeyCapture() {
+    if (!this->keys_capturing) {
+        return;
+    }
+    this->keys_capturing = false;
+    tangar_keys::EndCapture(this);
+    this->RefreshKeyList();
+}
+
+void SettingsWindow::OnKeyCaptured(uint32_t vk, uint8_t mods) {
+    tangar_keys::KeyAction action = this->SelectedKeyAction();
+    if (!this->keys_capturing || action == tangar_keys::KeyAction::NONE) {
+        this->CancelKeyCapture();
+        return;
+    }
+    if (vk == VK_ESCAPE) {
+        this->CancelKeyCapture();
+        this->ShowKeysHint();
+        return;
+    }
+    if (!tangar_keys::IsBindableKey(vk)) {
+        // Keep waiting for a usable key.
+        if (vk >= '0' && vk <= '9') {
+            this->SetKeysInfo(Str("keys_reserved_digits", "Number keys select unit groups, press another key"));
+        } else {
+            this->SetKeysInfo(Str("keys_unbindable", "This key can't be used, press another key"));
+        }
+        return;
+    }
+
+    this->CancelKeyCapture();
+    tangar_keys::KeyCombo combo{static_cast<uint16_t>(vk), mods};
+    tangar_keys::KeyAction displaced = this->draft.key_bindings.Assign(action, this->keys_slot, combo);
+    std::string label = tangar_keys::ComboLabel(combo);
+    if (displaced != tangar_keys::KeyAction::NONE) {
+        this->SetKeysInfo(StrFormat(Str("keys_moved", "%s was taken from \"%s\""), label.c_str(), tangar_keys::ActionLabel(displaced)));
+    } else {
+        this->ShowKeysHint();
+    }
+    this->RefreshKeyList();
+}
+
+void SettingsWindow::UnbindSelectedKey() {
+    this->CancelKeyCapture();
+    this->draft.key_bindings.Clear(this->SelectedKeyAction(), this->keys_slot);
+    this->ShowKeysHint();
+    this->RefreshKeyList();
+}
+
+// Keyboard shortcuts of the focused key list: Del/Backspace unbind, Left/Right
+// pick the key column. Keys being captured never get here (RouteCapture).
+bool SettingsWindow::HandleControlsKey(uint32_t vk) {
+    if (this->active_tab != SettingsTab::kControls || this->keys_list == nullptr || this->focus_obj != this->keys_list) {
+        return false;
+    }
+    switch (vk) {
+    case VK_DELETE:
+    case VK_BACK:
+        this->UnbindSelectedKey();
+        return true;
+    case VK_LEFT:
+    case VK_RIGHT:
+        this->keys_slot = (vk == VK_LEFT) ? 0 : tangar_keys::kSlotsPerAction - 1;
+        this->RefreshKeyList();
+        return true;
+    }
+    return false;
+}
+
 void SettingsWindow::OnCustomResolutionEdited() {
     if (this->active_tab != SettingsTab::kVideo) {
         return;
@@ -1187,6 +1527,9 @@ void SettingsWindow::ReadActiveTabIntoDraft() {
         read_bool(ID_SYS_SCREENDIR, this->draft.z_screendir);
         read_bool(ID_SYS_LOGSDIR, this->draft.z_logsdir);
         break;
+
+    case SettingsTab::kControls:
+        break; // edits go straight into draft.key_bindings
     }
 }
 
@@ -1251,6 +1594,7 @@ void SettingsWindow::UpdateFooterStatus() {
 }
 
 void SettingsWindow::ApplyAndSave() {
+    this->CancelKeyCapture();
     this->ReadActiveTabIntoDraft();
     if (this->NeedsRestart()) {
         s_restart_pending = true;
@@ -1395,6 +1739,9 @@ void SettingsWindow::ApplyAndSave() {
     tangar_cfg::stats_based_level_selection = this->draft.stats_based_level_selection;
 #endif
 
+    // Controls
+    tangar_keys::SetCurrent(this->draft.key_bindings);
+
     // Live in-game sync
     if (this->in_game && mwnd != nullptr && mwnd->vis_map_context != nullptr) {
         mwnd->vis_map_context->SendFormationMode(*g_settings.pFormationMode % 3);
@@ -1438,6 +1785,7 @@ void SettingsWindow::RevertAudioPreview() {
 void SettingsWindow::CloseDialog(uint32_t close_msg) {
     MainWindow* mwnd = GetMainWindow();
     bool go_main = this->return_to_main_menu;
+    this->CancelKeyCapture();
     VisScreen::MsgProc(close_msg, 0, 0);
     if (go_main && mwnd != nullptr) {
         mwnd->PostMessage(MAIN_MSG_MAIN_MENU, 0, 0);
@@ -1447,8 +1795,62 @@ void SettingsWindow::CloseDialog(uint32_t close_msg) {
 int32_t SettingsWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam) {
     MainWindow* mwnd = GetMainWindow();
 
-    if (msg >= MSG_TAB_VIDEO && msg <= MSG_TAB_SYSTEM) {
-        this->SwitchTab(static_cast<SettingsTab>(msg - MSG_TAB_VIDEO));
+    if (msg >= MSG_TAB_BASE && msg < MSG_TAB_BASE + kSettingsTabCount) {
+        this->SwitchTab(static_cast<SettingsTab>(msg - MSG_TAB_BASE));
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_CAPTURED) {
+        this->OnKeyCaptured(static_cast<uint32_t>(wparam), static_cast<uint8_t>(lparam));
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_CELL_CLICK) {
+        this->keys_row = static_cast<int32_t>(lparam);
+        this->keys_slot = static_cast<int32_t>(wparam);
+        this->BeginKeyCapture();
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_CELL_UNBIND) {
+        this->keys_row = static_cast<int32_t>(lparam);
+        this->keys_slot = static_cast<int32_t>(wparam);
+        this->UnbindSelectedKey();
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_CHANGE) {
+        this->BeginKeyCapture();
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_UNBIND) {
+        this->UnbindSelectedKey();
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_DEFAULT) {
+        this->CancelKeyCapture();
+        this->draft.key_bindings.ResetAction(this->SelectedKeyAction());
+        this->ShowKeysHint();
+        this->RefreshKeyList();
+        return 1;
+    }
+
+    if (msg == MSG_KEYS_RESET_ALL) {
+        this->CancelKeyCapture();
+        this->draft.key_bindings = tangar_keys::KeyBindings::Defaults();
+        this->ShowKeysHint();
+        this->RefreshKeyList();
+        return 1;
+    }
+
+    if (msg == VIS_MSG_LIST_ACTIVATE && wparam == ID_KEYS_LIST) {
+        this->BeginKeyCapture();
+        return 1;
+    }
+
+    if (msg == WM_KEYDOWN && this->HandleControlsKey(static_cast<uint32_t>(wparam))) {
         return 1;
     }
 
@@ -1627,6 +2029,13 @@ int32_t SettingsWindow::MsgProc(uint32_t msg, uintptr_t wparam, uintptr_t lparam
             this->draft.a1_style = (lparam != 0);
             this->RefreshAllods1DynamicControls();
             this->UpdateFooterStatus();
+            return 1;
+        case ID_KEYS_LIST:
+            if (static_cast<int32_t>(lparam) != this->keys_row) {
+                this->CancelKeyCapture();
+                this->keys_row = static_cast<int32_t>(lparam);
+                this->ShowKeysHint();
+            }
             return 1;
         default:
             this->ReadActiveTabIntoDraft();

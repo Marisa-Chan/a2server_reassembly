@@ -7,7 +7,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -17,7 +16,6 @@
 #include "core/win_ui_compat.h"
 
 #include "core/byte_stream.h"
-#include "core/settings_store.h"
 #include "../game_app.h"
 #include "../gfx.h"
 #include "../gameobj.h"
@@ -26,45 +24,11 @@
 #include "../vis_inventory.h"
 #include "../vis_playing_area.h"
 #include "client_config.h"
+#include "key_bindings.h"
 
 namespace tangar_hotkeys {
 
 namespace {
-
-// Each action is the retail virtual key whose switch case in MainWindow::OnKeyDown
-// or VisPlayingArea::OnKeyDown implements it.
-enum class Action : uint32_t {
-    NONE = 0,
-
-    // Top-level actions (MainWindow::OnKeyDown).
-    HELP = VK_F1,
-    DIPLOMACY = VK_F3, // diplomacy in MP, load game in SP
-
-    // Unit order actions (VisPlayingArea::OnKeyDown, no Ctrl).
-    // CAST, STAND_STILL, and STAND_GROUND also double as Ctrl+<key> global toggles.
-    ATTACK = 'A',
-    CAST = 'C',         // Ctrl+C: toggle message colors
-    DEFEND = 'D',
-    GUARD = 'G',
-    STAND_STILL = 'L',  // do not attack; Ctrl+L: toggle flying damage
-    MOVE = 'M',
-    PICKUP_SACKS = 'P', // pick up all sacks (heroes only)
-    RETREAT = 'R',
-    SWARM = 'S',        // move & attack
-    STAND_GROUND = 'T', // Ctrl+T: toggle network statistics
-
-    // Global actions (VisPlayingArea::OnKeyDown).
-    TOGGLE_SPELLBOOK = 'B',
-    SELECT_ALL_UNITS = 'E',
-    CYCLE_FORMATION = 'F',           // Ctrl+F: change formation mode
-    TOGGLE_HEALTH = 'H',             // Ctrl+H: show health on/off
-    TOGGLE_INVENTORY = 'I',
-    TOGGLE_CLAN_NAMES = 'K',         // Ctrl+K: show player names and clans on/off
-    TOGGLE_DAY_NIGHT = 'N',          // Ctrl+N: day/night changes on/off
-    TOGGLE_SMOOTHING = 'O',          // Ctrl+O: smoothing on/off
-    HURT_SELF_OR_AUTOCAST = 'U',     // U: hurt self; Ctrl+U: change autocasting mode
-    QUEST_LOG_OR_RETREAT_MODE = 'W', // W: quest log; Ctrl+W: change retreat (wimpy) mode
-};
 
 std::unordered_map<int, std::string> CreateLabels() {
     std::unordered_map<int, std::string> result{
@@ -110,104 +74,6 @@ std::unordered_map<int, std::string> CreateLabels() {
     return result;
 }
 
-const std::map<std::string, Action> alias_names = {
-    {"help", Action::HELP},
-    {"diplomacy", Action::DIPLOMACY},
-    {"a", Action::ATTACK},
-    {"c", Action::CAST},
-    {"d", Action::DEFEND},
-    {"g", Action::GUARD},
-    {"l", Action::STAND_STILL},
-    {"m", Action::MOVE},
-    {"p", Action::PICKUP_SACKS},
-    {"r", Action::RETREAT},
-    {"s", Action::SWARM},
-    {"t", Action::STAND_GROUND},
-    {"b", Action::TOGGLE_SPELLBOOK},
-    {"e", Action::SELECT_ALL_UNITS},
-    {"f", Action::CYCLE_FORMATION},
-    {"h", Action::TOGGLE_HEALTH},
-    {"i", Action::TOGGLE_INVENTORY},
-    {"k", Action::TOGGLE_CLAN_NAMES},
-    {"n", Action::TOGGLE_DAY_NIGHT},
-    {"o", Action::TOGGLE_SMOOTHING},
-    {"u", Action::HURT_SELF_OR_AUTOCAST},
-    {"w", Action::QUEST_LOG_OR_RETREAT_MODE},
-};
-
-int KeyFromName(const std::string& name) {
-    if (name.length() == 1 && 'a' <= name[0] && name[0] <= 'z') {
-        return toupper((unsigned char)name[0]);
-    }
-    if (name[0] == 'f') {
-        int f_key = atoi(&name[1]);
-        if (1 <= f_key && f_key <= 24) {
-            return VK_F1 + f_key - 1;
-        }
-    } else if (name == "backspace") {
-        return VK_BACK;
-    } else if (name == "tab") {
-        return VK_TAB;
-    } else if (name == "ins" || name == "insert") {
-        return VK_INSERT;
-    } else if (name == "del" || name == "delete") {
-        return VK_DELETE;
-    } else if (name == "home") {
-        return VK_HOME;
-    } else if (name == "end") {
-        return VK_END;
-    } else if (name.length() == 4 && name.compare(0, 3, "num") == 0) {
-        if ('0' <= name[3] && name[3] <= '9') {
-            return VK_NUMPAD0 + name[3] - '0';
-        }
-        switch (name[3]) {
-            case '*':
-                return VK_MULTIPLY;
-            case '+':
-                return VK_ADD;
-            case '-':
-                return VK_SUBTRACT;
-            case '.':
-                return VK_DECIMAL;
-            case '/':
-                return VK_DIVIDE;
-        }
-    } else if (name.length() == 1) {
-        switch (name[0]) {
-            case '=':
-                return VK_OEM_PLUS;
-            case '-':
-                return VK_OEM_MINUS;
-            case ',':
-                return VK_OEM_COMMA;
-            case '.':
-                return VK_OEM_PERIOD;
-            case ';':
-            case ':':
-                return VK_OEM_1;
-            case '/':
-                return VK_OEM_2;
-            case '`':
-            case '~':
-                return VK_OEM_3;
-            case '[':
-            case '{':
-                return VK_OEM_4;
-            case '\\':
-                return VK_OEM_5;
-            case ']':
-            case '}':
-                return VK_OEM_6;
-            case '"':
-            case '\'':
-                return VK_OEM_7;
-            case '+':
-                return VK_ADD; // `+` means `num+`
-        }
-    }
-    return 0;
-}
-
 bool LoadHotkeysFile(ByteStream& stream, std::unordered_map<int, std::unique_ptr<UserShortcut>>& new_hotkeys) {
     if (stream.ReadUInt32() != 0xCC795074) {
         return false;
@@ -241,8 +107,6 @@ bool LoadHotkeysFile(ByteStream& stream, std::unordered_map<int, std::unique_ptr
 }
 
 std::unordered_map<int, std::string> labels = CreateLabels();
-std::map<int, Action> aliases;
-std::map<std::string, std::string> alias_raw;
 std::unordered_map<int, std::unique_ptr<UserShortcut>> custom_hotkeys;
 std::optional<uint32_t> custom_hotkeys_loaded_for;
 
@@ -315,46 +179,11 @@ bool IsTyping() {
     return wnd != nullptr && wnd->console_active != 0;
 }
 
-bool AllowedWhileTyping(int key) {
-    return (VK_F1 <= key && key <= VK_F24) || key == VK_INSERT || key == VK_DELETE || key == VK_HOME || key == VK_END;
-}
-
 bool HotkeysAvailable() {
     MainWindow* wnd = GetMainWindow();
     return wnd != nullptr && wnd->vis_map_context != nullptr
         && wnd->dialogsMask == DIALOG_MASK_INGAME
         && wnd->vis_map_context->scenario != nullptr;
-}
-
-bool IsUnitSelected() {
-    MainWindow* wnd = GetMainWindow();
-    if (wnd == nullptr || wnd->vis_map_context == nullptr) {
-        return false;
-    }
-    VisPlayingArea* map = wnd->vis_map_context;
-    return g_kbControlState == 0 && map->selected_object_count != 0
-        && (map->selection_flags & VisPlayingArea::SEL_NON_CONTROLLABLE) == 0;
-}
-
-bool IsTopLevelAction(Action action) {
-    return action == Action::DIPLOMACY || action == Action::HELP;
-}
-
-bool MaybeUnitAction(Action action) {
-    return action == Action::ATTACK || action == Action::CAST || action == Action::DEFEND
-        || action == Action::GUARD || action == Action::STAND_STILL || action == Action::MOVE
-        || action == Action::PICKUP_SACKS || action == Action::RETREAT || action == Action::SWARM
-        || action == Action::STAND_GROUND;
-}
-
-bool MaybeGlobalAction(Action action) {
-    // CAST ('C'), STAND_STILL ('L'), and STAND_GROUND ('T') also act as global
-    // Ctrl+<key> toggles when no controllable unit order applies.
-    return action == Action::TOGGLE_SPELLBOOK || action == Action::CAST || action == Action::SELECT_ALL_UNITS
-        || action == Action::CYCLE_FORMATION || action == Action::TOGGLE_HEALTH || action == Action::TOGGLE_INVENTORY
-        || action == Action::TOGGLE_CLAN_NAMES || action == Action::STAND_STILL || action == Action::TOGGLE_DAY_NIGHT
-        || action == Action::TOGGLE_SMOOTHING || action == Action::STAND_GROUND || action == Action::HURT_SELF_OR_AUTOCAST
-        || action == Action::QUEST_LOG_OR_RETREAT_MODE;
 }
 
 bool SpellBookOpen() {
@@ -404,52 +233,6 @@ UserShortcut* NewCustomHotkey(int key) {
 
 } // namespace
 
-void ParseAlias(const std::string& name, const std::string& action) {
-    if (name.empty()) {
-        return;
-    }
-
-    int key = KeyFromName(name);
-    if (key == 0) {
-        return;
-    }
-
-    auto it = alias_names.find(action);
-    if (it == alias_names.end()) {
-        return;
-    }
-    aliases[key] = it->second;
-    alias_raw[name] = action;
-}
-
-void ClearAliases() {
-    aliases.clear();
-    alias_raw.clear();
-}
-
-void LoadAliases(const SettingsStore& store) {
-    ClearAliases();
-    store.ForEachPrefix("alias.", [](const std::string& key_name, const std::string& action_name) {
-        std::string lower_key = key_name;
-        std::string lower_action = action_name;
-        for (char& c : lower_key) {
-            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-        }
-        for (char& c : lower_action) {
-            c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-        }
-        ParseAlias(lower_key, lower_action);
-    });
-}
-
-void SaveAliases(SettingsStore& store) {
-    store.RemovePrefix("alias.");
-    for (auto it = alias_raw.begin(); it != alias_raw.end(); ++it) {
-        std::string full_key = "alias." + it->first;
-        store.SetString(full_key.c_str(), it->second);
-    }
-}
-
 const char* Label(int key) {
     auto it = labels.find(key);
     if (it != labels.end()) {
@@ -463,7 +246,7 @@ UserShortcut* LookupHotkey(int key) {
         return nullptr;
     }
 
-    if (IsTyping() && !AllowedWhileTyping(key)) {
+    if (IsTyping() && !tangar_keys::AllowedWhileTyping(key)) {
         return nullptr;
     }
 
@@ -483,7 +266,7 @@ bool ShouldHandleHotkey(int key) {
     }
 
     if (g_kbShiftState != 0 || g_kbControlState != 0) {
-        if (IsTyping() && !AllowedWhileTyping(key)) {
+        if (IsTyping() && !tangar_keys::AllowedWhileTyping(key)) {
             return false;
         }
 
@@ -496,27 +279,6 @@ bool ShouldHandleHotkey(int key) {
     }
 
     return LookupHotkey(key) != nullptr;
-}
-
-int HandleAliasKey(int key) {
-    auto it = aliases.find(key);
-    if (it == aliases.end() || it->second == Action::NONE) {
-        return 0;
-    }
-
-    if (!HotkeysAvailable() || (IsTyping() && !AllowedWhileTyping(key))) {
-        return 0;
-    }
-
-    if (IsUnitSelected() && MaybeUnitAction(it->second)) {
-        return (int)it->second;
-    }
-
-    if (MaybeGlobalAction(it->second)) {
-        return (int)it->second;
-    }
-
-    return 0;
 }
 
 void ItemHotkeySet(int key, TokenEntry* entry) {
@@ -600,24 +362,6 @@ void DrawSpellHotkeyLabel(int x1, int y, int spell_number, int pressed) {
                 y + 8 + offset + (spell_number / 0xC) * 0x26, Label(it->first), CGameFont::ALIGN_LEFT_TOP, clrsh_ShockingBlack, 1);
         }
     }
-}
-
-int32_t TopLevelKeyDispatch(int key) {
-    if (ShouldHandleHotkey(key)) {
-        return -1; // forward into the standard in-game key handler
-    }
-
-    auto it = aliases.find(key);
-    if (it != aliases.end() && it->second != Action::NONE && !IsTopLevelAction(it->second)) {
-        return -1;
-    }
-
-    if (it != aliases.end() && IsTopLevelAction(it->second)
-        && (AllowedWhileTyping(key) || !IsTyping())) {
-        return (int32_t)it->second; // HELP or DIPLOMACY, dispatched directly
-    }
-
-    return 0; // normal flow
 }
 
 } // namespace tangar_hotkeys
