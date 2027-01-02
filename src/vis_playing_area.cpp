@@ -38,6 +38,7 @@
 #include "world.h"
 #include "gameplay.h"
 #include "vis_playing_area.h"
+#include "render_flags.h"
 #include "visibility.h"
 #include "take_damage.h"
 #include "vis_inventory.h"
@@ -4388,6 +4389,10 @@ void VisPlayingArea::RebuildWorldGrids() {
             out_idx++;
         }
     }
+    if (A2_RENDER_ALL_WORLD_OBJECTS) {
+        // Treat every tile as visible so landscape decorations (trees, etc.) are not culled.
+        memset(this->corner_tile_kind, 0, this->corner_grid_bytes);
+    }
     memcpy(this->corner_tile_kind_prev, this->corner_tile_kind, this->corner_grid_bytes);
     for (auto it = this->projectiles.begin(); it != this->projectiles.end(); ) {
         uint16_t key;
@@ -4975,6 +4980,9 @@ uint32_t VisPlayingArea::UpdateMouseHover() {
         int32_t cell = map_x + map_y * this->map_width;
         land_flags = (land[cell] & LandscapeTile::FOW_MASK) | (land[cell + 1] & LandscapeTile::FOW_MASK) |
             (land[cell + 1 + this->map_width] & LandscapeTile::FOW_MASK) | (land[cell + this->map_width] & LandscapeTile::FOW_MASK);
+    }
+    if (A2_RENDER_ALL_WORLD_OBJECTS) {
+        land_flags = LandscapeTile::FOW_VISIBLE;
     }
     if (land_flags == LandscapeTile::FOW_VISIBLE &&
         tile_x >= -3 && tile_x < this->view_tiles_x + 3 &&
@@ -6355,7 +6363,7 @@ void VisPlayingArea::RenderGameAreaGPU(uint32_t anim_redraw) {
     GetSpriteGL3().EndFrame();
 
     // FOW overlay поверх мира (как финальный проход в CPU DrawWorldEntitiesCPU).
-    {
+    if (!A2_RENDER_ALL_WORLD_OBJECTS) {
         const int32_t stride7 = this->view_tiles_x + 7;
         const int32_t clip_bottom = this->view_tiles_y << 5;
         for (int32_t ty = 0; ty < this->view_tiles_y + 4; ty++) {
@@ -7134,6 +7142,7 @@ void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
     LockBackSurface();
     SetClipRect(this->dirty_rect);
 
+    if (!A2_RENDER_ALL_WORLD_OBJECTS) {
     for (int32_t x = 0; x < this->view_tiles_x; x++) {
         int32_t y = 0;
         while (y < this->view_tiles_y + 4) {
@@ -7192,6 +7201,7 @@ void VisPlayingArea::DrawWorldEntitiesCPU(Rect& clip_rect) {
                 y++;
             }
         }
+    }
     }
 }
 

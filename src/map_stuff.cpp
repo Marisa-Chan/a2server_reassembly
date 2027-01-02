@@ -1,5 +1,6 @@
 #include "map_stuff.h"
 #include "director.h"
+#include "render_flags.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -1031,7 +1032,11 @@ void TerrainMap::GatherVisibleUnits(UnitList* out_list) {
         std::list<Unit*>& src = this->all_units->unit_list;
         for (auto it = src.begin(); it != src.end();) {
             Unit* unit = *it++;
+#ifdef A2CLIENT
+            if (this->visibility.IsCellVisible(unit->position->CompatGetYX()) || A2_RENDER_ALL_WORLD_OBJECTS) {
+#else
             if (this->visibility.IsCellVisible(unit->position->CompatGetYX())) {
+#endif
                 out_list->unit_list.push_back(unit);
             }
         }
@@ -1050,7 +1055,11 @@ void TerrainMap::GatherVisibleUnits(UnitList* out_list) {
             uint32_t end = this->spatial_units.sector_start[row_base + b.sx1 + 1];
             for (uint32_t idx = begin; idx < end; idx++) {
                 const SpatialUnitEntry& e = this->spatial_units.sorted[idx];
+#ifdef A2CLIENT
+                if (this->visibility.IsCellVisible(e.yx.val) || A2_RENDER_ALL_WORLD_OBJECTS) {
+#else
                 if (this->visibility.IsCellVisible(e.yx.val)) {
+#endif
                     matches.push_back(e);
                 }
             }
@@ -1075,7 +1084,11 @@ void TerrainMap::GatherVisibleUnits(UnitList* out_list) {
                     uint32_t end = this->spatial_units.sector_start[sec + 1];
                     for (uint32_t idx = begin; idx < end; idx++) {
                         const SpatialUnitEntry& e = this->spatial_units.sorted[idx];
+#ifdef A2CLIENT
+                        if (this->visibility.IsCellVisible(e.yx.val) || A2_RENDER_ALL_WORLD_OBJECTS) {
+#else
                         if (this->visibility.IsCellVisible(e.yx.val)) {
+#endif
                             matches.push_back(e);
                         }
                     }

@@ -15,6 +15,7 @@
 #include "gfx_terrain_gl3.h"
 #include "ingame.h"
 #include "map_stuff.h"
+#include "render_flags.h"
 #include "quest.h"
 #include "quest_map.h"
 #include "sound.h"
@@ -532,6 +533,11 @@ void CGameObject::MarkOccupancy() {
 
 // 46207a (client: 465c8a)
 int32_t CGameObject::UpdateBlockedState() {
+    if (A2_RENDER_ALL_WORLD_OBJECTS) {
+        this->bIsBlocked = 0;
+        return 0;
+    }
+
     uint16_t* land = this->pMapObject->scenario->GetLandscape();
 
     if (this->tileX < 0 || this->tileY < 0 ||
@@ -4149,7 +4155,7 @@ void CUnit::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
         return;
     }
 
-    if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0) {
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0 && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
 
@@ -4168,7 +4174,7 @@ void CUnit::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     int32_t idx = tx + map->map_width * ty;
 
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
-    if (mask != LandscapeTile::FOW_VISIBLE) {
+    if (mask != LandscapeTile::FOW_VISIBLE && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
 
@@ -4192,7 +4198,7 @@ void CUnit::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
     if (this->death_state > 1) {
         return;
     }
-    if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0) {
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0 && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
     VisPlayingArea* map = this->pMapObject;
@@ -4204,7 +4210,7 @@ void CUnit::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK)
         | (land[idx + map->map_width] & LandscapeTile::FOW_MASK)
         | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
-    if (mask != LandscapeTile::FOW_VISIBLE) {
+    if (mask != LandscapeTile::FOW_VISIBLE && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
     int32_t size;
@@ -4224,6 +4230,11 @@ void CUnit::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
 
 // 469e67 (client: 46dbd5)
 int32_t CUnit::UpdateBlockedState() {
+    if (A2_RENDER_ALL_WORLD_OBJECTS) {
+        this->bIsBlocked = 0;
+        return 0;
+    }
+
     VisPlayingArea* map = this->pMapObject;
 
     if ((this->unitFlags & UNIT_FLAG_HIDDEN) != 0) {
@@ -4256,7 +4267,7 @@ int32_t CUnit::UpdateBlockedState() {
 
 // 464765 (client: 468432)
 void CUnit::UpdateTileLayer() {
-    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0) {
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0 || A2_RENDER_ALL_WORLD_OBJECTS) {
         if (this->death_state < 2) {
             this->SetTileLayerCell(2, this);
         } else if (this->death_state < 5) {
@@ -5282,7 +5293,7 @@ void CStructure::DrawMinimapRect(int32_t x, int32_t y, int32_t zoom) {
     int32_t idx = tx + map->map_width * ty;
 
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width] & LandscapeTile::FOW_MASK) | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
-    if (mask != LandscapeTile::FOW_VISIBLE) {
+    if (mask != LandscapeTile::FOW_VISIBLE && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
 
@@ -5311,7 +5322,7 @@ void CStructure::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
     uint16_t mask = (land[idx] & LandscapeTile::FOW_MASK) | (land[idx + 1] & LandscapeTile::FOW_MASK)
         | (land[idx + map->map_width] & LandscapeTile::FOW_MASK)
         | (land[idx + map->map_width + 1] & LandscapeTile::FOW_MASK);
-    if (mask != LandscapeTile::FOW_VISIBLE) {
+    if (mask != LandscapeTile::FOW_VISIBLE && !A2_RENDER_ALL_WORLD_OBJECTS) {
         return;
     }
     int32_t width;
@@ -5333,6 +5344,11 @@ void CStructure::DrawMinimapRectGPU(int32_t x, int32_t y, int32_t zoom) {
 
 // 462b28 (client: 4667ff)
 int32_t CStructure::UpdateBlockedState() {
+    if (A2_RENDER_ALL_WORLD_OBJECTS) {
+        this->bIsBlocked = 0;
+        return 0;
+    }
+
     VisPlayingArea* map = this->pMapObject;
 
     if (map->my_main_unit->SharesVisionWithUs(this->map_player->index) != 0) {
@@ -6188,7 +6204,7 @@ void CAirUnit::UpdateTileLayer() {
     // Vanilla bug: retail unconditionally wrote every CAirUnit into layer 3
     // (tile_air_units), allowing retained dead (death_state >= 5, unit_id >= 0x6000)
     // and UNIT_FLAG_HIDDEN flyers to overwrite live flyers on the same tile.
-    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0) {
+    if ((this->unitFlags & UNIT_FLAG_HIDDEN) == 0 || A2_RENDER_ALL_WORLD_OBJECTS) {
         if (this->death_state < 2) {
             this->SetTileLayerCell(3, this);
         } else if (this->death_state < 5) {
