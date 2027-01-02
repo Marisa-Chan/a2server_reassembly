@@ -2979,7 +2979,7 @@ void Humanoid::RecalcStats() {
     }
 
     // Each completed circle adds 5% of base carrying capacity, in any order (+35% for all seven).
-    if (this->pOwner != nullptr && this->pOwner->main_unit == this) {
+    if (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN && this->pOwner != nullptr && this->pOwner->main_unit == this) {
         if (const PlayerInfo* pi = PI_Get(this->pOwner)) {
             const int completed = static_cast<int>(std::bitset<7>(pi->CompletedCircles).count());
             capacity_100g += capacity_100g * 5 * completed / 100;
@@ -3189,7 +3189,9 @@ static uint32_t FighterWeaponExperience(const Unit* unit, uint32_t exp, int weap
     // Circle steps: current circle (0..7) plus completed circles (0..7), 50/50
     uint32_t circle_steps = circle::Circle(unit);
     // Player data that stores completed circles
-    const PlayerInfo* info = unit->pOwner != nullptr ? PI_Get(unit->pOwner) : nullptr;
+    const PlayerInfo* info = (g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN && unit->pOwner != nullptr)
+        ? PI_Get(unit->pOwner)
+        : nullptr;
     // Skip if the unit has no player data
     if (info != nullptr) {
         // Check circles 1..7
@@ -3276,8 +3278,8 @@ void Humanoid::AddExperience(uint32_t new_exp, Unit* target, int32_t sphere) {
 
     // circle_experience hook (5307A3): off-sphere experience is scaled up
     // for circle members
-    // No circle or server bonuses for tier 5 monsters
-    if (!tier5_target) {
+    // No circle or server bonuses for tier 5 monsters or co-op campaign
+    if (!tier5_target && g_Director->server_config.gameType != GAME_TYPE_CAMPAIGN) {
         int32_t eff_sphere = sphere;
         if ((this->unit_attrs & Unit::ATTR_MAGE) == 0) {
             eff_sphere = this->hit_values.physical_damage_type;

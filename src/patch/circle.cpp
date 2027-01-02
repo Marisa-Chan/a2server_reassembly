@@ -20,6 +20,9 @@ int Circle(const Unit* unit) {
     if (unit == nullptr || unit->pOwner == nullptr) {
         return 0;
     }
+    if (g_Director != nullptr && g_Director->server_config.gameType == GAME_TYPE_CAMPAIGN) {
+        return 0;
+    }
     return CircleFromName(unit->pOwner->name);
 }
 
