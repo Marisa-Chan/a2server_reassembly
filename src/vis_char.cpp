@@ -98,7 +98,9 @@ int32_t VisCharSelectButtons::OnLButtonUp(uint32_t wparam, Point pos) {
                             this->parent_screen->SelectCharacter(this->parent_screen->selected_unit);
                         } else {
                             this->parent_screen->roster_list->selected_row = this->parent_screen->session->GetCharacterRosterCount() - 1;
-                            this->parent_screen->selected_unit->SetSelected(0);
+                            if (this->parent_screen->selected_unit != nullptr) {
+                                this->parent_screen->selected_unit->SetSelected(0);
+                            }
                             this->parent_screen->map_context->UpdateSelectionState();
                         }
                     }
@@ -370,7 +372,9 @@ void VisCharSelectList::LoadBitmaps() {
 void VisCharSelectList::SelectRow(int32_t row) {
     if (row != -1) {
         if (row == this->parent_screen->session->GetCharacterRosterCount() - 1) {
-            this->parent_screen->selected_unit->SetSelected(0);
+            if (this->parent_screen->selected_unit != nullptr) {
+                this->parent_screen->selected_unit->SetSelected(0);
+            }
             this->parent_screen->map_context->UpdateSelectionState();
         } else {
             this->parent_screen->session->LoadCharacterRosterEntry(row);
@@ -666,6 +670,10 @@ const char* VisCharSelectStats::GetHint() {
     if (this->parent_screen->active_flag == 0) {
         return nullptr;
     }
+    if (this->parent_screen->selected_unit == nullptr ||
+        this->parent_screen->roster_list->selected_row == this->parent_screen->session->GetCharacterRosterCount() - 1) {
+        return nullptr;
+    }
     Rect rc = this->ClientRectToScreen(this->rect);
     Point pos(g_mousept.GetX() - rc.left - 0xC, g_mousept.GetY() - rc.top - 0xEE);
     return this->parent_screen->selected_unit->GetStatsHint(pos.x, pos.y);
@@ -777,6 +785,11 @@ void VisCharSelect::DoOpen() {
     this->vis_stats->ReadUnitStats();
     if (this->session->GetCharacterRosterCount() > 1) {
         this->SelectCharacter(this->selected_unit);
+    } else {
+        if (this->selected_unit != nullptr) {
+            this->selected_unit->SetSelected(0);
+        }
+        this->map_context->UpdateSelectionState();
     }
     main_wnd->vis_right_panel->RemoveChild(this->info_panel);
     Rect& rc = this->info_panel->GetRect();
