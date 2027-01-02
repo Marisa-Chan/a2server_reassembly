@@ -3454,7 +3454,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                             line.pop_back();
                         }
                         if (!line.empty()) {
-                            this->vis_map_context->msglog.Add(line.c_str(), clrsh_GoldenFizz, 30000);
+                            std::string tagged = "[!] " + line;
+                            this->vis_map_context->msglog.Add(tagged.c_str(), clrsh_CoralRed, 30000);
                         }
                         if (nl == std::string::npos) {
                             break;
@@ -3550,7 +3551,8 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
                 if (tangar_cfg::mission_dialogs) {
                     if (is_first_time && this->vis_map_context != nullptr) {
                         for (const std::string& line : chat_lines) {
-                            this->vis_map_context->msglog.Add(line.c_str(), clrsh_GoldenFizz, 15000);
+                            std::string tagged = ">> " + line;
+                            this->vis_map_context->msglog.Add(tagged.c_str(), clrsh_MissionDialog, 15000);
                         }
                     }
                     g_SfxArray[sfx_id::notify_chime]->Play(g_SoundSettings.sfx_pos, 0, 0, 100, 0);

@@ -136,6 +136,7 @@ extern uint16_t clrsh_CharlieBrown[16]; //65f4b8
 extern uint16_t clrsh_LuxorGold[16]; //65e848
 extern uint16_t clrsh_CoralRed[16]; //65f608
 extern uint16_t clrsh_InvBarleyCorn[16]; //65e208
+extern uint16_t clrsh_MissionDialog[16];
 
 extern uint16_t g_colors_human_pals[16][16]; //65e230
 

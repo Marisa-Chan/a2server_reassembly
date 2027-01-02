@@ -500,6 +500,7 @@ uint16_t clrsh_ScreamGreenToRed[16]; //65f5a8
 uint16_t clrsh_InvBarleyCorn[16]; //65e208
 
 uint16_t clrsh_CoralRed[16]; //65f608
+uint16_t clrsh_MissionDialog[16];
 uint16_t clrsh_DullGold[16]; //65f4f8
 uint16_t clrsh_TechBlack[16]; //65f090
 uint16_t clrsh_ShockingBlack[16]; //65e1e8
@@ -2357,6 +2358,7 @@ void CalcColorsAndPalettes() {
         clrsh_CreteToRed[i] = GetColorRGB(0x8d - (i * 0x3d) / 0xf, (i * 0x7e) / 0xf, (i * 0x31) / 0xf);
         clrsh_ScreamGreenToRed[i] = GetColorRGB(0xff - (i * 0xaf) / 0xf, (i * 0xfc) / 0xf, (i * 0x62) / 0xf);
         clrsh_InvBarleyCorn[i] = GetColorRGB(((0xf - i) * 0xa0) / 0xf + 0x20, ((0xf - i) * 0x94) / 0xf + 0x20, ((0xf - i) * 0x58) / 0xf + 0x20);
+        clrsh_MissionDialog[i] = GetColorRGB((i * 0x90) / 0xf, (i * 0xe8) / 0xf, (i * 0xff) / 0xf);
     }
 
     // seems this colors was define static, but we do not want useless memory usage. dynamic
