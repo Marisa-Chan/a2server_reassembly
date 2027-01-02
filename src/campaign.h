@@ -91,6 +91,9 @@ struct CampaignRuntime {
     int32_t active_mission_id = 0;
     int32_t pending_next_mission_id = 0;
     bool handling_mission_end = false;
+    bool mission_had_players = false;
+    bool mission_empty_timer_active = false;
+    uint32_t mission_empty_since_ms = 0;
     std::unordered_set<uint16_t> mission_quest_item_ids;
     std::vector<uint8_t> mission_start_scenario_blob;
     std::unordered_map<uint64_t, MissionPlayerSnapshot> mission_live_snapshots;
@@ -153,6 +156,9 @@ struct CampaignRuntime {
         this->inn_preview_count_by_player.clear();
         this->mission_complete_notified = false;
         this->handling_mission_end = false;
+        this->mission_had_players = false;
+        this->mission_empty_timer_active = false;
+        this->mission_empty_since_ms = 0;
         for (int32_t i = 0; i < 20; i++) {
             this->merc_spawned_in_mission[i] = false;
         }

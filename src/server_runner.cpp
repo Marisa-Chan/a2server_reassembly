@@ -434,6 +434,9 @@ bool ServerRunner::StartServerSession() {
             rt.mission_quest_item_ids.clear();
             rt.mission_live_snapshots.clear();
             rt.inn_preview_count_by_player.clear();
+            rt.mission_had_players = false;
+            rt.mission_empty_timer_active = false;
+            rt.mission_empty_since_ms = 0;
             for (int32_t i = 0; i < 20; i++) {
                 rt.merc_spawned_in_mission[i] = false;
             }

@@ -9450,15 +9450,39 @@ void Server::UpdateMissionResults() {
 
 #ifndef A2CLIENT
     if (this->IsCampaignMode() && g_Director->campaign.in_mission && !g_Director->campaign.handling_mission_end) {
+        CampaignRuntime& rt = g_Director->campaign;
+        int32_t connected_humans = 0;
         int32_t online_humans = 0;
         int32_t alive_humans = 0;
         for (Player* p : g_Director->players->list) {
-            if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0 || p->is_active == 0) {
+            if (p == nullptr || p->is_ai != 0) {
+                continue;
+            }
+            connected_humans++;
+            if (p->is_in_world == 0 || p->is_active == 0) {
                 continue;
             }
             online_humans++;
             if (p->main_unit != nullptr && p->main_unit->decay == Unit::DECAY_ALIVE && p->main_unit->hp > 0) {
                 alive_humans++;
+            }
+        }
+        if (connected_humans > 0 || !this->FileList.empty()) {
+            if (connected_humans > 0) {
+                rt.mission_had_players = true;
+            }
+            rt.mission_empty_timer_active = false;
+            rt.mission_empty_since_ms = 0;
+        } else if (ScenarioIsTownAvailable(0) != 0 || rt.mission_had_players) {
+            const uint32_t kEmptyMissionRollbackMs = 15u * 60 * 1000u;
+            uint32_t now_ms = GetTicksMs();
+            if (!rt.mission_empty_timer_active) {
+                rt.mission_empty_timer_active = true;
+                rt.mission_empty_since_ms = now_ms;
+            } else if (static_cast<uint32_t>(now_ms - rt.mission_empty_since_ms) >= kEmptyMissionRollbackMs) {
+                Printf("[campaign] Mission %d empty for 15 minutes; rolling back to city checkpoint.", rt.active_mission_id);
+                this->HandleCampaignMissionFail("Mission empty for 15 minutes — rolling back to city checkpoint.");
+                return;
             }
         }
         if (online_humans > 0 && alive_humans == 0) {
