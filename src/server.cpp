@@ -475,7 +475,16 @@ int MapLoader::LoadMap(std::string map_name) {
         map_name = "Scenario\\" + map_name;
     }
 
-    MapAlm* alm = new MapAlm(map_name.c_str());
+    MapAlm* alm = nullptr;
+    if (g_Director->server->LoadMapFileData(map_name)) {
+        static const uint8_t kEmpty = 0;
+        const uint8_t* map_bytes = g_Director->server->loaded_map_data.empty()
+            ? &kEmpty
+            : g_Director->server->loaded_map_data.data();
+        alm = new MapAlm(map_bytes, g_Director->server->loaded_map_data.size());
+    } else {
+        alm = new MapAlm(nullptr, 0);
+    }
 
     if (alm->map_heights == nullptr) {
         std::string error;
@@ -503,10 +512,11 @@ int MapLoader::LoadMap(std::string map_name) {
             break;
         }
     // imp_MapLoadError callback (59B969)
-    {
-        std::string what;
-        what = StrFormat("Error: map \"%s\" not loaded (%s)", map_name.c_str(), error.c_str());
+        {
+            std::string what;
+            what = StrFormat("Error: map \"%s\" not loaded (%s)", map_name.c_str(), error.c_str());
             Printf("%s", what.c_str());
+
             g_Director->config.MapLoaded = false;
             std::string title;
             title = StrFormat("Server ID %u (map not loaded)", g_Director->config.ServerID);
@@ -519,6 +529,7 @@ int MapLoader::LoadMap(std::string map_name) {
         if (alm != nullptr) {
             delete alm;
         }
+        g_Director->server->loaded_map_data.clear();
 
         return 1;
     }
@@ -6067,6 +6078,16 @@ void Server::ProcessClientPacket(Packet* pkt) {
                 break;
             }
 
+            if (this->loaded_map_data.empty()) {
+                break;
+            }
+
+            int32_t file_start = packet_2dwords->param1;
+            int32_t file_length = static_cast<int32_t>(this->loaded_map_data.size());
+            if (file_start < 0 || file_start > file_length) {
+                break;
+            }
+
             PacketFileChunk& resp = g_Director->packets.packet_file_chunk;
             resp.to_player_id = player->player_id;
             resp.id = FILE_CHUNK;
@@ -6086,66 +6107,19 @@ void Server::ProcessClientPacket(Packet* pkt) {
             std::strncpy(reinterpret_cast<char*>(resp.preamble), tail.c_str(), sizeof(resp.preamble) - 1);
             resp.preamble[sizeof(resp.preamble) - 1] = '\0';
 
-            int32_t file_start = packet_2dwords->param1;
-
-            bool opened = false;
-            if (this->IsCampaignMode() && this->map_loader.is_scenario != 0) {
-                ResArchiveFile rf;
-                std::string scen_path = "Scenario\\" + this->current_map_name;
-                if (rf.Open(scen_path.c_str(), BinaryFile::kRead)) {
-                    int32_t file_length = static_cast<int32_t>(rf.GetLength());
-#ifndef A2CLIENT
-                    if (file_start < 0 || file_start > file_length) {
-                        rf.Close();
-                        break;
-                    }
-#endif
-                    constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
-                    int32_t chunk_size = kMaxChunkSize;
-                    if (file_length - file_start < kMaxChunkSize) {
-                        chunk_size = file_length - file_start;
-                    }
-                    resp.offset = file_start;
-                    resp.total_length = file_length;
-                    resp.count = chunk_size;
-                    rf.Seek(file_start, BinaryFile::kBegin);
-                    if (chunk_size > 0) {
-                        rf.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
-                    }
-                    rf.Close();
-                    opened = true;
-                }
+            constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
+            int32_t chunk_size = kMaxChunkSize;
+            if (file_length - file_start < kMaxChunkSize) {
+                chunk_size = file_length - file_start;
             }
 
-            if (!opened) {
-                DiskFile f;
-                std::string map_disk_path = ResolveTenantPath(this->current_map_name, true);
-                if (f.Open(map_disk_path.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyNone, nullptr)) {
-                    int32_t file_length = f.GetLength();
-#ifndef A2CLIENT
-                    if (file_start < 0 || file_start > file_length) {
-                        f.Close();
-                        break;
-                    }
-#endif
-
-                    constexpr int32_t kMaxChunkSize = static_cast<int32_t>(sizeof(resp.var_data)); // 64 KiB
-                    int32_t chunk_size = kMaxChunkSize;
-                    if (file_length - file_start < kMaxChunkSize) {
-                        chunk_size = file_length - file_start;
-                    }
-
-                    resp.offset = file_start;
-                    resp.total_length = file_length;
-
-                    resp.count = chunk_size;
-                    f.Seek(static_cast<int32_t>(file_start), BinaryFile::kBegin);
-                    if (chunk_size > 0) {
-                        f.Read(resp.var_data, static_cast<uint32_t>(chunk_size));
-                    }
-                    f.Close();
-                }
+            resp.offset = file_start;
+            resp.total_length = file_length;
+            resp.count = chunk_size;
+            if (chunk_size > 0) {
+                std::memcpy(resp.var_data, this->loaded_map_data.data() + file_start, static_cast<size_t>(chunk_size));
             }
+
             g_Director->net_main.QueuePacketSend(&resp);
             g_Director->net_main.SendTickPacket(player);
             if (NetClientPeer* cli = g_Director->net_main.GetClientByPlayerID(player->player_id)) {
@@ -7490,11 +7464,37 @@ void Server::SaveCharacter(Humanoid* humanoid) {
 }
 
 
+bool Server::LoadMapFileData(const std::string& alm_path) {
+    this->loaded_map_data.clear();
+
+    ResArchiveFile file;
+    if (!file.Open(alm_path.c_str(), BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
+        return false;
+    }
+
+    const uint64_t len = file.GetLength();
+    if (len > static_cast<uint64_t>(INT32_MAX)) {
+        file.Close();
+        return false;
+    }
+
+    this->loaded_map_data.resize(static_cast<size_t>(len));
+    if (len > 0) {
+        const uint32_t bytes_read = file.Read(this->loaded_map_data.data(), static_cast<uint32_t>(len));
+        if (bytes_read < len) {
+            this->loaded_map_data.resize(bytes_read);
+        }
+    }
+    file.Close();
+    return true;
+}
+
 // Load map (or a saved game?)
 // 4f1471 (client: 4f44d5) - Load map / saved game
 int Server::LoadGame(std::string map_name) {
     // Forget the per-player shop clones before the building list is reloaded.
     ClearShops();
+    this->loaded_map_data.clear();
     // imp_LoadingMap callback (4F1471): track the map being loaded.
     g_Director->config.MapLoaded = false;
     {
@@ -7550,10 +7550,14 @@ int Server::LoadGame(std::string map_name) {
     }
 
     if (this->multiplayer != 0) {
-        std::string checksum_path = (this->IsCampaignMode() && this->map_loader.is_scenario != 0)
-            ? ("Scenario\\" + this->current_map_name)
-            : this->current_map_name;
-        g_Director->map_file_checksum = CalcFileChecksum(checksum_path);
+        if (!this->loaded_map_data.empty()) {
+            g_Director->map_file_checksum = CalcBufferChecksum(this->loaded_map_data.data(), this->loaded_map_data.size());
+        } else {
+            std::string checksum_path = (this->IsCampaignMode() && this->map_loader.is_scenario != 0)
+                ? ("Scenario\\" + this->current_map_name)
+                : this->current_map_name;
+            g_Director->map_file_checksum = CalcFileChecksum(checksum_path);
+        }
     }
 
     this->has_world_state = 1;
@@ -9733,7 +9737,16 @@ void Server::SerializeGame(BinaryArchive& ar) {
                 map_name = "Scenario\\" + map_name;
             }
 
-            std::unique_ptr<MapAlm> alm(new MapAlm(map_name.c_str()));
+            std::unique_ptr<MapAlm> alm;
+            if (this->LoadMapFileData(map_name)) {
+                static const uint8_t kEmpty = 0;
+                const uint8_t* map_bytes = this->loaded_map_data.empty()
+                    ? &kEmpty
+                    : this->loaded_map_data.data();
+                alm.reset(new MapAlm(map_bytes, this->loaded_map_data.size()));
+            } else {
+                alm.reset(new MapAlm(nullptr, 0));
+            }
             delete g_Director->map;
             g_Director->map = new TerrainMap(alm.get(), g_Director->server_units);
             g_Director->map->Serialize(ar);

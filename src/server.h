@@ -155,6 +155,7 @@ public:
     void KickAllPlayers(); // 4f8831 (client: none)
     void HatKeepaliveTick(); // 4f0ecf (client: none)
     int LoadGame(std::string map_name); // 4f1471 (client: 4f44d5) - Load map / saved game
+    bool LoadMapFileData(const std::string& alm_path);
     int LoadSavedGame(const std::string& filename); // 4edb83 (client: 4f2955) - Load saved game file
     void SetupArenaFileList(); // 4fa01f (client: none) - Arena mode file list setup
 
@@ -339,6 +340,10 @@ public:
     int32_t last_tic_time = 0x7fffffff;
     bool shutdown_pending = false;
     bool map_reload_requested = false;
+    // Raw .alm bytes of the currently loaded map so MAP_INFO checksums and
+    // FILE_CHUNK downloads stay consistent with the in-memory world even if the
+    // .alm file on disk is modified or removed while the server is running.
+    std::vector<uint8_t> loaded_map_data;
 
 public:
     void AssignPlayerSlot(Player* player, int32_t slot_data); // 4ff439 (client: none)

@@ -1,11 +1,14 @@
 #ifndef ALM_H
 #define ALM_H
 
+#include <cstddef>
 #include <cstdint>
 
 #include "core/alm_format.h"
 #include "core/vec_util.h"
 #include "core/list_util.h"
+
+class BinaryFile;
 
 struct MapHeader {
     char file_signature[4]; // "M7R\x00"
@@ -265,7 +268,12 @@ public:
 
 public:
     MapAlm(const char* filename); // 5693a3 (client: 53ea3a)
+    MapAlm(const uint8_t* data, size_t size);
     ~MapAlm(); // 56d92a (client: 540449)
+
+private:
+    void InitDefaults();
+    void LoadFromFile(BinaryFile* file);
 };
 
 #endif

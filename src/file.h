@@ -1,6 +1,7 @@
 #ifndef FILE_H
 #define FILE_H
 
+#include <cstddef>
 #include <cstdint>
 #include "core/platform_compat.h"
 #include "core/str_util.h"
@@ -9,6 +10,7 @@
 
 struct Resources;
 
+int32_t CalcBufferChecksum(const uint8_t* data, size_t size);
 int __cdecl CalcFileChecksum(std::string filename); // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 
 

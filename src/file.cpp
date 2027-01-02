@@ -12,12 +12,34 @@
 #include "resource.h"
 
 
+int32_t CalcBufferChecksum(const uint8_t* data, size_t size) {
+    uint32_t checksum = 0;
+    if (data == nullptr || size == 0) {
+        return 0;
+    }
+
+    const size_t full_words = size / sizeof(uint32_t);
+    for (size_t i = 0; i < full_words; i++) {
+        uint32_t word = 0;
+        std::memcpy(&word, data + i * sizeof(uint32_t), sizeof(uint32_t));
+        checksum += word;
+    }
+
+    const size_t rem = size % sizeof(uint32_t);
+    if (rem > 0) {
+        uint32_t tail = 0;
+        std::memcpy(&tail, data + full_words * sizeof(uint32_t), rem);
+        checksum += tail;
+    }
+
+    return static_cast<int32_t>(checksum);
+}
+
 // 4f1d0d (client: 4f49fe) - File checksum (simple sum of int32-s).
 int __cdecl CalcFileChecksum(std::string filename) {
     DiskFile file;
     ResArchiveFile res_file;
     BinaryFile* active_file = nullptr;
-    int checksum = 0;
 
 #if !defined(A2CLIENT) && !defined(A2EDITOR)
     // loading_map_bug hook (4F1D4A): resolve relative map paths against the tenant
@@ -28,7 +50,7 @@ int __cdecl CalcFileChecksum(std::string filename) {
     } else if (res_file.Open(filename.c_str(), BinaryFile::kRead)) {
         active_file = &res_file;
     } else {
-        return checksum;
+        return 0;
     }
 #else
     if (file.Open(filename.c_str(), BinaryFile::kRead)) {
@@ -36,23 +58,21 @@ int __cdecl CalcFileChecksum(std::string filename) {
     } else if (res_file.Open(filename.c_str(), BinaryFile::kRead)) {
         active_file = &res_file;
     } else {
-        return checksum;
+        return 0;
     }
 #endif
 
     const uint32_t file_length = static_cast<uint32_t>(active_file->GetLength());
-    const uint32_t padded_length = (file_length & 0xfffffffc) + 4;
-    const uint32_t word_count = padded_length / sizeof(int32_t);
-    std::vector<int32_t> buffer(word_count, 0);
-
-    active_file->Read(buffer.data(), file_length);
+    std::vector<uint8_t> buffer(file_length);
+    if (file_length > 0) {
+        const uint32_t bytes_read = active_file->Read(buffer.data(), file_length);
+        if (bytes_read < file_length) {
+            buffer.resize(bytes_read);
+        }
+    }
     active_file->Close();
 
-    for (uint32_t index = 0; index < word_count; index++) {
-        checksum += buffer[index];
-    }
-
-    return checksum;
+    return CalcBufferChecksum(buffer.data(), buffer.size());
 }
 
 // 4e67ea (client: 4ebd1a)

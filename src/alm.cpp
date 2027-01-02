@@ -93,8 +93,7 @@ MapSackData::MapSackData() {
     this->gold = 0;
 }
 
-// 5693a3 (client: 53ea3a)
-MapAlm::MapAlm(const char* filename) {
+void MapAlm::InitDefaults() {
     this->map_width = 0x10;
     this->map_height = 0x10;
     this->inv_sun_angle = 0.0f;
@@ -113,28 +112,49 @@ MapAlm::MapAlm(const char* filename) {
     this->default_music.melody_type_id[2] = 0xFFFFFFFF;
     this->default_music.melody_type_id[3] = 0xFFFFFFFF;
     this->loading_player = nullptr;
+}
 
-    ResArchiveFile* file = new ResArchiveFile();
-    if (!file->Open(filename, BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
-        delete file;
+// 5693a3 (client: 53ea3a)
+MapAlm::MapAlm(const char* filename) {
+    this->InitDefaults();
+
+    ResArchiveFile file;
+    if (!file.Open(filename, BinaryFile::kRead | BinaryFile::kShareDenyWrite, nullptr)) {
         return;
     }
 
-    MapHeader header;
-    file->Read(&header, sizeof(MapHeader));
+    this->LoadFromFile(&file);
+    file.Close();
+}
+
+MapAlm::MapAlm(const uint8_t* data, size_t size) {
+    this->InitDefaults();
+
+    if (data == nullptr) {
+        return;
+    }
+
+    MemoryFile mem_file(data, size);
+    this->LoadFromFile(&mem_file);
+    mem_file.Close();
+}
+
+void MapAlm::LoadFromFile(BinaryFile* file) {
+    MapHeader header{};
+    if (file->Read(&header, sizeof(MapHeader)) < sizeof(MapHeader)) {
+        this->error_loading = 2;
+        return;
+    }
 
     if (strcmp(header.file_signature, "M7R") != 0) {
-        delete file;
         this->error_loading = 2;
         return;
     }
     if (header.section_count < 3) {
-        delete file;
         this->error_loading = 3;
         return;
     }
     if (header.version > 1600) {
-        delete file;
         this->error_loading = 4;
         return;
     }
@@ -451,8 +471,6 @@ MapAlm::MapAlm(const char* filename) {
             break;
         }
     }
-
-    delete file;
 
     if (this->landscape == nullptr) {
         this->error_loading = 5;
