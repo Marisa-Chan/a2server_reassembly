@@ -216,7 +216,8 @@ public:
     void HandleCampaignVictory(Player* requester);
     void HandleCampaignAbandon(Player* requester);
     void HandleCampaignStartNew(Player* requester);
-    void HandleCampaignMissionFail(const char* reason);
+    void HandleCampaignMissionFail(const char* reason, int32_t failure_code = 0, uint32_t delay_ms = 5000);
+    void ExecuteCampaignMissionFailRollback();
     void ReturnToCampaignCity(bool commit_progress);
     bool HandleCampaignChatCommand(Player* player, const std::string& text);
     void HandleClientScenarioAction(Player* player, uint32_t action_kind, uint32_t param);

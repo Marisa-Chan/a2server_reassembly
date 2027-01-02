@@ -9359,12 +9359,16 @@ void Server::UpdateMissionResult(Player* player) {
     if (player->mission_result < mission_result::hero_died) {
         if (player->main_unit == nullptr || player->main_unit->decay != Unit::DECAY_ALIVE) {
             player->mission_result = mission_result::hero_died;
-            g_Director->net_main.SendInfoPacket(MISSION_RESULT, player->mission_result, 0, player);
             if (this->IsCampaignMode()) {
-                g_Director->campaign.player_respawn_ready_ms[player->player_id] = GetTicksMs() + 30000;
-                g_Director->net_main.AnnouncePlayerName("You died! Respawning at mission start in 30 seconds (no item/XP/gold loss).", player);
-            } else if (player->is_logged_in != 0 && this->multiplayer == 0) {
-                g_Director->net_main.SendInfoPacket(MISSION_RESULT, mission_result::in_progress, 0, player);
+                if (!g_Director->campaign.handling_mission_end) {
+                    g_Director->campaign.player_respawn_ready_ms[player->player_id] = GetTicksMs() + 30000;
+                    g_Director->net_main.AnnouncePlayerName("You died! Respawning at mission start in 30 seconds (no item/XP/gold loss).", player);
+                }
+            } else {
+                g_Director->net_main.SendInfoPacket(MISSION_RESULT, player->mission_result, 0, player);
+                if (player->is_logged_in != 0 && this->multiplayer == 0) {
+                    g_Director->net_main.SendInfoPacket(MISSION_RESULT, mission_result::in_progress, 0, player);
+                }
             }
         } else if (g_Director->world->mission_fail > 0) {
             if (!this->IsCampaignMode() && player->mission_result < mission_result::hero_died) {
@@ -9381,7 +9385,8 @@ void Server::UpdateMissionResult(Player* player) {
         }
     } else {
         bool campaign_respawn_ready = false;
-        if (this->IsCampaignMode() && player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40) {
+        if (this->IsCampaignMode() && !g_Director->campaign.handling_mission_end &&
+            player->is_active != 0 && player->main_unit != nullptr && player->main_unit->hp <= -40) {
             uint32_t ready_ms = 0;
             auto it = g_Director->campaign.player_respawn_ready_ms.find(player->player_id);
             if (it != g_Director->campaign.player_respawn_ready_ms.end()) {
@@ -9449,7 +9454,18 @@ void Server::UpdateMissionResults() {
     }
 
 #ifndef A2CLIENT
-    if (this->IsCampaignMode() && g_Director->campaign.in_mission && !g_Director->campaign.handling_mission_end) {
+    if (this->IsCampaignMode() && g_Director->campaign.in_mission && g_Director->campaign.pending_fail_rollback) {
+        CampaignRuntime& rt = g_Director->campaign;
+        int32_t connected_humans = 0;
+        for (Player* p : g_Director->players->list) {
+            if (p != nullptr && p->is_ai == 0) {
+                connected_humans++;
+            }
+        }
+        if (connected_humans == 0 || static_cast<int32_t>(GetTicksMs() - rt.pending_fail_deadline_ms) >= 0) {
+            this->ExecuteCampaignMissionFailRollback();
+        }
+    } else if (this->IsCampaignMode() && g_Director->campaign.in_mission && !g_Director->campaign.handling_mission_end) {
         CampaignRuntime& rt = g_Director->campaign;
         int32_t connected_humans = 0;
         int32_t online_humans = 0;
@@ -9474,21 +9490,21 @@ void Server::UpdateMissionResults() {
             rt.mission_empty_timer_active = false;
             rt.mission_empty_since_ms = 0;
         } else if (ScenarioIsTownAvailable(0) != 0 || rt.mission_had_players) {
-            const uint32_t kEmptyMissionRollbackMs = 15u * 60 * 1000u;
+            const uint32_t kEmptyMissionRollbackMs = 15u * 60u * 1000u;
             uint32_t now_ms = GetTicksMs();
             if (!rt.mission_empty_timer_active) {
                 rt.mission_empty_timer_active = true;
                 rt.mission_empty_since_ms = now_ms;
             } else if (static_cast<uint32_t>(now_ms - rt.mission_empty_since_ms) >= kEmptyMissionRollbackMs) {
                 Printf("[campaign] Mission %d empty for 15 minutes; rolling back to city checkpoint.", rt.active_mission_id);
-                this->HandleCampaignMissionFail("Mission empty for 15 minutes — rolling back to city checkpoint.");
+                this->HandleCampaignMissionFail("Mission empty for 15 minutes - rolling back to city checkpoint.", 0, 0);
                 return;
             }
         }
         if (online_humans > 0 && alive_humans == 0) {
-            this->HandleCampaignMissionFail("All heroes have fallen! Mission failed — rolling back to city checkpoint.");
+            this->HandleCampaignMissionFail("All heroes have fallen! Mission failed - rolling back to city checkpoint in 5 seconds...", 0, 5000);
         } else if (g_Director->world != nullptr && g_Director->world->mission_fail > 0) {
-            this->HandleCampaignMissionFail("Mission failed! Rolling back to city checkpoint.");
+            this->HandleCampaignMissionFail("Mission failed! Rolling back to city checkpoint in 5 seconds...", g_Director->world->mission_fail, 5000);
         } else if (this->map_elapsed_time2 >= 10000) {
             // After a 10s join grace window, assign any remaining unclaimed hired mercenaries to the main player.
             for (Player* p : g_Director->players->list) {
@@ -10331,7 +10347,7 @@ void Server::HandleCampaignAbandon(Player* requester) {
         g_Director->net_main.AnnouncePlayerName("Only the main player can abandon the mission with #abandon.", requester);
         return;
     }
-    this->HandleCampaignMissionFail("Mission abandoned by main player. Rolling back to last checkpoint...");
+    this->HandleCampaignMissionFail("Mission abandoned by main player. Rolling back to city checkpoint in 5 seconds...", 0, 5000);
 }
 
 void Server::HandleCampaignStartNew(Player* requester) {
@@ -10426,16 +10442,46 @@ void Server::HandleCampaignStartNew(Player* requester) {
     this->SignalGameStart(0);
 }
 
-void Server::HandleCampaignMissionFail(const char* reason) {
+void Server::HandleCampaignMissionFail(const char* reason, int32_t failure_code, uint32_t delay_ms) {
     if (!this->IsCampaignMode() || !g_Director->campaign.in_mission || g_Director->campaign.handling_mission_end) {
         return;
     }
     CampaignRuntime& rt = g_Director->campaign;
     rt.handling_mission_end = true;
 
+    if (g_Director->players != nullptr) {
+        for (Player* p : g_Director->players->list) {
+            if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0) {
+                continue;
+            }
+            if (failure_code >= 2) {
+                g_Director->net_main.SendInfoPacket(MISSION_RESULT, static_cast<uint32_t>(failure_code), 0, p);
+            } else if (delay_ms > 0) {
+                g_Director->net_main.SendInfoPacket(GAME_EVENT, 254, 0, p);
+            }
+        }
+    }
+
     if (reason != nullptr && reason[0] != '\0') {
         g_Director->net_main.AnnouncePlayerName(reason, nullptr);
     }
+
+    if (delay_ms > 0) {
+        rt.pending_fail_rollback = true;
+        rt.pending_fail_deadline_ms = GetTicksMs() + delay_ms;
+        return;
+    }
+
+    this->ExecuteCampaignMissionFailRollback();
+}
+
+void Server::ExecuteCampaignMissionFailRollback() {
+    if (!this->IsCampaignMode() || !g_Director->campaign.in_mission) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.pending_fail_rollback = false;
+    rt.pending_fail_deadline_ms = 0;
 
     // Keep HAT CampaignInMission=true during TangarKickAll so returning logins are unlocked WITHOUT overwriting DB.
 #ifndef A2CLIENT

@@ -91,6 +91,8 @@ struct CampaignRuntime {
     int32_t active_mission_id = 0;
     int32_t pending_next_mission_id = 0;
     bool handling_mission_end = false;
+    bool pending_fail_rollback = false;
+    uint32_t pending_fail_deadline_ms = 0;
     bool mission_had_players = false;
     bool mission_empty_timer_active = false;
     uint32_t mission_empty_since_ms = 0;
@@ -156,6 +158,8 @@ struct CampaignRuntime {
         this->inn_preview_count_by_player.clear();
         this->mission_complete_notified = false;
         this->handling_mission_end = false;
+        this->pending_fail_rollback = false;
+        this->pending_fail_deadline_ms = 0;
         this->mission_had_players = false;
         this->mission_empty_timer_active = false;
         this->mission_empty_since_ms = 0;

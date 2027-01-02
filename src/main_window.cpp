@@ -3440,6 +3440,32 @@ intptr_t MainWindow::WindowProc(uint32_t message, uintptr_t wParam, intptr_t lPa
             if (!g_SfxArray[sfx_id::defeat]->FindPlayingChannel()) {
                 g_SfxArray[sfx_id::defeat]->Play(g_SoundSettings.sfx_pos, 0, 0, 220);
             }
+        } else if (ActiveCampaign().client_synced && !ActiveCampaign().client_is_city) {
+            this->SyncCampaignMissionText();
+            int32_t fail_idx = static_cast<int32_t>(wParam) - 2;
+            if (fail_idx >= 0 && fail_idx < IntSize(g_MissionFailures) && !g_MissionFailures[fail_idx].empty()) {
+                if (this->vis_map_context != nullptr) {
+                    const std::string& fail_text = g_MissionFailures[fail_idx];
+                    size_t pos = 0;
+                    while (pos < fail_text.size()) {
+                        size_t nl = fail_text.find('\n', pos);
+                        std::string line = (nl == std::string::npos) ? fail_text.substr(pos) : fail_text.substr(pos, nl - pos);
+                        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) {
+                            line.pop_back();
+                        }
+                        if (!line.empty()) {
+                            this->vis_map_context->msglog.Add(line.c_str(), clrsh_GoldenFizz, 30000);
+                        }
+                        if (nl == std::string::npos) {
+                            break;
+                        }
+                        pos = nl + 1;
+                    }
+                }
+            }
+            if (!g_SfxArray[sfx_id::defeat]->FindPlayingChannel()) {
+                g_SfxArray[sfx_id::defeat]->Play(g_SoundSettings.sfx_pos, 0, 0, 220);
+            }
         }
         break;
 
