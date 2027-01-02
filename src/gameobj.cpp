@@ -1099,7 +1099,12 @@ int32_t TokenEntry::IsQuestItem() {
     if (StrFind(item.name, "Documents") != -1) {
         return 1;
     }
-    if (StrFind(item.name, "Treasure") == -1 || main_wnd->sessionMode == SESSION_LOCAL_BATTLE) {
+    const bool is_campaign = (main_wnd != nullptr) &&
+        (main_wnd->sessionMode == SESSION_LOCAL_BATTLE ||
+         ActiveCampaign().client_synced ||
+         (main_wnd->net_session.internet_game != 0 && main_wnd->hat_settings.ishat != 0 &&
+          main_wnd->hat_settings.deathmatch == GAME_TYPE_CAMPAIGN));
+    if (StrFind(item.name, "Treasure") == -1 || is_campaign) {
         return 0;
     }
 
