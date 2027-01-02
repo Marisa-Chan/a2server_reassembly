@@ -187,10 +187,27 @@ void VisPlayingArea::CloseHatOverlays() {
 // prefix — servers that keep maps in maps\ announce them as "maps\..." in
 // MAP_INFO, and the checksum path uses that name unchanged.
 static std::string TangarMapsPath(const std::string& name) {
-    if (StrFind(name, "maps\\") == 0) {
+    if (_strnicmp(name.c_str(), "maps\\", 5) == 0 || _strnicmp(name.c_str(), "maps/", 5) == 0) {
         return name;
     }
     return std::string("maps\\") + name;
+}
+
+// Local maps\ path where FILE_CHUNK stores a downloaded copy of a server-announced
+// map path ("Scenario\<id>.alm" -> "maps\campaign_a2_<id>.alm"; any other path -> "maps\<basename>").
+static std::string DownloadedMapLocalPath(const std::string& map_name) {
+    if (_strnicmp(map_name.c_str(), "scenario\\", 9) == 0 || _strnicmp(map_name.c_str(), "scenario/", 9) == 0) {
+        std::string tail = FsFilename(map_name.substr(9));
+        if (tail.empty()) {
+            return "";
+        }
+        return std::string("maps\\campaign_a2_") + tail;
+    }
+    std::string tail = FsFilename(map_name);
+    if (tail.empty()) {
+        return "";
+    }
+    return std::string("maps\\") + tail;
 }
 
 // 40da14 (client: 40dac9)
@@ -266,7 +283,10 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
         case START_GAME:
             g_ConnectedServerID = packet_join->__as_dword;
             if (!this->scenario) {
-                this->LoadScenario(packet_join->name);
+                const char* load_name = (!this->verified_map_path.empty())
+                    ? this->verified_map_path.c_str()
+                    : packet_join->name;
+                this->LoadScenario(load_name);
             }
 
             if (!this->scenario) {
@@ -2562,15 +2582,50 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
             }
             break;
 
-        case MAP_INFO:
-            if (packet_join->__as_dword == CalcFileChecksum(packet_join->name)) {
+        case MAP_INFO: {
+            const uint32_t expected_crc = packet_join->__as_dword;
+            const std::string map_name(packet_join->name);
+            const std::string downloaded_path = DownloadedMapLocalPath(map_name);
+
+            // Prefer a downloaded override in maps\ (including maps\campaign_a2_<id>.alm
+            // for modified coop-campaign missions that would otherwise be shadowed by
+            // scenario.res) before falling back to the announced path as-is.
+            std::string matched_path;
+            if (!this->last_downloaded_map_path.empty() &&
+                FsIsRegularFile(this->last_downloaded_map_path.c_str()) &&
+                expected_crc == static_cast<uint32_t>(CalcFileChecksum(this->last_downloaded_map_path))) {
+                matched_path = this->last_downloaded_map_path;
+            } else if (!downloaded_path.empty() &&
+                       FsIsRegularFile(downloaded_path.c_str()) &&
+                       expected_crc == static_cast<uint32_t>(CalcFileChecksum(downloaded_path))) {
+                matched_path = downloaded_path;
+            } else if (expected_crc == static_cast<uint32_t>(CalcFileChecksum(map_name))) {
+                matched_path = map_name;
+            }
+
+            if (!matched_path.empty()) {
+                this->verified_map_path = matched_path;
+                this->last_downloaded_map_path.clear();
                 wnd->enter_ack_received = 1;
                 wnd->input_locked = 0;
             } else {
+                if (!this->last_downloaded_map_path.empty()) {
+                    LogMessage(StrFormat(
+                        "MAP_INFO checksum mismatch after download: map=\"%s\" expected=0x%08x downloaded=\"%s\" (crc=0x%08x) candidate=\"%s\" (crc=0x%08x) orig_crc=0x%08x",
+                        map_name.c_str(),
+                        expected_crc,
+                        this->last_downloaded_map_path.c_str(),
+                        static_cast<uint32_t>(CalcFileChecksum(this->last_downloaded_map_path)),
+                        downloaded_path.c_str(),
+                        static_cast<uint32_t>(CalcFileChecksum(downloaded_path)),
+                        static_cast<uint32_t>(CalcFileChecksum(map_name))));
+                }
+                this->verified_map_path.clear();
                 this->SendRequestFileChunk(0);
                 wnd->input_locked = 1;
             }
             break;
+        }
 
         case FILE_CHUNK: {
             char preamble_buf[sizeof(packet_file->preamble) + 1];
@@ -2606,9 +2661,14 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                         FlushScreen();
                     }
 
-                    fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite);
+                    FsCreateParentDirectories(fname);
+                    if (!fl.Open(fname.c_str(), BinaryFile::kCreate | BinaryFile::kWrite)) {
+                        LogMessage("FILE_CHUNK: failed to create \"" + fname + "\"");
+                    }
                 } else {
-                    fl.Open(fname.c_str(), BinaryFile::kWrite);
+                    if (!fl.Open(fname.c_str(), BinaryFile::kWrite)) {
+                        LogMessage("FILE_CHUNK: failed to open \"" + fname + "\"");
+                    }
                 }
 
                 fl.Seek(packet_file->offset, 0);
@@ -2639,8 +2699,12 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 }
 
             }
-            catch (...)
-            {}
+            catch (const std::exception& e) {
+                LogMessage(std::string("FILE_CHUNK: error writing \"") + fname + "\": " + e.what());
+            }
+            catch (...) {
+                LogMessage(std::string("FILE_CHUNK: unknown error writing \"") + fname + "\"");
+            }
 
             if (packet_file->offset + packet_file->count < packet_file->total_length) {
                 this->SendRequestFileChunk(packet_file->offset + packet_file->count);
@@ -2649,7 +2713,11 @@ int32_t VisPlayingArea::ProcessPackets(uint8_t breakid) {
                 // download replaces any old copy under maps\ (plain
                 // DeleteFile + MoveFile, no exceptions).
                 std::string final_name = TangarMapsPath(preamble_str);
-                FsReplaceFile(fname.c_str(), final_name.c_str());
+                FsCreateParentDirectories(final_name);
+                if (!FsReplaceFile(fname.c_str(), final_name.c_str())) {
+                    LogMessage("FILE_CHUNK: failed to replace \"" + final_name + "\" from \"" + fname + "\"");
+                }
+                this->last_downloaded_map_path = final_name;
 
                 this->SendRequestMapInfo();
             }
@@ -3082,6 +3150,8 @@ void VisPlayingArea::SendRequestUnitUpdateFile(const std::string& fname) {
 // 41d2da (client: 41eb5c)
 void VisPlayingArea::ResetWorldState(int32_t arg) {
     this->my_unit = nullptr;
+    this->verified_map_path.clear();
+    this->last_downloaded_map_path.clear();
     g_ConnectedServerID = 0;
     ActiveCampaign().ResetClientState();
 #ifdef A2TANGAR_HAT

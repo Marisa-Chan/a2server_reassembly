@@ -391,6 +391,8 @@ public:
     int32_t gap_0x49c4; //unk type
     CSprite256* campaign_dialog_icon_sprite = nullptr;
     int32_t campaign_dialog_icon_pressed = 0;
+    std::string verified_map_path;
+    std::string last_downloaded_map_path;
 
 };
 

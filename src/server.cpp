@@ -6094,13 +6094,7 @@ void Server::ProcessClientPacket(Packet* pkt) {
 
             // Copy the map file name into preamble (prefix campaign missions so downloads
             // land in maps\campaign_a2_<id>.alm instead of cluttering maps\<id>.alm).
-            int backslash_pos = StrReverseFind(this->current_map_name, '\\');
-            std::string tail;
-            if (backslash_pos == -1) {
-                tail = this->current_map_name;
-            } else {
-                tail = StrMid(this->current_map_name, backslash_pos + 1);
-            }
+            std::string tail = FsFilename(this->current_map_name);
             if (this->IsCampaignMode() && this->map_loader.is_scenario != 0) {
                 tail = "campaign_a2_" + tail;
             }
