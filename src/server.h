@@ -206,6 +206,11 @@ public:
     bool IsCampaignMode() const;
     Player* GetCampaignMainPlayer() const;
     bool IsCampaignMainPlayer(const Player* player) const;
+    void SetCampaignMainPlayer(Player* new_main, const char* announcement);
+    void TouchCampaignPlayerActivity(uint16_t player_id);
+    void ClearCampaignPlayerTracking(uint16_t player_id);
+    void CheckCampaignMainPlayerAfk();
+    void HandleCampaignMainCommand(Player* requester, const std::string& arg);
     bool IsCampaignQuestItem(uint16_t item_id) const;
     void DropCampaignQuestItems(Humanoid* unit);
     bool SerializeCharacterToBuffer(Humanoid* humanoid, std::vector<uint8_t>& out);

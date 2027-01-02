@@ -434,6 +434,8 @@ bool ServerRunner::StartServerSession() {
             rt.mission_quest_item_ids.clear();
             rt.mission_live_snapshots.clear();
             rt.inn_preview_count_by_player.clear();
+            rt.player_last_activity_ms.clear();
+            rt.main_player_votes.clear();
             rt.pending_fail_rollback = false;
             rt.pending_fail_deadline_ms = 0;
             rt.mission_had_players = false;

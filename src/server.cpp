@@ -1930,21 +1930,13 @@ void Server::SendWorldState(Player* player, int32_t enter_world) {
     this->SendPlayerProgress(player);
 #endif
     if (this->IsCampaignMode()) {
-        CampaignRuntime& rt = g_Director->campaign;
+        this->TouchCampaignPlayerActivity(player->player_id);
         Player* cur_main = this->GetCampaignMainPlayer();
         if (cur_main == nullptr || cur_main == player) {
-            rt.main_player_id = player->player_id;
-            if (player->main_unit != nullptr) {
-                int32_t is_mage = (player->main_unit->unit_attrs & Unit::ATTR_MAGE) ? 1 : 0;
-                int32_t is_female = (player->main_unit->typeId == unit_type::hero_fighter_female ||
-                                     player->main_unit->typeId == unit_type::hero_mage_female) ? 1 : 0;
-                rt.state.isMage = is_mage;
-                rt.state.isFemale = is_female;
-            }
-            rt.scenario_dirty = true;
-            LogMessage("[campaign] Active main player: " + player->name);
+            this->SetCampaignMainPlayer(player, nullptr);
+        } else {
+            g_Director->net_main.SendScenarioState(player);
         }
-        g_Director->net_main.SendScenarioState(player);
     }
 
     // Require the player to have a main unit.
@@ -5074,6 +5066,9 @@ void Server::ProcessClientPacket(Packet* pkt) {
         }
 
         Player* player = unit->pOwner;
+        if (pkt->id != GROUP_STOP_AFK) {
+            this->TouchCampaignPlayerActivity(player->player_id);
+        }
         GroupList* group_list = player->group_list;
         Group* group = group_list->AllocGroup();
         group->AddUnit(unit);
@@ -5449,6 +5444,30 @@ void Server::ProcessClientPacket(Packet* pkt) {
     PacketData* packet_data = reinterpret_cast<PacketData*>(pkt);
     PacketWord* packet_word = reinterpret_cast<PacketWord*>(pkt);
     PacketTerrain* packet_terrain = reinterpret_cast<PacketTerrain*>(pkt);
+
+    if (this->IsCampaignMode() && pkt->from_player_id != 0) {
+        switch (pkt->id) {
+        case ITEM_OPERATION:
+        case DROP_GOLD:
+        case ENTER_SHOP:
+        case SHOP_BUY:
+        case SHOP_SELL:
+        case SHOP_TAKE_BACK:
+        case SHOP_CLOSE:
+        case ENTER_INN:
+        case EXIT_INN:
+        case SET_DIPLOMACY:
+        case SET_PARAMETER:
+        case REQUEST_RESPAWN:
+        case HURT_SELF:
+        case CHAT:
+        case CLIENT_SCENARIO_ACTION:
+            this->TouchCampaignPlayerActivity(pkt->from_player_id);
+            break;
+        default:
+            break;
+        }
+    }
 
     switch (pkt->id) {
     case ENTER_GAME: // Send player stat update?
@@ -9465,6 +9484,9 @@ void Server::UpdateMissionResults() {
     }
 
 #ifndef A2CLIENT
+    if (this->IsCampaignMode() && !g_Director->campaign.handling_mission_end) {
+        this->CheckCampaignMainPlayerAfk();
+    }
     if (this->IsCampaignMode() && g_Director->campaign.in_mission && g_Director->campaign.pending_fail_rollback) {
         CampaignRuntime& rt = g_Director->campaign;
         int32_t connected_humans = 0;
@@ -10094,6 +10116,229 @@ bool Server::IsCampaignMainPlayer(const Player* player) const {
     return g_Director->campaign.main_player_id == player->player_id;
 }
 
+void Server::SetCampaignMainPlayer(Player* new_main, const char* announcement) {
+    if (!this->IsCampaignMode() || new_main == nullptr || new_main->is_ai != 0) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.main_player_id = new_main->player_id;
+    rt.main_player_votes.clear();
+    if (new_main->main_unit != nullptr) {
+        int32_t is_mage = (new_main->main_unit->unit_attrs & Unit::ATTR_MAGE) ? 1 : 0;
+        int32_t is_female = (new_main->main_unit->typeId == unit_type::hero_fighter_female ||
+                             new_main->main_unit->typeId == unit_type::hero_mage_female) ? 1 : 0;
+        rt.state.isMage = is_mage;
+        rt.state.isFemale = is_female;
+    }
+    rt.scenario_dirty = true;
+    LogMessage("[campaign] Active main player: " + new_main->name);
+    if (announcement != nullptr && announcement[0] != '\0') {
+        g_Director->net_main.AnnouncePlayerName(announcement, nullptr);
+    }
+    if (g_Director->players != nullptr) {
+        for (Player* p : g_Director->players->list) {
+            if (p != nullptr && p->is_ai == 0 && p->is_in_world != 0) {
+                g_Director->net_main.SendScenarioState(p);
+            }
+        }
+    }
+}
+
+void Server::TouchCampaignPlayerActivity(uint16_t player_id) {
+    if (!this->IsCampaignMode() || player_id == 0) {
+        return;
+    }
+    g_Director->campaign.player_last_activity_ms[player_id] = GetTicksMs();
+}
+
+void Server::ClearCampaignPlayerTracking(uint16_t player_id) {
+    if (!this->IsCampaignMode() || player_id == 0) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    rt.player_last_activity_ms.erase(player_id);
+    rt.main_player_votes.erase(player_id);
+    for (auto it = rt.main_player_votes.begin(); it != rt.main_player_votes.end(); ) {
+        if (it->second == player_id) {
+            it = rt.main_player_votes.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void Server::CheckCampaignMainPlayerAfk() {
+    if (!this->IsCampaignMode() || g_Director->players == nullptr || g_Director->campaign.handling_mission_end) {
+        return;
+    }
+    CampaignRuntime& rt = g_Director->campaign;
+    Player* cur_main = this->GetCampaignMainPlayer();
+    if (cur_main == nullptr) {
+        return;
+    }
+
+    const uint32_t kMainAfkAutoHandoffMs = 2u * 60u * 1000u;
+    uint32_t now_ms = GetTicksMs();
+    auto main_it = rt.player_last_activity_ms.find(cur_main->player_id);
+    if (main_it == rt.player_last_activity_ms.end()) {
+        rt.player_last_activity_ms[cur_main->player_id] = now_ms;
+        return;
+    }
+    uint32_t main_idle_ms = static_cast<uint32_t>(now_ms - main_it->second);
+    if (main_idle_ms < kMainAfkAutoHandoffMs) {
+        return;
+    }
+
+    Player* best_candidate = nullptr;
+    uint32_t best_idle_ms = kMainAfkAutoHandoffMs;
+    for (Player* p : g_Director->players->list) {
+        if (p == nullptr || p == cur_main || p->is_ai != 0 || p->is_in_world == 0 || p->is_active == 0) {
+            continue;
+        }
+        auto it = rt.player_last_activity_ms.find(p->player_id);
+        if (it == rt.player_last_activity_ms.end()) {
+            continue;
+        }
+        uint32_t idle_ms = static_cast<uint32_t>(now_ms - it->second);
+        if (idle_ms < best_idle_ms) {
+            best_idle_ms = idle_ms;
+            best_candidate = p;
+        }
+    }
+
+    if (best_candidate != nullptr) {
+        std::string msg = StrFormat("%s is AFK. %s is now the main player.",
+                                    cur_main->name.c_str(), best_candidate->name.c_str());
+        this->SetCampaignMainPlayer(best_candidate, msg.c_str());
+    }
+}
+
+void Server::HandleCampaignMainCommand(Player* requester, const std::string& arg) {
+    if (!this->IsCampaignMode() || requester == nullptr || requester->is_ai != 0 || g_Director->players == nullptr) {
+        return;
+    }
+
+    auto strip_clan = [](const std::string& full_name) -> std::string {
+        size_t pipe = full_name.find('|');
+        if (pipe == std::string::npos) {
+            return full_name;
+        }
+        return full_name.substr(0, pipe);
+    };
+
+    Player* target = nullptr;
+    std::string target_arg = arg;
+    StrTrimLeft(target_arg);
+    StrTrimRight(target_arg);
+
+    if (target_arg.empty()) {
+        target = requester;
+    } else {
+        std::string lowered_arg = target_arg;
+        StrMakeLower(lowered_arg);
+        Player* prefix_match = nullptr;
+        int32_t prefix_count = 0;
+
+        for (Player* p : g_Director->players->list) {
+            if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0 || p->is_active == 0) {
+                continue;
+            }
+            std::string full_lower = p->name;
+            StrMakeLower(full_lower);
+            std::string short_lower = strip_clan(p->name);
+            StrMakeLower(short_lower);
+
+            if (full_lower == lowered_arg || short_lower == lowered_arg) {
+                target = p;
+                break;
+            }
+            if (full_lower.compare(0, lowered_arg.size(), lowered_arg) == 0 ||
+                short_lower.compare(0, lowered_arg.size(), lowered_arg) == 0) {
+                prefix_match = p;
+                prefix_count++;
+            }
+        }
+        if (target == nullptr) {
+            if (prefix_count == 1) {
+                target = prefix_match;
+            } else if (prefix_count > 1) {
+                g_Director->net_main.AnnouncePlayerName(
+                    StrFormat("Multiple players match '%s'; please be more specific.", target_arg.c_str()),
+                    requester);
+                return;
+            } else {
+                g_Director->net_main.AnnouncePlayerName(
+                    StrFormat("Player '%s' not found.", target_arg.c_str()),
+                    requester);
+                return;
+            }
+        }
+    }
+
+    CampaignRuntime& rt = g_Director->campaign;
+    Player* cur_main = this->GetCampaignMainPlayer();
+    if (target == cur_main) {
+        if (requester == cur_main) {
+            g_Director->net_main.AnnouncePlayerName(
+                "You are already the main player. Use #main <player> to transfer leadership.",
+                requester);
+        } else {
+            g_Director->net_main.AnnouncePlayerName(
+                StrFormat("%s is already the main player.", cur_main->name.c_str()),
+                requester);
+        }
+        return;
+    }
+
+    // 1. Voluntary transfer by current main player (or no main player online).
+    if (cur_main == nullptr || cur_main == requester) {
+        std::string msg = StrFormat("%s transferred main player to %s.",
+                                    requester->name.c_str(), target->name.c_str());
+        this->SetCampaignMainPlayer(target, msg.c_str());
+        return;
+    }
+
+    // 2. Immediate claim if the current main player has been idle for >= 60s.
+    const uint32_t kMainAfkClaimMs = 60u * 1000u;
+    uint32_t now_ms = GetTicksMs();
+    auto main_it = rt.player_last_activity_ms.find(cur_main->player_id);
+    if (main_it != rt.player_last_activity_ms.end() &&
+        static_cast<uint32_t>(now_ms - main_it->second) >= kMainAfkClaimMs) {
+        std::string msg = StrFormat("%s is AFK. %s is now the main player.",
+                                    cur_main->name.c_str(), target->name.c_str());
+        this->SetCampaignMainPlayer(target, msg.c_str());
+        return;
+    }
+
+    // 3. Majority vote (> 50% of online active human players).
+    rt.main_player_votes[requester->player_id] = target->player_id;
+    int32_t online_humans = 0;
+    int32_t votes_for_target = 0;
+    for (Player* p : g_Director->players->list) {
+        if (p == nullptr || p->is_ai != 0 || p->is_in_world == 0 || p->is_active == 0) {
+            continue;
+        }
+        online_humans++;
+        auto vit = rt.main_player_votes.find(p->player_id);
+        if (vit != rt.main_player_votes.end() && vit->second == target->player_id) {
+            votes_for_target++;
+        }
+    }
+
+    int32_t needed = (online_humans / 2) + 1;
+    if (votes_for_target >= needed) {
+        std::string msg = StrFormat("Vote passed (%d/%d): %s is now the main player.",
+                                    votes_for_target, online_humans, target->name.c_str());
+        this->SetCampaignMainPlayer(target, msg.c_str());
+    } else {
+        std::string short_target = strip_clan(target->name);
+        std::string msg = StrFormat("%s voted for %s as main player (%d/%d needed; type #main %s to vote).",
+                                    requester->name.c_str(), target->name.c_str(),
+                                    votes_for_target, needed, short_target.c_str());
+        g_Director->net_main.AnnouncePlayerName(msg, nullptr);
+    }
+}
+
 bool Server::IsCampaignQuestItem(uint16_t item_id) const {
     if (item_id == 0) {
         return false;
@@ -10550,6 +10795,14 @@ bool Server::HandleCampaignChatCommand(Player* player, const std::string& text) 
     }
     if (lowered == "#startnewcampaign") {
         this->HandleCampaignStartNew(player);
+        return true;
+    }
+    if (lowered == "#main") {
+        this->HandleCampaignMainCommand(player, "");
+        return true;
+    }
+    if (lowered.size() > 6 && lowered.compare(0, 6, "#main ") == 0) {
+        this->HandleCampaignMainCommand(player, trimmed.substr(6));
         return true;
     }
     return false;

@@ -102,6 +102,8 @@ struct CampaignRuntime {
     std::unordered_map<uint64_t, std::vector<uint8_t>> mission_new_char_baselines;
     std::unordered_map<uint16_t, uint32_t> player_respawn_ready_ms;
     std::unordered_map<uint16_t, int32_t> inn_preview_count_by_player;
+    std::unordered_map<uint16_t, uint32_t> player_last_activity_ms;
+    std::unordered_map<uint16_t, uint16_t> main_player_votes;
 
     // Campaign Inn mercenaries (slots 0..19 correspond to uid 1..20).
     uint32_t merc_hired_by_id1[20] = {};
@@ -156,6 +158,8 @@ struct CampaignRuntime {
         this->mission_new_char_baselines.clear();
         this->player_respawn_ready_ms.clear();
         this->inn_preview_count_by_player.clear();
+        this->player_last_activity_ms.clear();
+        this->main_player_votes.clear();
         this->mission_complete_notified = false;
         this->handling_mission_end = false;
         this->pending_fail_rollback = false;
